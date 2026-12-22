@@ -35,10 +35,14 @@ It is a monorepo with a Rust/Tokio backend, a Vue 3 SPA and a Docker-based runti
    - `MockRuntime` — deterministic demo/heartbeat simulator used when Docker is
      unavailable and for local development/tests. The whole panel is usable in
      mock mode, including real backup archives of a seeded world folder.
-   Selected with `SPIFFO_RUNTIME=mock|docker` (default `mock`).
+   Selected with `SPIFFO_RUNTIME=mock|docker`. The binary defaults to `mock` for
+   local development; the production Compose stack explicitly sets `docker`.
 3. **Docker-in-Docker (default)** or host socket (advanced). Installer supports
    both. DinD gets hard CPU/RAM/PID limits and a named storage volume; PZ servers
-   get per-container limits on top. Port ranges are published through DinD.
+   get per-container limits on top. The DinD daemon listens only on a unix socket
+   shared with a socat proxy on an internal-only Compose network; the API reaches
+   it there. PZ containers run inside DinD and cannot reach the Docker API. Only
+   UDP game ports are published to the host; RCON stays on an internal network.
 4. **RCON is the source of truth for actions.** Save, quit, players, kick, ban,
    whitelist and broadcasts go through Source RCON. Save-before-stop/restart is
    mandatory. Stop sequence: `save` → wait → `quit` → graceful container stop →
@@ -102,8 +106,9 @@ paths. Documented fallback: archive via container exec stream.
 
 - Panel: `8080` (configurable) → nginx → API `:8080` internal.
 - PZ game: UDP `16261–16300` published by DinD.
-- PZ RCON: TCP `27015–27040` published by DinD; backend also reaches container
-  IPs directly in socket mode.
+- PZ RCON: TCP `27015–27040` internal to DinD (`dind-rcon` network in DinD mode);
+  not published to the host. Socket mode requires firewall rules for the host
+  RCON range (see `docs/DEVOPS.md`).
 - Configurable in `.env`; installer validates collisions.
 
 ## Non-goals (MVP)

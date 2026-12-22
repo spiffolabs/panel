@@ -1,0 +1,19 @@
+services:
+  api:
+    environment:
+      SPIFFO_DOCKER_HOST: unix:///var/run/docker.sock
+      DOCKER_HOST: unix:///var/run/docker.sock
+      # The api runs in a container: 127.0.0.1 is the api itself, not the host.
+      # PZ publishes RCON on the host daemon; reach it through host-gateway.
+      # WARNING: those RCON ports are published on 0.0.0.0 by the backend;
+      # firewall the TCP range (see docs/DEVOPS.md).
+      SPIFFO_RCON_HOST: host.docker.internal
+    volumes:
+      - ${SPIFFO_DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock
+    group_add:
+      # Host docker group id, written by install.sh. 0 is a safe fallback for
+      # Compose parsing; access will fail clearly if the socket needs another
+      # gid and SPIFFO_DOCKER_GID was not set.
+      - "${SPIFFO_DOCKER_GID:-0}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

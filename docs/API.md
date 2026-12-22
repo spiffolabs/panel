@@ -47,6 +47,9 @@ Login failures are rate-limited (429 with `Retry-After`).
 `action ∈ start|stop|restart|save|quit`. Stop/restart save the world first.
 `DELETE` requires the server to be stopped (or `?force=true`).
 
+If the configured Docker daemon is unreachable, server detail/actions return a
+clean `503` error envelope (`DOCKER_UNAVAILABLE`); they never return fake stats.
+
 ```ts
 Server = {
   id: string; name: string; slug: string; description: string;
@@ -131,18 +134,20 @@ Player = { steamId: string; name: string; username: string|null; online: boolean
   profession: string|null; traits: string[] }
 ```
 
-Online players come from RCON `players`; history/whitelist/ban lists merge from
-server data files and panel DB. Mock mode serves 8–12 believable players.
+Online players come from RCON `players`. Known players, whitelist and bans are
+persisted in the panel DB and imported from server data files when present (MVP:
+RCON actions are authoritative; file import is best-effort). Mock mode serves
+8–12 believable players.
 
 ## Mods (Steam Workshop)
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
 | GET | `/servers/:id/mods` | — | `{items:[Mod],restartRequired:boolean,steamConfigured:boolean}` |
-| POST | `/servers/:id/mods` | `{workshopIds:[string]}` | `{items:[Mod],added:number,restartRequired}` |
+| POST | `/servers/:id/mods` | `{workshopIds:[string], modIds?:Record<string,string>}` | `{items:[Mod],added:number,restartRequired,warnings:[string]}` |
 | DELETE | `/servers/:id/mods/:workshopId` | — | `{items:[Mod],restartRequired}` |
 | PUT | `/servers/:id/mods` | `{workshopIds:[string]}` | `{items:[Mod],restartRequired}` (full order) |
-| POST | `/servers/:id/mods/refresh` | — | `{items:[Mod],updated:number}` |
+| POST | `/servers/:id/mods/refresh` | — | `{items:[Mod],updated:number,warnings:[string]}` |
 | GET | `/steam/workshop/search?q=&page=1` | — | `{items:[WorkshopItem],total,steamConfigured}` |
 | GET | `/steam/workshop/:id` | — | `WorkshopItem` |
 
@@ -158,8 +163,11 @@ WorkshopItem = { id: string; title: string; description: string;
 
 Adding mods updates `WorkshopItems=` and `Mods=` in the INI and flags
 `restartRequired`. Steam metadata fetch failure is non-fatal: fall back to the
-ID as name and keep the entry. Search without a Steam key returns
-`steamConfigured:false` and an empty list (frontend explains how to add a key).
+ID as name and keep the entry. The internal `Mods=` ID is resolved from
+`mod.info` on the server volume or an optional `modIds` hint; if it cannot be
+resolved, the workshop ID is used and a human-readable `warnings` entry is
+returned. Search without a Steam key returns `steamConfigured:false` and an
+empty list (frontend explains how to add a key).
 
 ## Configuration
 
@@ -182,7 +190,9 @@ ConfigField = { key: string; label: string;
   advanced: boolean; group?: string }
 ```
 
-INI keys are written verbatim. Sandbox values live in
+INI keys are written as `Key=value`; surrounding whitespace is trimmed while
+comments and ordering are preserved (a verbatim mode is not part of the MVP).
+Sandbox values live in
 `<serverName>_SandboxVars.lua`; numbers/booleans/strings are supported, comments
 preserved. Curated metadata for common PZ fields (Network, RCON, Players, PvP,
 Chat, Safety, Vehicles, Zombies, Loot, Time, Weather, Farming, Combat); every
@@ -193,7 +203,7 @@ other key is exposed as `advanced` under "Other" so nothing is hidden.
 | Method | Path | Body | Returns |
 |---|---|---|---|
 | GET | `/servers/:id/backups` | — | `{items:[Backup],retention:{days,maxCount},totalSizeBytes}` |
-| POST | `/servers/:id/backups` | `{label?,saveFirst?:true,compression?:"zstd"\|"gzip"}` | `{backup:Backup}` (202) |
+| POST | `/servers/:id/backups` | `{label?,saveFirst?:boolean /* default true */,compression?:"zstd"\|"gzip"}` | `{backup:Backup}` (202) |
 | PUT | `/servers/:id/backups/settings` | `{retentionDays,maxCount,autoEnabled?,intervalHours?,compression?}` | `{ok,autoBackup}` |
 | POST | `/backups/:id/restore` | `{createSafetyBackup?:true}` | `{ok,message}` (202) |
 | DELETE | `/backups/:id` | — | `{ok:true}` |
@@ -210,7 +220,8 @@ Backups are async: return 202 with `status:"running"`, then SSE global event
 `backup.updated` with the final `Backup`. Download sets
 `Content-Disposition: attachment`. Restore stops the server, creates a safety
 backup, replaces world data, restarts if it was running. Auto-retention applies
-after each successful backup.
+after each successful backup. Safety backups are pinned outside the ordinary
+retention quota (bounded by a separate cap); running backups cannot be deleted.
 
 ## Dashboard, events, system, audit
 
@@ -246,9 +257,11 @@ AuditEvent = { id:string; ts:string; actor:string; action:string; target:string;
   status:"success"|"failure"; details:string|null; ip:string|null }
 ```
 
-Global SSE events: `log` is not included; use per-server stream. Emit
-`{type:"server.updated"|"backup.updated"|"alert"|"event", payload, ts}`.
-Heartbeat `event: ping` every 15s.
+Global SSE events: `log` is not included; use per-server stream. Emit **named**
+events `event: server.updated|backup.updated|alert|event` whose data is
+`{type,payload,ts}`. Clients should also tolerate unnamed `data:` frames carrying
+the same envelope (defensive parsing), and dedupe. Heartbeat `event: ping` every
+15s.
 
 ## Mock mode requirements
 
@@ -274,12 +287,14 @@ SPIFFO_BIND=0.0.0.0:8080
 SPIFFO_DATA_DIR=/data
 SPIFFO_DB_URL=sqlite:///data/spiffo.db?mode=rwc
 SPIFFO_RUNTIME=mock|docker
-SPIFFO_DOCKER_HOST=unix:///var/run/docker.sock | tcp://dind:2375
+SPIFFO_DOCKER_HOST=unix:///var/run/docker.sock | tcp://dockerproxy:2375
 SPIFFO_PZ_IMAGE=spiffo/pz-server:latest
 SPIFFO_RCON_HOST=127.0.0.1              # dind in compose-dind mode
 SPIFFO_STEAM_API_KEY=                    # optional
 SPIFFO_CORS_ORIGIN=http://localhost:5173
 SPIFFO_ADMIN_PASSWORD=                   # optional bootstrap; else setup wizard
+SPIFFO_JWT_TTL_HOURS=168                 # token lifetime
+SPIFFO_TRUST_PROXY=false                 # true behind the shipped nginx
 SPIFFO_DEMO_SEED=1                       # seed mock server when empty
 SPIFFO_LOG=info
 RUST_LOG=info,spiffo_api=debug

@@ -1,0 +1,13 @@
+node_modules
+dist
+.git
+.gitignore
+.env
+.env.local
+.env.*.local
+*.log
+*.tsbuildinfo
+screenshots
+scripts/qa-*.mjs
+Dockerfile
+Dockerfile.dockerignore

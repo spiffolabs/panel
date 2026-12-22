@@ -1,0 +1,68 @@
+<script setup lang="ts">
+import { computed, useId } from 'vue';
+import { ChevronDown, AlertCircle } from 'lucide-vue-next';
+
+export interface SelectOption {
+  label: string;
+  value: string;
+  disabled?: boolean;
+}
+
+const props = withDefaults(
+  defineProps<{
+    modelValue: string;
+    label?: string;
+    hint?: string;
+    error?: string;
+    options: SelectOption[];
+    placeholder?: string;
+    disabled?: boolean;
+    mono?: boolean;
+  }>(),
+  { disabled: false, mono: false },
+);
+
+defineEmits<{ 'update:modelValue': [value: string] }>();
+defineOptions({ inheritAttrs: false });
+
+const uid = useId();
+const selectId = computed(() => `select-${uid}`);
+</script>
+
+<template>
+  <div class="w-full">
+    <label v-if="label" :for="selectId" class="mb-1.5 block text-[12px] font-medium text-muted">
+      {{ label }}
+    </label>
+    <div class="relative">
+      <select
+        :id="selectId"
+        :value="modelValue"
+        :disabled="disabled"
+        class="input-base appearance-none pr-8"
+        :class="[mono ? 'font-mono text-[12px]' : '', error ? 'border-red/60' : '']"
+        v-bind="$attrs"
+        @change="$emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
+      >
+        <option v-if="placeholder" value="" disabled>{{ placeholder }}</option>
+        <option
+          v-for="option in options"
+          :key="option.value"
+          :value="option.value"
+          :disabled="option.disabled"
+        >
+          {{ option.label }}
+        </option>
+      </select>
+      <ChevronDown
+        :size="14"
+        class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-faint"
+      />
+    </div>
+    <p v-if="hint && !error" class="mt-1.5 text-[11px] leading-relaxed text-faint">{{ hint }}</p>
+    <p v-if="error" class="mt-1.5 flex items-start gap-1 text-[11px] leading-relaxed text-red">
+      <AlertCircle :size="12" class="mt-0.5 shrink-0" />
+      {{ error }}
+    </p>
+  </div>
+</template>

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2216"/>
+      <stop offset=".55" stop-color="#3a2a18"/>
+      <stop offset="1" stop-color="#120f0a"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffc247"/>
+      <stop offset="1" stop-color="#ff6b2c"/>
+    </linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#080c0a" stop-opacity="0"/>
+      <stop offset="1" stop-color="#080c0a" stop-opacity=".92"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <circle cx="478" cy="150" r="74" fill="url(#sun)" fill-opacity=".85"/>
+  <g stroke="#ffc247" stroke-opacity=".2">
+    <path d="M0 120h640M0 142h640M0 164h640"/>
+  </g>
+  <path d="M0 230 100 196l80 16 80-28 90 20 90-14 100 24 100-12v58H0Z" fill="#1b1a12"/>
+  <g fill="#0b0d09">
+    <rect x="40" y="150" width="8" height="56"/>
+    <path d="M32 150h24v-6H32Z"/>
+    <rect x="92" y="170" width="6" height="36"/>
+    <rect x="570" y="154" width="7" height="52"/>
+  </g>
+  <path d="M248 360 318 206h28l76 154Z" fill="#191914"/>
+  <path d="M331 214v146" stroke="#ffc247" stroke-opacity=".28" stroke-width="4" stroke-dasharray="18 16"/>
+  <g transform="translate(258 228)">
+    <path d="M8 98h210l-8-34c-3-14-14-24-30-26l-34-4-18-22c-5-6-12-10-20-10H66c-14 0-26 9-32 22l-14 20C7 52 0 60 0 72v26Z" fill="#0a0c09" stroke="#ff6b2c" stroke-opacity=".55" stroke-width="2"/>
+    <path d="M44 42h44l14 20H30Z" fill="#2b2419"/>
+    <path d="M100 42h32c8 0 14 4 18 10l10 10h-60Z" fill="#2b2419"/>
+    <circle cx="54" cy="98" r="18" fill="#11150f" stroke="#93a398" stroke-opacity=".3" stroke-width="3"/>
+    <circle cx="178" cy="98" r="18" fill="#11150f" stroke="#93a398" stroke-opacity=".3" stroke-width="3"/>
+    <circle cx="54" cy="98" r="5" fill="#93a398"/>
+    <circle cx="178" cy="98" r="5" fill="#93a398"/>
+    <rect x="208" y="62" width="12" height="8" rx="2" fill="#ffc247"/>
+    <rect x="0" y="72" width="18" height="7" rx="2" fill="#ff5062" fill-opacity=".7"/>
+  </g>
+  <rect y="250" width="640" height="110" fill="url(#fade)"/>
+  <text x="42" y="298" fill="#e9f0ea" font-family="DejaVu Sans, Verdana, sans-serif" font-size="32" font-weight="700" letter-spacing="-1">USED CARS</text>
+  <text x="44" y="320" fill="#ffc247" font-family="DejaVu Sans Mono, monospace" font-size="10" letter-spacing="2.5">FILIBUSTER RHYMES · 156 MB · BUILD 41</text>
+  <g transform="translate(500 274)">
+    <rect width="98" height="24" rx="3" fill="#080c0a" fill-opacity=".6" stroke="#ffc247" stroke-opacity=".4"/>
+    <text x="49" y="16" text-anchor="middle" fill="#ffc247" font-family="DejaVu Sans Mono, monospace" font-size="10" letter-spacing="1.5">96K SUBS</text>
+  </g>
+</svg>

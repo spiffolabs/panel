@@ -1,0 +1,33 @@
+# Development override: backend hot reload, debug logging, API exposed on
+# loopback. Run with: ./install.sh --dev
+#
+# The frontend is still served by the production nginx image; rebuild it with
+# `docker compose build web` after frontend changes, or run `npm run dev` in
+# frontend/ on the host against the exposed API.
+services:
+  api:
+    build:
+      target: dev
+    command: ["cargo", "watch", "-x", "run"]
+    environment:
+      SPIFFO_LOG: debug
+      RUST_LOG: debug,spiffo_api=debug,tower_http=debug
+      SPIFFO_DEMO_SEED: "1"
+    volumes:
+      - ./backend:/app
+      - spiffo-cargo-registry:/usr/local/cargo/registry
+      - spiffo-cargo-target:/app/target
+    read_only: false
+    cpus: 4
+    mem_limit: 4g
+    pids_limit: 1024
+    ports:
+      - "127.0.0.1:${SPIFFO_DEV_API_PORT:-18080}:8080"
+    healthcheck:
+      interval: 20s
+      retries: 15
+      start_period: 600s
+
+volumes:
+  spiffo-cargo-registry:
+  spiffo-cargo-target:

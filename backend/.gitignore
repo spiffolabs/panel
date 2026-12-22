@@ -1,0 +1,9 @@
+# Runtime data (mock worlds, databases, backups, JWT secret)
+/data/
+/backups/
+*.db
+*.db-shm
+*.db-wal
+
+# Rust build output
+/target/
