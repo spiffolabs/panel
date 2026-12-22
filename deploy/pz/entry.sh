@@ -77,6 +77,11 @@ fi
 
 mkdir -p "$PZ_DIR/steamapps/workshop" "$PZ_DATA/Server" "$PZ_DATA/Logs" "$PZ_DATA/.steam/sdk64"
 if (( AS_ROOT )); then
+  # The base steamcmd image can leave /home/steam owned by root (layer or
+  # volume semantics), which makes SteamCMD fail with "mkdir .steam:
+  # Permission denied". Fix the home directory before dropping privileges.
+  mkdir -p /home/steam/.steam
+  chown "$PZ_UID:$PZ_GID" /home/steam /home/steam/.steam 2>/dev/null || true
   chown "$PZ_UID:$PZ_GID" "$PZ_DIR" "$PZ_DIR/steamapps" \
     "$PZ_DIR/steamapps/workshop" "$PZ_DATA" 2>/dev/null || true
   chown -R "$PZ_UID:$PZ_GID" "$PZ_DATA/Server" "$PZ_DATA/Logs" "$PZ_DATA/.steam" 2>/dev/null || true
@@ -278,19 +283,51 @@ if (( AS_ROOT )); then
   launch=(setpriv --reuid="$PZ_UID" --regid="$PZ_GID" --clear-groups \
           env HOME=/home/steam USER=steam LOGNAME=steam)
 fi
+# PZ prints `-adminpassword <value>` from argv at startup. Filter secrets
+# before they reach console.log (and therefore Docker/panel logs).
+redact_logs() {
+  # mawk's fflush() does not flush a pipe; -W interactive line-buffers output.
+  awk -W interactive '
+    function scrub(s, secret,   out, i) {
+      if (secret == "") return s
+      out = ""
+      while ((i = index(s, secret)) > 0) {
+        out = out substr(s, 1, i - 1) "***"
+        s = substr(s, i + length(secret))
+      }
+      return out s
+    }
+    BEGIN { admin = ENVIRON["ADMIN_PASSWORD"]; rcon = ENVIRON["RCON_PASSWORD"] }
+    {
+      line = scrub($0, admin)
+      line = scrub(line, rcon)
+      print line
+      fflush()
+    }
+  ' >> "$CONSOLE_LOG"
+}
+# PZ only flushes its console stream when stdout is a regular file. Keep the
+# raw stream in an ephemeral root-only file outside the data volume, then
+# tail it through the redactor into console.log (and Docker/panel logs).
+rm -f /tmp/spiffo-pz-console.* 2>/dev/null || true
+RAW_LOG="$(mktemp /tmp/spiffo-pz-console.XXXXXX)"
+exec 4> >(redact_logs)
+tail -n +1 -F "$RAW_LOG" >&4 &
+filter_pid=$!
 if command -v setsid >/dev/null 2>&1; then
-  setsid "${launch[@]}" "$PZ_DIR/start-server.sh" "${args[@]}" < "$CONSOLE_FIFO" >> "$CONSOLE_LOG" 2>&1 &
+  setsid "${launch[@]}" "$PZ_DIR/start-server.sh" "${args[@]}" < "$CONSOLE_FIFO" >> "$RAW_LOG" 2>&1 &
 else
-  "${launch[@]}" "$PZ_DIR/start-server.sh" "${args[@]}" < "$CONSOLE_FIFO" >> "$CONSOLE_LOG" 2>&1 &
+  "${launch[@]}" "$PZ_DIR/start-server.sh" "${args[@]}" < "$CONSOLE_FIFO" >> "$RAW_LOG" 2>&1 &
 fi
 server_pid=$!
+exec 4>&-
 
 tail -n +1 -F "$CONSOLE_LOG" &
 tail_pid=$!
 
 cleanup() {
-  kill "$tail_pid" 2>/dev/null || true
-  rm -f "$CONSOLE_FIFO" 2>/dev/null || true
+  kill "$tail_pid" "$filter_pid" 2>/dev/null || true
+  rm -f "$CONSOLE_FIFO" "$RAW_LOG" 2>/dev/null || true
 }
 trap cleanup EXIT
 

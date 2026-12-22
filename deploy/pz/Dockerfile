@@ -89,7 +89,7 @@ EXPOSE 16261/udp 16262/udp 8766/udp 8767/udp 27015/tcp
 # Healthy only after this boot's console shows the server started marker AND
 # the java process is alive. First boot downloads the game: 30 minute grace.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=1800s --retries=5 \
-    CMD ["/bin/sh", "-c", "pgrep -f '[z]ombie.network.GameServer' >/dev/null 2>&1 && grep -q 'SERVER STARTED' \"$PZ_DATA/console.log\" 2>/dev/null"]
+    CMD ["/bin/sh", "-c", "pgrep -f '[P]rojectZomboid64' >/dev/null 2>&1 && grep -q 'SERVER STARTED' \"$PZ_DATA/console.log\" 2>/dev/null"]
 
 STOPSIGNAL SIGTERM
 ENTRYPOINT ["/usr/local/bin/pz-entry.sh"]

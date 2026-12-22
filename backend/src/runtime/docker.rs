@@ -197,11 +197,21 @@ impl DockerRuntime {
         }
     }
 
+    /// Split a container's memory limit into JVM initial/max heap. Keep a
+    /// quarter (clamped to 512 MiB..2 GiB) for ZGC, metaspace and native libs;
+    /// with only 256 MiB of headroom PZ build 42 is OOM-killed while loading
+    /// tile definitions.
+    fn java_memory_mb(memory_mb: i64) -> (i64, i64) {
+        let overhead = (memory_mb / 4).clamp(512, 2048);
+        let xmx = (memory_mb - overhead).max(256);
+        let xms = (xmx / 2).max(256).min(xmx);
+        (xms, xmx)
+    }
+
     /// Environment understood by deploy/pz (and kept compatible with older
     /// ZOMBOID_* based PZ images).
     fn desired_env(server: &ServerRow) -> Vec<String> {
-        let xmx = (server.memory_mb - 256).max(256);
-        let xms = (server.memory_mb / 2).max(256);
+        let (xms, xmx) = Self::java_memory_mb(server.memory_mb);
         let public = if server.public_listing != 0 {
             "true"
         } else {
@@ -789,6 +799,30 @@ impl Runtime for DockerRuntime {
             let _ = tokio::fs::remove_file(&dest).await;
             return Err(err);
         }
+        // Docker's archive endpoint includes FIFOs/symlinks. Strip them before
+        // the backup pipeline validates and compresses the tar.
+        let clean = dest.with_extension("clean.tar");
+        let src = dest.clone();
+        let dst = clean.clone();
+        let sanitized = tokio::task::spawn_blocking(move || {
+            crate::archive::sanitize_tar(&src, &dst, Some("Zomboid"))
+        })
+        .await
+        .map_err(|e| RuntimeError::Failed(format!("sanitize world archive: {e}")))?;
+        if let Err(err) = sanitized {
+            let _ = tokio::fs::remove_file(&dest).await;
+            let _ = tokio::fs::remove_file(&clean).await;
+            return Err(RuntimeError::Failed(format!(
+                "sanitize world archive: {err}"
+            )));
+        }
+        if let Err(err) = tokio::fs::rename(&clean, &dest).await {
+            let _ = tokio::fs::remove_file(&dest).await;
+            let _ = tokio::fs::remove_file(&clean).await;
+            return Err(RuntimeError::Failed(format!(
+                "replace world archive: {err}"
+            )));
+        }
         Ok(dest)
     }
 
@@ -1139,5 +1173,13 @@ mod tests {
         assert_eq!(config.get("max-size").map(String::as_str), Some("10m"));
         assert_eq!(config.get("max-file").map(String::as_str), Some("3"));
         assert_eq!(host.pids_limit, Some(512));
+    }
+
+    #[test]
+    fn java_heap_leaves_quarter_headroom_for_jvm_overhead() {
+        assert_eq!(DockerRuntime::java_memory_mb(4096), (1536, 3072));
+        assert_eq!(DockerRuntime::java_memory_mb(6144), (2304, 4608));
+        assert_eq!(DockerRuntime::java_memory_mb(8192), (3072, 6144));
+        assert_eq!(DockerRuntime::java_memory_mb(512), (256, 256));
     }
 }

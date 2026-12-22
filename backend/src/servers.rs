@@ -953,6 +953,18 @@ pub(crate) fn start_docker_log_follower(state: &AppState, row: &ServerRow) {
     spawn_docker_logs(state, row)
 }
 
+/// Never persist server credentials in the panel log buffer, even if a
+/// container image prints argv or configuration to stdout.
+fn redact_log_secrets(line: &str, server: &ServerRow) -> String {
+    let mut out = line.to_string();
+    for secret in [&server.admin_password, &server.rcon_password] {
+        if !secret.is_empty() {
+            out = out.replace(secret, "***");
+        }
+    }
+    out
+}
+
 fn spawn_docker_logs(state: &AppState, row: &ServerRow) {
     if state.cfg.runtime != RuntimeKind::Docker {
         return;
@@ -995,6 +1007,7 @@ fn spawn_docker_logs(state: &AppState, row: &ServerRow) {
                 item = futures::StreamExt::next(&mut stream) => {
                     match item {
                         Some(Ok(line)) => {
+                            let line = redact_log_secrets(&line, &row_clone);
                             logs.push_text(&server_id, "server", &line);
                         }
                         Some(Err(err)) => {
@@ -1618,5 +1631,14 @@ mod tests {
         let cfg = Config::for_test("/tmp/spiffo-test");
         assert_eq!(cfg.runtime, RuntimeKind::Mock);
         assert!(!crate::util::parse_bool_env(Some("0".to_string()), true));
+    }
+
+    #[test]
+    fn log_lines_redact_server_secrets() {
+        let mut server = crate::seed::test_server_row();
+        server.admin_password = "admin-secret-123".to_string();
+        server.rcon_password = "rcon-secret-456".to_string();
+        let line = "pzexe: arg: admin-secret-123 rcon-secret-456";
+        assert_eq!(redact_log_secrets(line, &server), "pzexe: arg: *** ***");
     }
 }

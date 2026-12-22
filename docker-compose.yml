@@ -25,6 +25,9 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      # backend/Dockerfile ends with the `dev` stage; production must pick the
+      # slim runtime stage explicitly (the dev override also sets target: dev).
+      target: runtime
     image: spiffo/api:${SPIFFO_VERSION:-latest}
     container_name: spiffo-api
     restart: unless-stopped

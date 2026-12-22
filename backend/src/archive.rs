@@ -31,8 +31,32 @@ pub fn create_dir_tar(src: &Path, prefix: &str, dest: &Path) -> Result<(), Archi
     let file = File::create(dest)?;
     let mut builder = tar::Builder::new(file);
     builder.follow_symlinks(false);
-    builder.append_dir_all(prefix, src)?;
+    append_safe_dir(&mut builder, src, Path::new(prefix))?;
     builder.finish()?;
+    Ok(())
+}
+
+/// Recursively archive only regular files and directories. Restore validation
+/// rejects links and special files, and live PZ servers create a named pipe
+/// (`.console.fifo`) in the data directory, plus optional runtime symlinks.
+/// Those entries are transient and must not break or poison backups.
+fn append_safe_dir<W: Write>(
+    builder: &mut tar::Builder<W>,
+    src: &Path,
+    dest: &Path,
+) -> Result<(), ArchiveError> {
+    builder.append_dir(dest, src)?;
+    let mut entries = std::fs::read_dir(src)?.collect::<Result<Vec<_>, _>>()?;
+    entries.sort_by_key(|entry| entry.file_name());
+    for entry in entries {
+        let file_type = entry.file_type()?;
+        let archive_path = dest.join(entry.file_name());
+        if file_type.is_dir() {
+            append_safe_dir(builder, &entry.path(), &archive_path)?;
+        } else if file_type.is_file() {
+            builder.append_path_with_name(entry.path(), archive_path)?;
+        }
+    }
     Ok(())
 }
 
@@ -76,6 +100,67 @@ pub fn extract_tar_safe(
         }
     }
     Ok(count)
+}
+
+/// Rewrite a tar keeping only regular files and directories. Docker's
+/// `GET /containers/:id/archive` streams special files (such as PZ's
+/// `.console.fifo`) and symlinks verbatim; filter them out before validation.
+pub fn sanitize_tar(
+    src: &Path,
+    dest: &Path,
+    required_prefix: Option<&str>,
+) -> Result<(), ArchiveError> {
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let input = File::open(src)?;
+    let output = File::create(dest)?;
+    let result = (|| -> Result<(), ArchiveError> {
+        let mut archive = tar::Archive::new(input);
+        let mut builder = tar::Builder::new(output);
+        builder.follow_symlinks(false);
+        for entry in archive.entries()? {
+            let mut entry = entry?;
+            let path = entry.path()?.to_path_buf();
+            validate_relative(&path, required_prefix)?;
+            let entry_type = entry.header().entry_type();
+            if !(entry_type.is_file() || entry_type.is_dir()) {
+                continue;
+            }
+            let mode =
+                entry
+                    .header()
+                    .mode()
+                    .unwrap_or(if entry_type.is_dir() { 0o755 } else { 0o644 });
+            let mtime = entry.header().mtime().unwrap_or(0);
+            let uid = entry.header().uid().unwrap_or(0);
+            let gid = entry.header().gid().unwrap_or(0);
+            let size = entry.size();
+            let mut header = tar::Header::new_gnu();
+            header.set_size(if entry_type.is_dir() { 0 } else { size });
+            header.set_mode(mode);
+            header.set_mtime(mtime);
+            header.set_uid(uid);
+            header.set_gid(gid);
+            header.set_entry_type(if entry_type.is_dir() {
+                tar::EntryType::Directory
+            } else {
+                tar::EntryType::Regular
+            });
+            header.set_cksum();
+            if entry_type.is_dir() {
+                builder.append_data(&mut header, &path, std::io::empty())?;
+            } else {
+                builder.append_data(&mut header, &path, &mut entry)?;
+            }
+        }
+        builder.finish()?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(dest);
+    }
+    result
 }
 
 /// Check every entry of a tar before importing it.
@@ -248,6 +333,83 @@ mod tests {
             .unwrap();
         builder.finish().unwrap();
         assert!(validate_tar(&symlink, Some("Zomboid")).is_err());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn backup_skips_pipes_sockets_and_symlinks() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("Zomboid");
+        std::fs::create_dir_all(src.join("Saves")).unwrap();
+        std::fs::write(src.join("Saves/world.bin"), b"world").unwrap();
+        let outside = tmp.path().join("outside.txt");
+        std::fs::write(&outside, b"secret").unwrap();
+        std::os::unix::fs::symlink(&outside, src.join("link")).unwrap();
+        let _socket = std::os::unix::net::UnixListener::bind(src.join(".console.fifo")).unwrap();
+        let tar_path = tmp.path().join("world.tar");
+        create_dir_tar(&src, "Zomboid", &tar_path).unwrap();
+        validate_tar(&tar_path, Some("Zomboid")).unwrap();
+        let out = tmp.path().join("out");
+        extract_tar_safe(&tar_path, &out, Some("Zomboid")).unwrap();
+        assert!(out.join("Zomboid/Saves/world.bin").is_file());
+        assert!(!out.join("Zomboid/link").exists());
+        assert!(!out.join("Zomboid/.console.fifo").exists());
+    }
+
+    #[test]
+    fn sanitize_tar_drops_special_entries() {
+        let tmp = tempfile::tempdir().unwrap();
+        let raw = tmp.path().join("raw.tar");
+        {
+            let file = File::create(&raw).unwrap();
+            let mut builder = tar::Builder::new(file);
+            let mut file_header = tar::Header::new_gnu();
+            file_header.set_size(5);
+            file_header.set_mode(0o640);
+            file_header.set_uid(10001);
+            file_header.set_gid(10001);
+            file_header.set_entry_type(tar::EntryType::Regular);
+            file_header.set_cksum();
+            builder
+                .append_data(&mut file_header, "Zomboid/Saves/world.bin", &b"world"[..])
+                .unwrap();
+            let mut fifo_header = tar::Header::new_gnu();
+            fifo_header.set_size(0);
+            fifo_header.set_mode(0o600);
+            fifo_header.set_entry_type(tar::EntryType::Fifo);
+            fifo_header.set_cksum();
+            builder
+                .append_data(&mut fifo_header, "Zomboid/.console.fifo", std::io::empty())
+                .unwrap();
+            let mut link_header = tar::Header::new_gnu();
+            link_header.set_size(0);
+            link_header.set_mode(0o777);
+            link_header.set_entry_type(tar::EntryType::Symlink);
+            link_header.set_link_name("/etc/passwd").unwrap();
+            link_header.set_cksum();
+            builder
+                .append_data(&mut link_header, "Zomboid/link", std::io::empty())
+                .unwrap();
+            builder.finish().unwrap();
+        }
+        assert!(validate_tar(&raw, Some("Zomboid")).is_err());
+        let clean = tmp.path().join("clean.tar");
+        sanitize_tar(&raw, &clean, Some("Zomboid")).unwrap();
+        validate_tar(&clean, Some("Zomboid")).unwrap();
+        {
+            let mut clean_tar = tar::Archive::new(File::open(&clean).unwrap());
+            let entry = clean_tar.entries().unwrap().next().unwrap().unwrap();
+            assert_eq!(entry.header().uid().unwrap(), 10001);
+            assert_eq!(entry.header().gid().unwrap(), 10001);
+        }
+        let out = tmp.path().join("out");
+        extract_tar_safe(&clean, &out, Some("Zomboid")).unwrap();
+        assert_eq!(
+            std::fs::read(out.join("Zomboid/Saves/world.bin")).unwrap(),
+            b"world"
+        );
+        assert!(!out.join("Zomboid/.console.fifo").exists());
+        assert!(!out.join("Zomboid/link").exists());
     }
 
     #[test]

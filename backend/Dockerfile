@@ -30,17 +30,14 @@ RUN mkdir -p src \
 # Everything else (src, migrations, embedded assets, lockfile).
 COPY . .
 
-RUN if [ -f Cargo.lock ]; then cargo build --release --locked; else cargo build --release; fi \
+# The placeholder stage above creates src files newer than the copied sources,
+# so touch every source to force Cargo to rebuild the real crate. Copy the
+# known binary explicitly instead of guessing the newest executable.
+RUN find src -type f -name '*.rs' -exec touch {} + \
+    && if [ -f Cargo.lock ]; then cargo build --release --locked; else cargo build --release; fi \
+    && test -x target/release/spiffo-api \
     && mkdir -p /out \
-    && if [ -n "${BIN_NAME:-}" ]; then \
-         install -Dm755 "target/release/${BIN_NAME}" /out/spiffo-api; \
-       else \
-         bin="$(find target/release -maxdepth 1 -type f -perm -111 \
-                  ! -name '*.so' ! -name '*.d' ! -name 'xtask' \
-                  -printf '%T@ %p\n' | sort -nr | head -n 1 | cut -d' ' -f2-)"; \
-         test -n "$bin"; \
-         install -Dm755 "$bin" /out/spiffo-api; \
-       fi
+    && install -Dm755 target/release/spiffo-api /out/spiffo-api
 
 FROM debian:bookworm-slim AS runtime
 
