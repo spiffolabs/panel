@@ -6,8 +6,6 @@ import {
   AlertTriangle,
   Archive,
   CalendarClock,
-  Database,
-  Download,
   HardDrive,
   History,
   RefreshCw,
@@ -17,12 +15,12 @@ import {
   Trash2,
 } from 'lucide-vue-next';
 import PageHeader from '@/components/ui/PageHeader.vue';
-import Panel from '@/components/ui/Panel.vue';
 import DataTable from '@/components/ui/DataTable.vue';
 import type { TableColumn } from '@/components/ui/types';
 import Button from '@/components/ui/Button.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 import Badge from '@/components/ui/Badge.vue';
+import InfoHint from '@/components/ui/InfoHint.vue';
 import StatusPill from '@/components/ui/StatusPill.vue';
 import Dropdown from '@/components/ui/Dropdown.vue';
 import Modal from '@/components/ui/Modal.vue';
@@ -115,15 +113,6 @@ const columns = computed<TableColumn[]>(() => [
   { key: 'status', label: t('backups.columns.status'), width: '10%' },
   { key: 'actions', label: '', width: '5%', align: 'right' },
 ]);
-
-const description = computed(() =>
-  t('backups.description', {
-    completed: completed.value.length,
-    size: formatBytes(totalSize.value),
-    days: retention.value.days,
-    max: retention.value.maxCount,
-  }),
-);
 
 const completed = computed(() => backups.value.filter((backup) => backup.status === 'completed'));
 const running = computed(() => backups.value.filter((backup) => backup.status === 'running'));
@@ -413,11 +402,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <PageHeader
-      :eyebrow="t('backups.eyebrow')"
-      :title="t('backups.title')"
-      :description="description"
-    >
+    <PageHeader :title="t('backups.title')">
       <template #actions>
         <Button variant="ghost" size="sm" :loading="refreshing" @click="loadBackups(true)">
           <template #icon><RefreshCw :size="13" /></template>
@@ -483,7 +468,7 @@ onBeforeUnmount(() => {
       class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red/30 bg-red/[0.06] px-4 py-3"
       role="alert"
     >
-      <p class="flex items-center gap-2 text-[11.5px] text-red">
+      <p class="flex items-center gap-2 text-[11.5px] text-red-hi">
         <AlertTriangle :size="13" />
         {{ error }}
       </p>
@@ -557,14 +542,14 @@ onBeforeUnmount(() => {
           <div class="flex min-w-0 items-start gap-2.5">
             <span
               class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border"
-              :class="row.status === 'completed' ? 'border-lime/20 bg-lime/[0.06] text-lime' : row.status === 'failed' ? 'border-red/20 bg-red/[0.06] text-red' : 'border-amber/20 bg-amber/[0.06] text-amber'"
+              :class="row.status === 'completed' ? 'border-lime/20 bg-lime/[0.06] text-lime' : row.status === 'failed' ? 'border-red/20 bg-red/[0.06] text-red-hi' : 'border-amber/20 bg-amber/[0.06] text-amber'"
             >
               <Archive :size="12" />
             </span>
             <div class="min-w-0">
               <p class="truncate text-[12px] font-medium text-ink">{{ row.label }}</p>
               <p class="mt-0.5 truncate font-mono text-[9px] text-faint">{{ row.fileName }}</p>
-              <p v-if="row.status === 'failed'" class="mt-0.5 truncate text-[9px] text-red">{{ row.error }}</p>
+              <p v-if="row.status === 'failed'" class="mt-0.5 truncate text-[9px] text-red-hi">{{ row.error }}</p>
             </div>
           </div>
         </template>
@@ -623,7 +608,7 @@ onBeforeUnmount(() => {
                 <div class="my-1 h-px bg-line" />
                 <button
                   type="button"
-                  class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-red transition-colors hover:bg-red/10 disabled:opacity-40"
+                  class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-red-hi transition-colors hover:bg-red/10 disabled:opacity-40"
                   :disabled="row.status === 'running' || pendingDelete === row.id"
                   @click="deleteBackup(row)"
                 >
@@ -670,7 +655,7 @@ onBeforeUnmount(() => {
         <div class="flex items-start gap-2.5">
           <span
             class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded border"
-            :class="backup.status === 'completed' ? 'border-lime/20 bg-lime/[0.06] text-lime' : backup.status === 'failed' ? 'border-red/20 bg-red/[0.06] text-red' : 'border-amber/20 bg-amber/[0.06] text-amber'"
+            :class="backup.status === 'completed' ? 'border-lime/20 bg-lime/[0.06] text-lime' : backup.status === 'failed' ? 'border-red/20 bg-red/[0.06] text-red-hi' : 'border-amber/20 bg-amber/[0.06] text-amber'"
           >
             <Archive :size="13" />
           </span>
@@ -682,7 +667,7 @@ onBeforeUnmount(() => {
               </div>
               <StatusPill :status="backup.status" compact />
             </div>
-            <p v-if="backup.status === 'failed'" class="mt-1.5 text-[10px] leading-relaxed text-red">{{ backup.error }}</p>
+            <p v-if="backup.status === 'failed'" class="mt-1.5 text-[10px] leading-relaxed text-red-hi">{{ backup.error }}</p>
           </div>
         </div>
         <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line/60 pt-2.5 font-mono text-[9px] text-faint">
@@ -729,53 +714,6 @@ onBeforeUnmount(() => {
       </template>
     </div>
 
-    <!-- Storage / safety context (keeps the vault useful at wide viewports) -->
-    <div class="mt-4 grid gap-4 md:grid-cols-3">
-      <Panel :title="t('backups.retentionRules')" :eyebrow="t('backups.retentionEyebrow')" :icon="Archive">
-        <div class="space-y-2 font-mono text-[10px]">
-          <div class="flex items-center justify-between">
-            <span class="text-faint">{{ t('backups.keepFor') }}</span>
-            <span class="text-ink">{{ t('backups.daysUnit', { days: retention.days }) }}</span>
-          </div>
-          <div class="flex items-center justify-between">
-            <span class="text-faint">{{ t('backups.maxArchives') }}</span>
-            <span class="text-ink">{{ retention.maxCount }}</span>
-          </div>
-          <div class="flex items-center justify-between">
-            <span class="text-faint">{{ t('backups.autoBackup') }}</span>
-            <span :class="server?.autoBackup.enabled ? 'text-lime' : 'text-faint'">{{ scheduleLabel }}</span>
-          </div>
-          <div class="flex items-center justify-between">
-            <span class="text-faint">{{ t('backups.compressionLabel') }}</span>
-            <span class="uppercase text-ink">{{ server?.autoBackup.compression ?? 'zstd' }}</span>
-          </div>
-        </div>
-        <Button variant="ghost" size="sm" class="mt-3" @click="openSettings">
-          <template #icon><Settings2 :size="12" /></template>
-          {{ t('backups.editPolicy') }}
-        </Button>
-      </Panel>
-
-      <Panel :title="t('backups.restoreSafety')" :eyebrow="t('backups.restoreEyebrow')" :icon="ShieldCheck">
-        <ol class="space-y-2 text-[10.5px] leading-relaxed text-muted">
-          <li class="flex gap-2"><span class="font-mono text-cyan">01</span> {{ t('backups.restoreStep1') }}</li>
-          <li class="flex gap-2"><span class="font-mono text-cyan">02</span> {{ t('backups.restoreStep2') }}</li>
-          <li class="flex gap-2"><span class="font-mono text-cyan">03</span> {{ t('backups.restoreStep3') }}</li>
-          <li class="flex gap-2"><span class="font-mono text-cyan">04</span> {{ t('backups.restoreStep4') }}</li>
-        </ol>
-      </Panel>
-
-      <Panel :title="t('backups.downloads')" :eyebrow="t('backups.downloadsEyebrow')" :icon="Download">
-        <p class="text-[10.5px] leading-relaxed text-muted">
-          {{ t('backups.downloadsDescription') }}
-        </p>
-        <div class="mt-3 flex items-center justify-between border-t border-line/60 pt-2.5 font-mono text-[9px]">
-          <span class="text-faint">{{ t('backups.archivesSummary', { count: completed.length, size: formatBytes(totalSize) }) }}</span>
-          <span class="text-faint">{{ t('backups.noSignedUrl') }}</span>
-        </div>
-      </Panel>
-    </div>
-
     <!-- Create modal -->
     <Modal
       :open="createOpen"
@@ -805,7 +743,10 @@ onBeforeUnmount(() => {
           </p>
         </div>
         <div>
-          <label class="mb-1.5 block text-[12px] font-medium text-muted">{{ t('backups.compressionField') }}</label>
+          <div class="mb-1.5 flex items-center gap-1">
+            <label class="text-[12px] font-medium text-muted">{{ t('backups.compressionField') }}</label>
+            <InfoHint :content="t('backups.archiveContents')" :label="t('common.moreInfo', { topic: t('backups.createModalTitle') })" />
+          </div>
           <div class="grid grid-cols-2 gap-2">
             <button
               v-for="option in [
@@ -822,12 +763,6 @@ onBeforeUnmount(() => {
               <p class="mt-1 text-[10px] text-faint">{{ option.description }}</p>
             </button>
           </div>
-        </div>
-        <div class="flex items-start gap-2 rounded border border-line bg-elev px-3 py-2.5">
-          <Database :size="13" class="mt-0.5 shrink-0 text-cyan" />
-          <p class="text-[10.5px] leading-relaxed text-muted">
-            {{ t('backups.archiveContents') }}
-          </p>
         </div>
       </div>
       <template #footer>
@@ -881,7 +816,7 @@ onBeforeUnmount(() => {
         <div class="rounded border border-line bg-panel/60 px-3 py-2.5 font-mono text-[9px] uppercase leading-relaxed tracking-wider text-faint">
           {{ t('backups.currentStore', { size: formatBytes(totalSize), count: completed.length, percent: formatPercent(storagePercent, 1) }) }}
         </div>
-        <p v-if="settingsError" class="flex items-start gap-1.5 text-[11px] text-red">
+        <p v-if="settingsError" class="flex items-start gap-1.5 text-[11px] text-red-hi">
           <AlertTriangle :size="12" class="mt-0.5 shrink-0" />
           {{ settingsError }}
         </p>
@@ -906,7 +841,7 @@ onBeforeUnmount(() => {
       <div v-if="restoreTarget" class="space-y-4">
         <div class="rounded border border-red/25 bg-red/[0.06] p-3.5">
           <div class="flex items-start gap-2.5">
-            <AlertTriangle :size="15" class="mt-0.5 shrink-0 text-red" />
+            <AlertTriangle :size="15" class="mt-0.5 shrink-0 text-red-hi" />
             <div class="text-[11px] leading-relaxed text-ink/90">
               <p class="font-medium">{{ t('backups.restoreWarningTitle') }}</p>
               <p class="mt-1 text-muted">

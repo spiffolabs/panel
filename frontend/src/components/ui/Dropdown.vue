@@ -18,27 +18,55 @@ const open = ref(false);
 const triggerRef = ref<HTMLElement | null>(null);
 const contentRef = ref<HTMLElement | null>(null);
 const menuId = `menu-${useId()}`;
+let resizeObserver: ResizeObserver | null = null;
 
 const position = reactive({
   top: 0,
-  left: 'auto' as string,
-  right: 'auto' as string,
-  openUp: false,
+  left: 0,
+  maxHeight: 0,
+  placed: false,
 });
+
+function viewport() {
+  const vv = window.visualViewport;
+  return {
+    width: vv?.width ?? window.innerWidth,
+    height: vv?.height ?? window.innerHeight,
+    offsetTop: vv?.offsetTop ?? 0,
+    offsetLeft: vv?.offsetLeft ?? 0,
+  };
+}
 
 function place() {
   const trigger = triggerRef.value;
-  if (!trigger) return;
+  const menu = contentRef.value;
+  if (!trigger || !menu) return;
+
   const rect = trigger.getBoundingClientRect();
-  position.openUp = rect.bottom > window.innerHeight - 240;
-  position.top = position.openUp ? rect.top - 6 : rect.bottom + 6;
-  if (props.align === 'end') {
-    position.left = 'auto';
-    position.right = `${Math.max(8, window.innerWidth - rect.right)}px`;
-  } else {
-    position.right = 'auto';
-    position.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - 220))}px`;
-  }
+  const vp = viewport();
+  const margin = 8;
+  const gap = 6;
+
+  const menuWidth = Math.min(menu.offsetWidth || 208, vp.width - margin * 2);
+  const menuHeight = menu.scrollHeight || menu.offsetHeight || 0;
+  const availableBelow = vp.offsetTop + vp.height - rect.bottom - gap - margin;
+  const availableAbove = rect.top - vp.offsetTop - gap - margin;
+  const openUp = availableBelow < Math.min(menuHeight, 240) && availableAbove > availableBelow;
+
+  const maxHeight = Math.max(120, Math.floor(openUp ? availableAbove : availableBelow));
+  const height = Math.min(menuHeight, maxHeight);
+  const top = openUp ? Math.max(margin, rect.top - gap - height) : Math.min(rect.bottom + gap, vp.offsetTop + vp.height - margin - height);
+
+  const preferredLeft = props.align === 'start' ? rect.left : rect.right - menuWidth;
+  const left = Math.max(
+    vp.offsetLeft + margin,
+    Math.min(preferredLeft, vp.offsetLeft + vp.width - menuWidth - margin),
+  );
+
+  position.top = top;
+  position.left = left;
+  position.maxHeight = maxHeight;
+  position.placed = true;
 }
 
 function triggerElement(): HTMLElement | null {
@@ -66,7 +94,7 @@ function focusItem(index: number) {
   if (!items.length) return;
   const clamped = (index + items.length) % items.length;
   const item = items[clamped];
-  item.focus();
+  item.focus({ preventScroll: true });
   item.scrollIntoView({ block: 'nearest' });
 }
 
@@ -143,7 +171,6 @@ function onMenuClick(event: MouseEvent) {
   const target = event.target as HTMLElement;
   if (!target.closest('button, a, [data-dropdown-close]')) return;
   close(false);
-  // Only recover focus if the action did not open a dialog/confirm or navigate.
   window.setTimeout(() => {
     if (document.querySelector('[role="dialog"]')) return;
     if (document.activeElement === document.body && triggerElement()?.isConnected) {
@@ -163,33 +190,55 @@ function prepareMenu() {
   }
 }
 
+function bindListeners() {
+  window.addEventListener('pointerdown', onDocumentPointer);
+  window.addEventListener('keydown', onDocumentKeydown);
+  window.addEventListener('resize', place);
+  window.addEventListener('scroll', place, true);
+  window.visualViewport?.addEventListener('resize', place);
+  window.visualViewport?.addEventListener('scroll', place);
+  if (contentRef.value && 'ResizeObserver' in window) {
+    resizeObserver = new ResizeObserver(() => place());
+    resizeObserver.observe(contentRef.value);
+    if (triggerRef.value) resizeObserver.observe(triggerRef.value);
+  }
+}
+
+function unbindListeners() {
+  window.removeEventListener('pointerdown', onDocumentPointer);
+  window.removeEventListener('keydown', onDocumentKeydown);
+  window.removeEventListener('resize', place);
+  window.removeEventListener('scroll', place, true);
+  window.visualViewport?.removeEventListener('resize', place);
+  window.visualViewport?.removeEventListener('scroll', place);
+  resizeObserver?.disconnect();
+  resizeObserver = null;
+}
+
 watch(open, async (value) => {
   if (value) {
     await nextTick();
-    place();
-    setTriggerA11y(true);
+    if (!contentRef.value) return;
     prepareMenu();
-    focusItem(0);
-    window.addEventListener('pointerdown', onDocumentPointer);
-    window.addEventListener('keydown', onDocumentKeydown);
-    window.addEventListener('resize', place);
-    window.addEventListener('scroll', place, true);
+    place();
+    bindListeners();
+    setTriggerA11y(true);
+    // Re-measure once fonts/content settle, then focus the first item.
+    requestAnimationFrame(() => {
+      place();
+      focusItem(0);
+    });
   } else {
     setTriggerA11y(false);
-    window.removeEventListener('pointerdown', onDocumentPointer);
-    window.removeEventListener('keydown', onDocumentKeydown);
-    window.removeEventListener('resize', place);
-    window.removeEventListener('scroll', place, true);
+    unbindListeners();
+    position.placed = false;
   }
 });
 
 onMounted(() => setTriggerA11y(false));
 
 onBeforeUnmount(() => {
-  window.removeEventListener('pointerdown', onDocumentPointer);
-  window.removeEventListener('keydown', onDocumentKeydown);
-  window.removeEventListener('resize', place);
-  window.removeEventListener('scroll', place, true);
+  unbindListeners();
 });
 
 defineExpose({ close });
@@ -203,9 +252,9 @@ defineExpose({ close });
     <Teleport to="body">
       <Transition
         enter-active-class="transition duration-100 ease-out"
-        enter-from-class="translate-y-1 opacity-0"
+        enter-from-class="opacity-0"
         leave-active-class="transition duration-75 ease-in"
-        leave-to-class="translate-y-1 opacity-0"
+        leave-to-class="opacity-0"
       >
         <div
           v-if="open"
@@ -213,13 +262,14 @@ defineExpose({ close });
           ref="contentRef"
           role="menu"
           :aria-label="label ?? t('ui.dropdown.defaultLabel')"
-          class="fixed z-[90] overflow-hidden rounded-md border border-linehi bg-panel p-1 shadow-lift"
+          class="fixed z-[90] overflow-y-auto overflow-x-hidden rounded-md border border-linehi bg-panel p-1 shadow-lift"
           :style="{
             top: `${position.top}px`,
-            left: position.left,
-            right: position.right,
+            left: `${position.left}px`,
             width: props.width,
-            transform: position.openUp ? 'translateY(-100%)' : undefined,
+            maxWidth: 'calc(100vw - 16px)',
+            maxHeight: `${position.maxHeight || 400}px`,
+            opacity: position.placed ? 1 : 0,
           }"
           @keydown="onMenuKeydown"
           @click="onMenuClick"

@@ -48,6 +48,8 @@ const query = ref('');
 const activeIndex = ref(0);
 const inputRef = ref<HTMLInputElement | null>(null);
 const listRef = ref<HTMLElement | null>(null);
+const dialogRef = ref<HTMLElement | null>(null);
+let previousFocus: HTMLElement | null = null;
 
 function serverPath(section: string): string {
   return servers.currentId ? `/servers/${servers.currentId}/${section}` : '/system';
@@ -320,10 +322,17 @@ watch(
   () => ui.paletteOpen,
   async (open) => {
     if (open) {
+      previousFocus = document.activeElement as HTMLElement | null;
       query.value = '';
       activeIndex.value = 0;
+      document.body.style.overflow = 'hidden';
       await nextTick();
       inputRef.value?.focus();
+    } else {
+      document.body.style.overflow = '';
+      const previous = previousFocus;
+      previousFocus = null;
+      if (previous?.isConnected) previous.focus();
     }
   },
 );
@@ -354,6 +363,24 @@ function onKeydown(event: KeyboardEvent) {
     event.preventDefault();
     const item = flatItems.value[activeIndex.value];
     if (item) void execute(item);
+    return;
+  }
+  if (event.key === 'Tab' && dialogRef.value) {
+    const focusable = Array.from(
+      dialogRef.value.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((element) => element.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === inputRef.value)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 }
 
@@ -386,14 +413,14 @@ function groupIconTone(group: string) {
         class="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto p-4 pt-[10vh] sm:pt-[14vh]"
         @keydown="onKeydown"
       >
-        <div class="fixed inset-0 bg-[#040705]/80 backdrop-blur-[3px]" aria-hidden="true" @click="close" />
+        <div class="fixed inset-0 bg-[rgba(8,9,7,0.78)]" aria-hidden="true" @click="close" />
         <div
+          ref="dialogRef"
           role="dialog"
           aria-modal="true"
           :aria-label="t('palette.dialogLabel')"
-          class="relative w-full max-w-[640px] overflow-hidden rounded-lg border border-linehi bg-panel shadow-lift"
+          class="relative w-full max-w-[640px] overflow-hidden rounded-xl border border-linehi bg-panel shadow-lift"
         >
-          <div class="h-px bg-gradient-to-r from-transparent via-orange/70 to-transparent" />
           <div class="flex items-center gap-3 border-b border-line px-4">
             <Search :size="16" class="shrink-0 text-orange" />
             <input
@@ -439,7 +466,7 @@ function groupIconTone(group: string) {
                   class="flex h-7 w-7 shrink-0 items-center justify-center rounded border"
                   :class="
                     index === activeIndex
-                      ? 'border-orange/30 bg-orange/[0.08] text-orange'
+                      ? 'border-orange/40 bg-orange/10 text-orange-hi'
                       : 'border-line bg-elev'
                   "
                 >
@@ -470,12 +497,11 @@ function groupIconTone(group: string) {
             </template>
           </div>
 
-          <div class="flex items-center justify-between border-t border-line bg-elev/60 px-4 py-2">
+          <div class="flex items-center justify-between border-t border-line bg-bg/50 px-4 py-2">
             <div class="flex items-center gap-3 font-mono text-[9px] uppercase tracking-wider text-faint">
               <span class="flex items-center gap-1"><span class="kbd">↑</span><span class="kbd">↓</span> {{ t('palette.navigate') }}</span>
               <span class="flex items-center gap-1"><CornerDownLeft :size="10" /> {{ t('palette.select') }}</span>
             </div>
-            <span class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">{{ t('palette.footer') }}</span>
           </div>
         </div>
       </div>

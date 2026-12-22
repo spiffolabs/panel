@@ -112,10 +112,6 @@ const columns = computed<TableColumn[]>(() => [
   { key: 'actions', label: '', width: '6%', align: 'right' },
 ]);
 
-const description = computed(() =>
-  t('players.description', { count: total.value, online: onlineCount.value }, total.value),
-);
-
 function accessLabel(level: PlayerAccessLevel): string {
   return t(`players.access.${level}` as never);
 }
@@ -373,11 +369,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <PageHeader
-      :eyebrow="t('players.eyebrow')"
-      :title="t('players.title')"
-      :description="description"
-    >
+    <PageHeader :title="t('players.title')">
       <template #actions>
         <Button variant="secondary" size="sm" :loading="refreshing" @click="loadPlayers(true)">
           <template #icon><RefreshCw :size="13" /></template>
@@ -456,7 +448,7 @@ onBeforeUnmount(() => {
       class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red/30 bg-red/[0.06] px-4 py-3"
       role="alert"
     >
-      <p class="flex items-center gap-2 text-[11.5px] text-red">
+      <p class="flex items-center gap-2 text-[11.5px] text-red-hi">
         <AlertTriangle :size="13" />
         {{ error }}
       </p>
@@ -494,7 +486,7 @@ onBeforeUnmount(() => {
                 </span>
                 <span
                   v-if="row.online"
-                  class="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-panel bg-lime shadow-[0_0_6px_rgba(184,243,74,0.7)]"
+                  class="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-panel bg-lime"
                 />
               </span>
               <span class="min-w-0">
@@ -512,7 +504,7 @@ onBeforeUnmount(() => {
             <div class="flex items-center gap-1.5">
               <span
                 class="h-1.5 w-1.5 rounded-full"
-                :class="row.online ? 'bg-lime shadow-[0_0_5px_rgba(184,243,74,0.7)]' : 'bg-faint'"
+                :class="row.online ? 'bg-lime' : 'bg-faint'"
               />
               <span class="font-mono text-[10px] uppercase tracking-wide" :class="row.online ? 'text-lime' : 'text-faint'">
                 {{ row.online ? t('players.online') : t('players.offline') }}
@@ -579,7 +571,7 @@ onBeforeUnmount(() => {
                   <button
                     v-if="!row.banned"
                     type="button"
-                    class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted transition-colors hover:bg-red/10 hover:text-red"
+                    class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted transition-colors hover:bg-red/10 hover:text-red-hi"
                     @click="openBan(row)"
                   >
                     <Ban :size="13" />
@@ -686,7 +678,7 @@ onBeforeUnmount(() => {
                   <button type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-amber/10 hover:text-amber" @click="kick(player)">
                     <X :size="13" /> {{ t('players.kick') }}
                   </button>
-                  <button v-if="!player.banned" type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-red/10 hover:text-red" @click="openBan(player)">
+                  <button v-if="!player.banned" type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-red/10 hover:text-red-hi" @click="openBan(player)">
                     <Ban :size="13" /> {{ t('players.ban') }}
                   </button>
                   <button v-else type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-lime/10 hover:text-lime" @click="unban(player)">
@@ -748,7 +740,7 @@ onBeforeUnmount(() => {
             <span v-else :class="avatarTone(selected.name)" class="flex h-full w-full items-center justify-center rounded-md border font-mono text-[20px] font-semibold">
               {{ initials(selected.name) }}
             </span>
-            <span v-if="selected.online" class="absolute -bottom-1 -right-1 h-3 w-3 rounded-full border-2 border-panel bg-lime shadow-glow-lime" />
+            <span v-if="selected.online" class="absolute -bottom-1 -right-1 h-3 w-3 rounded-full border-2 border-panel bg-lime" />
           </div>
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-1.5">
@@ -788,9 +780,8 @@ onBeforeUnmount(() => {
         </div>
 
         <section>
-          <p class="eyebrow mb-2">{{ t('players.position') }}</p>
-          <div class="relative overflow-hidden rounded border border-line bg-[#0b110e] p-3">
-            <div class="absolute inset-0 opacity-30 halftone" aria-hidden="true" />
+          <p class="mb-2 text-[11px] font-medium text-muted">{{ t('players.position') }}</p>
+          <div class="relative overflow-hidden rounded border border-line bg-bg p-3">
             <div class="relative flex items-start justify-between gap-3">
               <div>
                 <p class="flex items-center gap-1.5 text-[11px] text-ink">
@@ -811,15 +802,15 @@ onBeforeUnmount(() => {
               />
             </div>
             <div class="relative mt-3 h-16 overflow-hidden rounded border border-line/70 bg-panel/50">
-              <div class="absolute inset-0" style="background-image: linear-gradient(rgba(184,243,74,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(184,243,74,0.08) 1px, transparent 1px); background-size: 16px 16px" />
-              <span class="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-lime bg-lime/30 shadow-glow-lime" />
+              <div class="absolute inset-0" style="background-image: linear-gradient(rgba(139,155,98,0.10) 1px, transparent 1px), linear-gradient(90deg, rgba(139,155,98,0.10) 1px, transparent 1px); background-size: 16px 16px" />
+              <span class="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-lime bg-lime/30" />
               <span class="absolute left-2 top-2 font-mono text-[8px] uppercase tracking-wider text-lime/50">{{ t('players.cellGrid') }}</span>
             </div>
           </div>
         </section>
 
         <section>
-          <p class="eyebrow mb-2">{{ t('players.traits') }}</p>
+          <p class="mb-2 text-[11px] font-medium text-muted">{{ t('players.traits') }}</p>
           <div v-if="selected.traits.length" class="flex flex-wrap gap-1.5">
             <span v-for="trait in selected.traits" :key="trait" class="rounded border border-line bg-panel2 px-2 py-1 font-mono text-[10px] text-muted">
               {{ trait }}
@@ -829,7 +820,7 @@ onBeforeUnmount(() => {
         </section>
 
         <section class="rounded-md border border-line bg-panel/50 p-3">
-          <p class="eyebrow mb-2.5">{{ t('players.identityNetwork') }}</p>
+          <p class="mb-2.5 text-[11px] font-medium text-muted">{{ t('players.identityNetwork') }}</p>
           <dl class="space-y-2">
             <div class="flex items-center justify-between gap-3">
               <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('players.steamId') }}</dt>
@@ -858,12 +849,6 @@ onBeforeUnmount(() => {
           </dl>
         </section>
 
-        <div class="flex items-start gap-2 rounded border border-violet/15 bg-violet/[0.04] px-3 py-2.5">
-          <SpiffoMark :size="24" class="shrink-0" />
-          <p class="text-[10.5px] leading-relaxed text-muted">
-            {{ t('players.dossierNote') }}
-          </p>
-        </div>
       </div>
 
       <template #footer>
@@ -904,7 +889,7 @@ onBeforeUnmount(() => {
     >
       <div class="space-y-4">
         <div class="rounded border border-red/25 bg-red/[0.05] px-3 py-2.5">
-          <p class="flex items-start gap-2 text-[11px] leading-relaxed text-red">
+          <p class="flex items-start gap-2 text-[11px] leading-relaxed text-red-hi">
             <AlertTriangle :size="13" class="mt-0.5 shrink-0" />
             {{ t('players.banWarning') }}
           </p>
@@ -953,7 +938,7 @@ onBeforeUnmount(() => {
           data-autofocus
           :hint="t('players.broadcastHint')"
         />
-        <div class="rounded border border-line bg-[#0b110e] px-3 py-2.5">
+        <div class="rounded border border-line bg-bg px-3 py-2.5">
           <p class="mb-1.5 font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('players.broadcastPreview') }}</p>
           <p class="break-words font-mono text-[11px] leading-relaxed text-lime">
             <span class="text-faint">{{ t('players.broadcastPreviewTag') }}</span>

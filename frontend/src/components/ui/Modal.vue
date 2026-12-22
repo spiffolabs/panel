@@ -97,21 +97,20 @@ onBeforeUnmount(() => {
       leave-to-class="opacity-0"
     >
       <div v-if="open" class="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto p-4 pb-16 pt-[8vh] sm:pt-[12vh]">
-        <div class="fixed inset-0 bg-black/70 backdrop-blur-[2px]" aria-hidden="true" @click="onBackdrop" />
+        <div class="fixed inset-0 bg-[rgba(8,9,7,0.78)]" aria-hidden="true" @click="onBackdrop" />
         <div
           ref="panelRef"
           role="dialog"
           aria-modal="true"
           :aria-labelledby="titleId"
           tabindex="-1"
-          class="relative w-full animate-slide-up rounded-lg border border-linehi bg-panel shadow-lift outline-none"
+          class="relative w-full animate-slide-up rounded-xl border border-linehi bg-panel shadow-lift outline-none"
           :class="widths[size]"
           @click.stop
         >
-          <div class="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-orange/60 to-transparent" />
-          <header class="flex items-start justify-between gap-4 border-b border-line px-5 pb-4 pt-5">
+          <header class="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
             <div class="min-w-0">
-              <h2 :id="titleId" class="text-[16px] font-semibold tracking-[-0.01em] text-ink">
+              <h2 :id="titleId" class="text-[15px] font-semibold tracking-[-0.01em] text-ink">
                 {{ title }}
               </h2>
               <p v-if="description" class="mt-1 text-[12px] leading-relaxed text-muted">
@@ -125,7 +124,7 @@ onBeforeUnmount(() => {
           <div class="px-5 py-5">
             <slot />
           </div>
-          <footer v-if="$slots.footer" class="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-elev/40 px-5 py-3.5">
+          <footer v-if="$slots.footer" class="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-bg/40 px-5 py-3">
             <slot name="footer" />
           </footer>
         </div>

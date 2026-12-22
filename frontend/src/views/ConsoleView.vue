@@ -9,6 +9,7 @@ import {
   ChevronRight,
   CircleSlash,
   Download,
+  History,
   Pause,
   Play,
   RefreshCw,
@@ -22,7 +23,8 @@ import PageHeader from '@/components/ui/PageHeader.vue';
 import Button from '@/components/ui/Button.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 import Select from '@/components/ui/Select.vue';
-import StatusPill from '@/components/ui/StatusPill.vue';
+import Tooltip from '@/components/ui/Tooltip.vue';
+import CommandInput from '@/components/console/CommandInput.vue';
 import Spinner from '@/components/ui/Skeleton.vue';
 import { useLogsStore } from '@/stores/logs';
 import { useServersStore } from '@/stores/servers';
@@ -43,7 +45,7 @@ const serverId = computed(() => String(route.params.id ?? ''));
 const server = computed(() => servers.current);
 const commandInput = ref('');
 const commandRunning = ref(false);
-const commands = ref<string[]>([]);
+const commandHistory = ref<string[]>([]);
 const historyIndex = ref(-1);
 const historyDraft = ref('');
 const lastResult = ref<{ ok: boolean; text: string } | null>(null);
@@ -52,15 +54,18 @@ const source = ref<'all' | LogSource>('all');
 const selectedLevels = ref<Set<LogLevel>>(new Set<LogLevel>(['debug', 'info', 'warn', 'error', 'chat', 'admin', 'system']));
 const autoscroll = ref(true);
 const scrollEl = ref<HTMLElement | null>(null);
-const commandEl = ref<HTMLInputElement | null>(null);
+const commandInputRef = ref<InstanceType<typeof CommandInput> | null>(null);
 const streamStatus = ref<StreamStatus>('idle');
+const HISTORY_LIMIT = 60;
 let filterTimer: number | undefined;
+
+const historyStorageKey = computed(() => `spiffo.console.history.${serverId.value}`);
 
 const levels = computed<Array<{ value: LogLevel; label: string; dot: string; text: string; border: string; bg: string }>>(() => [
   { value: 'debug', label: t('console.levelLabels.debug'), dot: 'bg-faint', text: 'text-faint', border: 'border-faint/40', bg: 'bg-faint/10' },
   { value: 'info', label: t('console.levelLabels.info'), dot: 'bg-cyan', text: 'text-cyan', border: 'border-cyan/40', bg: 'bg-cyan/10' },
   { value: 'warn', label: t('console.levelLabels.warn'), dot: 'bg-amber', text: 'text-amber', border: 'border-amber/40', bg: 'bg-amber/10' },
-  { value: 'error', label: t('console.levelLabels.error'), dot: 'bg-red', text: 'text-red', border: 'border-red/40', bg: 'bg-red/10' },
+  { value: 'error', label: t('console.levelLabels.error'), dot: 'bg-red', text: 'text-red-hi', border: 'border-red/40', bg: 'bg-red/10' },
   { value: 'chat', label: t('console.levelLabels.chat'), dot: 'bg-lime', text: 'text-lime', border: 'border-lime/40', bg: 'bg-lime/10' },
   { value: 'admin', label: t('console.levelLabels.admin'), dot: 'bg-violet', text: 'text-violet', border: 'border-violet/40', bg: 'bg-violet/10' },
   { value: 'system', label: t('console.levelLabels.system'), dot: 'bg-muted', text: 'text-muted', border: 'border-linehi', bg: 'bg-panel2' },
@@ -110,6 +115,24 @@ const connectionLabel = computed(() => {
 });
 
 const canCommand = computed(() => server.value?.status === 'running');
+
+const connectionTone = computed<'live' | 'pending' | 'offline' | 'idle'>(() => {
+  if (streamStatus.value === 'connected' && !logs.paused) return 'live';
+  if (streamStatus.value === 'offline') return 'offline';
+  if (streamStatus.value === 'idle') return 'idle';
+  return 'pending';
+});
+
+const pauseLabel = computed(() => {
+  if (!logs.paused) return t('console.pause');
+  return logs.buffer.length
+    ? t('console.resumeWithCount', { count: logs.buffer.length })
+    : t('console.resume');
+});
+
+const historyTooltip = computed(() =>
+  t('console.historyTooltip', { count: commandHistory.value.length }),
+);
 
 const sse = useEventStream({
   url: () => logsStreamUrl(serverId.value),
@@ -227,27 +250,62 @@ async function clearConsole() {
   }
 }
 
-function onCommandKeydown(event: KeyboardEvent) {
-  if (event.key === 'ArrowUp') {
-    event.preventDefault();
-    if (!commands.value.length) return;
-    if (historyIndex.value === -1) {
-      historyDraft.value = commandInput.value;
-      historyIndex.value = commands.value.length - 1;
-    } else if (historyIndex.value > 0) {
-      historyIndex.value -= 1;
+function loadCommandHistory() {
+  historyIndex.value = -1;
+  historyDraft.value = '';
+  try {
+    const raw = localStorage.getItem(historyStorageKey.value);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    commandHistory.value = Array.isArray(parsed)
+      ? parsed
+          .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+          .slice(-HISTORY_LIMIT)
+      : [];
+  } catch {
+    commandHistory.value = [];
+  }
+}
+
+function persistCommandHistory() {
+  try {
+    localStorage.setItem(
+      historyStorageKey.value,
+      JSON.stringify(commandHistory.value.slice(-HISTORY_LIMIT)),
+    );
+  } catch {
+    /* storage may be unavailable in private modes */
+  }
+}
+
+function rememberCommand(command: string) {
+  if (commandHistory.value[commandHistory.value.length - 1] !== command) {
+    commandHistory.value.push(command);
+    if (commandHistory.value.length > HISTORY_LIMIT) {
+      commandHistory.value = commandHistory.value.slice(-HISTORY_LIMIT);
     }
-    commandInput.value = commands.value[historyIndex.value] ?? '';
-  } else if (event.key === 'ArrowDown') {
-    event.preventDefault();
-    if (historyIndex.value === -1) return;
-    if (historyIndex.value < commands.value.length - 1) {
-      historyIndex.value += 1;
-      commandInput.value = commands.value[historyIndex.value] ?? '';
-    } else {
-      historyIndex.value = -1;
-      commandInput.value = historyDraft.value;
-    }
+    persistCommandHistory();
+  }
+}
+
+function historyPrev() {
+  if (!commandHistory.value.length) return;
+  if (historyIndex.value === -1) {
+    historyDraft.value = commandInput.value;
+    historyIndex.value = commandHistory.value.length - 1;
+  } else if (historyIndex.value > 0) {
+    historyIndex.value -= 1;
+  }
+  commandInput.value = commandHistory.value[historyIndex.value] ?? '';
+}
+
+function historyNext() {
+  if (historyIndex.value === -1) return;
+  if (historyIndex.value < commandHistory.value.length - 1) {
+    historyIndex.value += 1;
+    commandInput.value = commandHistory.value[historyIndex.value] ?? '';
+  } else {
+    historyIndex.value = -1;
+    commandInput.value = historyDraft.value;
   }
 }
 
@@ -269,8 +327,7 @@ async function sendCommand(raw?: string) {
     } else if (['save', 'servermsg', 'kickuser', 'banuser', 'unbanuser', 'quit'].includes(command.split(/\s+/)[0])) {
       ui.success(t('console.commandSentTitle'), first);
     }
-    if (commands.value[commands.value.length - 1] !== command) commands.value.push(command);
-    if (commands.value.length > 60) commands.value.shift();
+    rememberCommand(command);
     historyIndex.value = -1;
     commandInput.value = '';
     autoscroll.value = true;
@@ -280,14 +337,15 @@ async function sendCommand(raw?: string) {
     ui.error(t('console.commandFailed'), humanizeError(error));
   } finally {
     commandRunning.value = false;
-    nextTick(() => commandEl.value?.focus());
+    nextTick(() => commandInputRef.value?.focus());
   }
 }
 
 async function quickCommand(command: string) {
   if (command === 'servermsg') {
+    historyIndex.value = -1;
     commandInput.value = 'servermsg ';
-    commandEl.value?.focus();
+    nextTick(() => commandInputRef.value?.focus());
     return;
   }
   if (command === 'quit') {
@@ -329,7 +387,12 @@ watch(
   },
 );
 
+watch(serverId, () => {
+  loadCommandHistory();
+});
+
 onMounted(async () => {
+  loadCommandHistory();
   logs.reset();
   try {
     await logs.load(serverId.value);
@@ -349,29 +412,40 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <PageHeader
-      :eyebrow="t('console.eyebrow')"
-      :title="t('console.title')"
-      :description="t('console.description', { count: logs.lines.length.toLocaleString() })"
-    >
+    <PageHeader :title="t('console.title')">
       <template #actions>
-        <Button
-          variant="secondary"
-          size="sm"
-          :disabled="!filtered.length"
-          @click="downloadLog"
-        >
-          <template #icon><Download :size="13" /></template>
-          {{ t('console.downloadLog') }}
-        </Button>
-        <Button variant="ghost" size="sm" :disabled="!logs.lines.length" @click="clearConsole">
-          <template #icon><Trash2 :size="13" /></template>
-          {{ t('console.clear') }}
-        </Button>
-        <Button variant="ghost" size="sm" @click="router.push(`/servers/${serverId}/dashboard`)">
-          <template #icon><ArrowUpToLine :size="13" /></template>
-          {{ t('console.dashboard') }}
-        </Button>
+        <Tooltip :content="t('console.downloadLog')">
+          <IconButton
+            :label="t('console.downloadLog')"
+            variant="outline"
+            size="md"
+            :disabled="!filtered.length"
+            @click="downloadLog"
+          >
+            <Download :size="14" />
+          </IconButton>
+        </Tooltip>
+        <Tooltip :content="t('console.clearHint')">
+          <IconButton
+            :label="t('console.clear')"
+            variant="danger"
+            size="md"
+            :disabled="!logs.lines.length"
+            @click="clearConsole"
+          >
+            <Trash2 :size="14" />
+          </IconButton>
+        </Tooltip>
+        <Tooltip :content="t('console.dashboard')">
+          <IconButton
+            :label="t('console.dashboard')"
+            variant="ghost"
+            size="md"
+            @click="router.push(`/servers/${serverId}/dashboard`)"
+          >
+            <ArrowUpToLine :size="14" />
+          </IconButton>
+        </Tooltip>
       </template>
     </PageHeader>
 
@@ -391,12 +465,7 @@ onBeforeUnmount(() => {
       <!-- Terminal chrome -->
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-elev/80 px-3 py-2">
         <div class="flex min-w-0 items-center gap-2.5">
-          <div class="flex items-center gap-1">
-            <span class="h-2 w-2 rounded-full bg-orange/80" />
-            <span class="h-2 w-2 rounded-full bg-amber/50" />
-            <span class="h-2 w-2 rounded-full bg-lime/50" />
-          </div>
-          <div class="h-3 w-px bg-line" />
+          <Terminal :size="12" class="shrink-0 text-faint" />
           <p class="truncate font-mono text-[10px] text-muted">
             pz://{{ server?.slug ?? t('common.server') }}/console
           </p>
@@ -404,66 +473,81 @@ onBeforeUnmount(() => {
             · {{ server?.game.serverName ?? 'servertest' }}
           </span>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5">
           <span
-            class="flex items-center gap-1.5 rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em]"
+            class="flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-[10px] uppercase tracking-[0.08em]"
             :class="{
-              'border-lime/25 bg-lime/[0.06] text-lime': streamStatus === 'connected' && !logs.paused,
-              'border-amber/25 bg-amber/[0.06] text-amber': streamStatus === 'reconnecting' || streamStatus === 'connecting' || logs.paused,
-              'border-red/25 bg-red/[0.06] text-red': streamStatus === 'offline',
-              'border-line bg-elev text-faint': streamStatus === 'idle',
+              'border-cyan/30 bg-cyan/[0.08] text-cyan': connectionTone === 'live',
+              'border-amber/30 bg-amber/[0.08] text-amber': connectionTone === 'pending',
+              'border-red/30 bg-red/[0.08] text-red': connectionTone === 'offline',
+              'border-line bg-elev text-faint': connectionTone === 'idle',
             }"
           >
-            <span class="relative flex h-1 w-1">
+            <span class="relative flex h-1.5 w-1.5">
               <span
-                v-if="streamStatus === 'connected' && !logs.paused"
-                class="absolute inset-0 animate-pulse-ring rounded-full bg-lime"
+                v-if="connectionTone === 'live'"
+                class="absolute inset-0 animate-pulse-ring rounded-full bg-cyan"
               />
               <span
-                class="relative h-1 w-1 rounded-full"
-                :class="streamStatus === 'connected' && !logs.paused ? 'bg-lime' : streamStatus === 'offline' ? 'bg-red' : 'bg-amber'"
+                class="relative h-1.5 w-1.5 rounded-full"
+                :class="
+                  connectionTone === 'live'
+                    ? 'bg-cyan'
+                    : connectionTone === 'offline'
+                      ? 'bg-red'
+                      : connectionTone === 'idle'
+                        ? 'bg-faint'
+                        : 'bg-amber'
+                "
               />
             </span>
             {{ connectionLabel }}
           </span>
-          <button
+          <Tooltip
             v-if="streamStatus === 'offline' || streamStatus === 'reconnecting'"
-            type="button"
-            class="flex h-5 w-5 items-center justify-center rounded border border-amber/25 bg-amber/[0.06] text-amber hover:text-amber-hi"
-            :aria-label="t('console.reconnectLiveTail')"
-            :title="t('console.reconnectLiveTail')"
-            @click="sse.retryNow()"
+            :content="t('console.reconnectLiveTail')"
           >
-            <RefreshCw :size="10" />
-          </button>
-          <button
-            type="button"
-            class="flex items-center gap-1.5 rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider transition-colors"
-            :class="autoscroll ? 'border-cyan/25 bg-cyan/[0.05] text-cyan' : 'border-line bg-elev text-faint hover:text-muted'"
-            :aria-pressed="autoscroll"
-            @click="toggleAutoscroll"
-          >
-            <ArrowDownToLine :size="10" />
-            {{ t('console.autoscroll') }}
-          </button>
-          <button
-            type="button"
-            class="flex items-center gap-1.5 rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider transition-colors"
-            :class="logs.paused ? 'border-amber/30 bg-amber/[0.07] text-amber' : 'border-line bg-elev text-faint hover:text-muted'"
-            :aria-pressed="logs.paused"
-            @click="togglePause"
-          >
-            <Play v-if="logs.paused" :size="10" />
-            <Pause v-else :size="10" />
-            {{ logs.paused ? (logs.buffer.length ? t('console.resumeWithCount', { count: logs.buffer.length }) : t('console.resume')) : t('console.pause') }}
-          </button>
+            <IconButton
+              :label="t('console.reconnectLiveTail')"
+              variant="outline"
+              size="md"
+              @click="sse.retryNow()"
+            >
+              <RefreshCw :size="12" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip :content="t('console.autoscrollHint')">
+            <IconButton
+              :label="t('console.autoscroll')"
+              :variant="autoscroll ? 'outline' : 'ghost'"
+              size="md"
+              :active="autoscroll"
+              :aria-pressed="autoscroll"
+              @click="toggleAutoscroll"
+            >
+              <ArrowDownToLine :size="12" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip :content="logs.paused ? t('console.resumeHint') : t('console.pauseHint')">
+            <IconButton
+              :label="pauseLabel"
+              :variant="logs.paused ? 'outline' : 'ghost'"
+              size="md"
+              :active="logs.paused"
+              :aria-pressed="logs.paused"
+              @click="togglePause"
+            >
+              <Play v-if="logs.paused" :size="12" />
+              <Pause v-else :size="12" />
+            </IconButton>
+          </Tooltip>
         </div>
       </div>
 
       <!-- Filters -->
-      <div class="border-b border-line bg-[#0c1210] px-3 py-2.5">
+      <div class="border-b border-line bg-inset/60 px-3 py-2.5">
         <div class="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
-          <div class="flex min-w-0 items-center gap-1 overflow-x-auto pb-0.5 scroll-thin">
+          <div class="scroll-thin flex min-w-0 items-center gap-1 overflow-x-auto pb-0.5">
             <button
               type="button"
               class="flex min-h-10 shrink-0 items-center rounded border px-2 py-1 font-mono text-[9px] uppercase tracking-wider transition-colors sm:min-h-0 sm:px-1.5 sm:py-0.5"
@@ -498,7 +582,7 @@ onBeforeUnmount(() => {
                 v-model="source"
                 :options="sourceOptions"
                 :aria-label="t('console.filterBySource')"
-                class="!h-[30px] !py-0 !text-[11px]"
+                class="!h-10 !py-0 !text-[11px] sm:!h-[30px]"
               />
             </div>
             <div class="relative min-w-0 flex-1 xl:w-56 xl:flex-none">
@@ -509,12 +593,12 @@ onBeforeUnmount(() => {
                 data-search-input
                 :placeholder="t('console.searchPlaceholder')"
                 :aria-label="t('console.searchLabel')"
-                class="h-[30px] w-full rounded border border-line bg-elev pl-8 pr-7 font-mono text-[11px] text-ink outline-none placeholder:text-faint focus:border-linehi focus:ring-1 focus:ring-orange/30"
+                class="h-10 w-full rounded border border-line bg-elev pl-8 pr-8 font-mono text-[11px] text-ink outline-none placeholder:text-faint focus:border-linehi focus:ring-1 focus:ring-orange/30 sm:h-[30px] sm:pr-7"
               />
               <button
                 v-if="search"
                 type="button"
-                class="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-faint hover:text-ink"
+                class="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-faint hover:text-ink sm:h-5 sm:w-5"
                 :aria-label="t('console.clearSearch')"
                 @click="search = ''"
               >
@@ -537,7 +621,7 @@ onBeforeUnmount(() => {
       <!-- Log stream -->
       <div
         ref="scrollEl"
-        class="console-scroll relative overflow-y-auto bg-[#070b09] scroll-thin"
+        class="console-scroll scroll-thin relative overflow-y-auto bg-inset"
         role="log"
         aria-live="off"
         :aria-label="t('console.logLabel')"
@@ -593,7 +677,7 @@ onBeforeUnmount(() => {
               {{ line.level }}
             </span>
             <span class="hidden w-[38px] shrink-0 pt-px text-[9px] uppercase text-faint sm:block">{{ line.source }}</span>
-            <span class="min-w-0 flex-1 break-words text-[#c4d2c8]">
+            <span class="min-w-0 flex-1 break-words text-ink/90">
               <template v-for="(part, index) in highlight(line.message)" :key="index">
                 <mark v-if="part.match" class="rounded-sm bg-orange/25 px-0.5 text-orange-hi">{{ part.text }}</mark>
                 <template v-else>{{ part.text }}</template>
@@ -604,37 +688,45 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Command -->
-      <div class="border-t border-line bg-[#0b110e]">
+      <div class="border-t border-line bg-elev/40">
         <div class="flex items-center gap-2 px-3 py-2.5">
-          <ChevronRight :size="14" :class="canCommand ? 'text-orange' : 'text-faint'" />
-          <input
-            ref="commandEl"
+          <ChevronRight :size="14" class="shrink-0" :class="canCommand ? 'text-orange' : 'text-faint'" />
+          <CommandInput
+            ref="commandInputRef"
             v-model="commandInput"
-            type="text"
             :disabled="!canCommand || commandRunning"
             :placeholder="canCommand ? t('console.commandPlaceholder') : t('console.commandDisabledPlaceholder')"
-            :aria-label="t('console.commandLabel')"
-            autocomplete="off"
-            spellcheck="false"
-            class="min-w-0 flex-1 bg-transparent font-mono text-[12px] text-ink outline-none placeholder:text-faint disabled:cursor-not-allowed"
-            @keydown="onCommandKeydown"
-            @keydown.enter.prevent="sendCommand()"
+            :input-label="t('console.commandLabel')"
+            :hint="t('console.commandHint')"
+            @submit="sendCommand()"
+            @history-prev="historyPrev"
+            @history-next="historyNext"
           />
-          <span v-if="commandRunning" class="font-mono text-[9px] uppercase tracking-wider text-amber">{{ t('console.running') }}</span>
-          <span v-else class="hidden font-mono text-[9px] uppercase tracking-wider text-faint sm:inline">{{ t('console.historyHint') }}</span>
-          <IconButton
-            :label="t('console.sendCommand')"
-            variant="outline"
-            size="sm"
-            :disabled="!canCommand || !commandInput.trim() || commandRunning"
-            @click="sendCommand()"
-          >
-            <Send :size="13" />
-          </IconButton>
+          <span v-if="commandRunning" class="shrink-0 font-mono text-[9px] uppercase tracking-wider text-amber">{{ t('console.running') }}</span>
+          <Tooltip v-else :content="historyTooltip">
+            <span
+              tabindex="0"
+              role="note"
+              :aria-label="t('console.historyHintLabel')"
+              class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded text-faint transition-colors hover:text-muted sm:h-8 sm:w-8"
+            >
+              <History :size="13" />
+            </span>
+          </Tooltip>
+          <Tooltip :content="t('console.sendCommand')">
+            <IconButton
+              :label="t('console.sendCommand')"
+              variant="outline"
+              size="md"
+              :disabled="!canCommand || !commandInput.trim() || commandRunning"
+              @click="sendCommand()"
+            >
+              <Send :size="13" />
+            </IconButton>
+          </Tooltip>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5 border-t border-line/60 px-3 py-2">
-          <span class="mr-1 font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('console.quick') }}</span>
           <button
             v-for="quick in [
               { cmd: 'save', label: 'save' },
@@ -645,7 +737,7 @@ onBeforeUnmount(() => {
             ]"
             :key="quick.cmd"
             type="button"
-            class="min-h-9 rounded border px-2 py-1 font-mono text-[9px] transition-colors disabled:opacity-40 sm:min-h-0 sm:px-1.5 sm:py-0.5"
+            class="min-h-10 rounded border px-2 py-1 font-mono text-[9px] transition-colors disabled:opacity-40 sm:min-h-0 sm:px-1.5 sm:py-0.5"
             :class="quick.cmd === 'quit' ? 'border-red/25 text-red/70 hover:bg-red/10 hover:text-red' : 'border-line text-faint hover:border-linehi hover:text-ink'"
             :disabled="!canCommand || commandRunning"
             @click="quickCommand(quick.cmd)"
@@ -655,15 +747,11 @@ onBeforeUnmount(() => {
           <span
             v-if="lastResult"
             class="ml-auto flex max-w-full items-center gap-1 truncate font-mono text-[9px]"
-            :class="lastResult.ok ? 'text-lime/80' : 'text-red'"
+            :class="lastResult.ok ? 'text-lime' : 'text-red-hi'"
             role="status"
           >
             <span class="h-1 w-1 rounded-full" :class="lastResult.ok ? 'bg-lime' : 'bg-red'" />
             {{ lastResult.text }}
-          </span>
-          <span v-else class="ml-auto hidden items-center gap-1 font-mono text-[9px] text-faint sm:flex">
-            <Terminal :size="9" />
-            {{ t('console.sourceNote') }}
           </span>
         </div>
       </div>

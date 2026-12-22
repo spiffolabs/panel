@@ -87,17 +87,17 @@ const shouldPulse = computed(
 );
 
 const toneClasses: Record<string, string> = {
-  lime: 'border-lime/25 bg-lime/[0.08] text-lime',
-  amber: 'border-amber/25 bg-amber/[0.08] text-amber',
-  red: 'border-red/30 bg-red/[0.08] text-red',
-  muted: 'border-line bg-elev text-faint',
-  cyan: 'border-cyan/25 bg-cyan/[0.08] text-cyan',
-  violet: 'border-violet/25 bg-violet/[0.08] text-violet',
-  orange: 'border-orange/30 bg-orange/[0.08] text-orange-hi',
+  lime: 'border-lime/30 bg-lime/10 text-lime',
+  amber: 'border-amber/30 bg-amber/10 text-amber',
+  red: 'border-red/45 bg-red/10 text-red-hi',
+  muted: 'border-line bg-bg text-faint',
+  cyan: 'border-cyan/30 bg-cyan/10 text-cyan-hi',
+  violet: 'border-violet/30 bg-violet/10 text-violet-hi',
+  orange: 'border-orange/35 bg-orange/10 text-orange-hi',
 };
 
 const dotClasses: Record<string, string> = {
-  lime: 'bg-lime shadow-[0_0_6px_rgba(184,243,74,0.8)]',
+  lime: 'bg-lime',
   amber: 'bg-amber',
   red: 'bg-red',
   muted: 'bg-faint',
@@ -110,7 +110,7 @@ const dotClasses: Record<string, string> = {
 <template>
   <span
     class="inline-flex items-center gap-1.5 rounded border font-mono uppercase tracking-[0.08em]"
-    :class="[toneClasses[tone], compact ? 'px-1.5 py-0.5 text-[9px]' : 'px-2 py-1 text-[10px]']"
+    :class="[toneClasses[tone], compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[10px]']"
   >
     <span class="relative flex h-1.5 w-1.5 shrink-0">
       <span

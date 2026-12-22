@@ -25,6 +25,7 @@ import StatusPill from '@/components/ui/StatusPill.vue';
 import Dropdown from '@/components/ui/Dropdown.vue';
 import Modal from '@/components/ui/Modal.vue';
 import Tabs from '@/components/ui/Tabs.vue';
+import InfoHint from '@/components/ui/InfoHint.vue';
 import type { TabItem } from '@/components/ui/types';
 import Input from '@/components/ui/Input.vue';
 import Textarea from '@/components/ui/Textarea.vue';
@@ -344,11 +345,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <PageHeader
-      :eyebrow="t('mods.eyebrow')"
-      :title="t('mods.title')"
-      :description="t('mods.description', { count: mods.length, active: enabledMods.length, size: formatBytes(totalSize) })"
-    >
+    <PageHeader :title="t('mods.title')">
       <template #actions>
         <Button variant="ghost" size="sm" :loading="refreshing" @click="refreshMetadata">
           <template #icon><RefreshCw :size="13" /></template>
@@ -435,7 +432,7 @@ onBeforeUnmount(() => {
       class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red/30 bg-red/[0.06] px-4 py-3"
       role="alert"
     >
-      <p class="flex items-center gap-2 text-[11.5px] text-red">
+      <p class="flex items-center gap-2 text-[11.5px] text-red-hi">
         <AlertTriangle :size="13" />
         {{ error }}
       </p>
@@ -489,8 +486,6 @@ onBeforeUnmount(() => {
             @error="markPreviewFailed(mod.workshopId)"
           />
           <div v-else class="relative flex h-full w-full items-center justify-center overflow-hidden">
-            <div class="absolute inset-0" style="background: radial-gradient(ellipse at 30% 20%, rgba(255,107,44,0.12), transparent 60%), radial-gradient(ellipse at 80% 90%, rgba(90,215,232,0.08), transparent 55%)" />
-            <div class="absolute inset-0 halftone opacity-30" />
             <div class="relative flex flex-col items-center gap-2 text-faint">
               <SpiffoMark :size="42" class="opacity-60" />
               <span class="flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider">
@@ -499,16 +494,16 @@ onBeforeUnmount(() => {
               </span>
             </div>
           </div>
-          <div class="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#070b09]/85 to-transparent" />
-          <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b110e] via-transparent to-black/15" />
+          <div class="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-bg/90 to-transparent" />
+          <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-panel via-transparent to-black/20" />
           <div class="absolute left-3 top-3 flex items-center gap-1.5">
             <span
               class="rounded border px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.12em] backdrop-blur"
-              :class="mod.enabled ? 'border-lime/30 bg-[#0b110e]/80 text-lime' : 'border-line bg-[#0b110e]/80 text-faint'"
+              :class="mod.enabled ? 'border-lime/30 bg-bg/80 text-lime' : 'border-line bg-bg/80 text-faint'"
             >
               {{ mod.enabled ? t('mods.enabled') : t('mods.disabled') }}
             </span>
-            <span class="rounded border border-line bg-[#0b110e]/80 px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-wider text-muted backdrop-blur">
+            <span class="rounded border border-line bg-bg/80 px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-wider text-muted backdrop-blur">
               v{{ mod.version }}
             </span>
           </div>
@@ -517,7 +512,7 @@ onBeforeUnmount(() => {
               :label="t('mods.moveUp')"
               size="sm"
               variant="outline"
-              class="!h-6 !w-6 !border-linehi/70 !bg-[#0b110e]/80"
+              class="!h-6 !w-6 !border-linehi/70 !bg-bg/80"
               :disabled="index === 0 || reordering"
               @click="moveMod(index, -1)"
             >
@@ -527,7 +522,7 @@ onBeforeUnmount(() => {
               :label="t('mods.moveDown')"
               size="sm"
               variant="outline"
-              class="!h-6 !w-6 !border-linehi/70 !bg-[#0b110e]/80"
+              class="!h-6 !w-6 !border-linehi/70 !bg-bg/80"
               :disabled="index === mods.length - 1 || reordering"
               @click="moveMod(index, 1)"
             >
@@ -568,7 +563,7 @@ onBeforeUnmount(() => {
                 <button type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-panel2 hover:text-ink" @click="refreshMetadata">
                   <RefreshCw :size="12" /> {{ t('mods.refreshMetadata') }}
                 </button>
-                <button type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-red hover:bg-red/10" @click="removeMod(mod)">
+                <button type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-red-hi hover:bg-red/10" @click="removeMod(mod)">
                   <Trash2 :size="12" /> {{ t('mods.removeMod') }}
                 </button>
               </template>
@@ -627,20 +622,6 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-panel/50 px-4 py-2.5">
-      <p class="flex items-center gap-2 font-mono text-[9px] uppercase tracking-wider text-faint">
-        <RefreshCw :size="10" />
-        {{ t('mods.footerNote') }}
-      </p>
-      <div class="flex items-center gap-3">
-        <span class="font-mono text-[9px] uppercase tracking-wider text-faint">
-          {{ t('mods.activeSize', { active: enabledMods.length, size: formatBytes(totalSize) }) }}
-        </span>
-        <span class="h-2.5 w-px bg-line" />
-        <span class="font-mono text-[9px] uppercase tracking-wider text-faint">v{{ server?.game.version }}</span>
-      </div>
-    </div>
-
     <!-- Add mods modal -->
     <Modal
       :open="addOpen"
@@ -649,7 +630,10 @@ onBeforeUnmount(() => {
       size="lg"
       @close="addOpen = false"
     >
-      <Tabs v-model="addTab" :tabs="addTabs" :aria-label="t('mods.tabsLabel')" class="mb-4" />
+      <div class="mb-4 flex items-center gap-2">
+        <Tabs v-model="addTab" :tabs="addTabs" :aria-label="t('mods.tabsLabel')" class="min-w-0 flex-1" />
+        <InfoHint :content="t('mods.steamNote')" :label="t('common.moreInfo', { topic: t('mods.addModalTitle') })" />
+      </div>
 
       <div v-if="addTab === 'ids'" class="space-y-4">
         <Textarea
@@ -662,14 +646,6 @@ onBeforeUnmount(() => {
           data-autofocus
           :error="addError"
         />
-        <div class="rounded border border-line bg-elev px-3 py-2.5">
-          <p class="flex items-start gap-2 text-[10.5px] leading-relaxed text-muted">
-            <Blocks :size="13" class="mt-0.5 shrink-0 text-cyan" />
-            <span>
-              {{ t('mods.steamNote') }}
-            </span>
-          </p>
-        </div>
       </div>
 
       <div v-else class="space-y-3">
@@ -703,7 +679,7 @@ onBeforeUnmount(() => {
               <X :size="12" />
             </button>
           </div>
-          <p v-if="searchError" class="text-[11px] text-red">{{ searchError }}</p>
+          <p v-if="searchError" class="text-[11px] text-red-hi">{{ searchError }}</p>
           <div v-if="searching" class="space-y-2">
             <Skeleton v-for="n in 4" :key="n" class="h-16" />
           </div>

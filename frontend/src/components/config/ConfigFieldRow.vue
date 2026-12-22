@@ -6,6 +6,8 @@ import Input from '@/components/ui/Input.vue';
 import Select from '@/components/ui/Select.vue';
 import Textarea from '@/components/ui/Textarea.vue';
 import Toggle from '@/components/ui/Toggle.vue';
+import InfoHint from '@/components/ui/InfoHint.vue';
+import { localizeConfigField } from '@/lib/configLabels';
 import type { ConfigField, ConfigValue } from '@/types/api';
 
 const props = withDefaults(
@@ -19,7 +21,11 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{ update: [value: ConfigValue] }>();
-const { t } = useI18n();
+const { t, locale } = useI18n();
+
+const localizedField = computed(() => localizeConfigField(props.field, locale.value));
+const fieldLabel = computed(() => localizedField.value.label);
+const fieldDescription = computed(() => localizedField.value.description);
 
 const listInput = ref('');
 
@@ -89,16 +95,18 @@ const enumOptions = computed(() =>
     <div class="min-w-0">
       <div class="flex flex-wrap items-center gap-2">
         <p class="text-[12px] font-medium leading-5 text-ink">
-          {{ field.label }}
+          {{ fieldLabel }}
         </p>
         <span v-if="field.advanced" class="rounded border border-line px-1 font-mono text-[8px] uppercase tracking-wider text-faint">
           {{ t('config.advancedBadge') }}
         </span>
-        <span v-if="dirty" class="h-1.5 w-1.5 rounded-full bg-orange shadow-[0_0_5px_rgba(255,107,44,0.7)]" :title="t('config.unsavedChangeTitle')" />
+        <InfoHint
+          v-if="fieldDescription"
+          :content="fieldDescription"
+          :label="t('config.fieldHelp', { field: fieldLabel })"
+        />
+        <span v-if="dirty" class="h-1.5 w-1.5 rounded-full bg-orange" :title="t('config.unsavedChangeTitle')" />
       </div>
-      <p v-if="field.description" class="mt-1 max-w-xl text-[11px] leading-relaxed text-muted">
-        {{ field.description }}
-      </p>
       <p class="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[9px] text-faint">
         <span>{{ field.key }}</span>
         <span v-if="field.unit" class="rounded bg-panel2 px-1 py-0.5 text-[8px] uppercase tracking-wider">
@@ -113,7 +121,7 @@ const enumOptions = computed(() =>
         <Toggle
           :model-value="Boolean(field.value)"
           :disabled="disabled"
-          :aria-label="field.label"
+          :aria-label="fieldLabel"
           @update:model-value="(value) => emit('update', value)"
         />
         <span class="ml-2 font-mono text-[10px] uppercase tracking-wider" :class="field.value ? 'text-lime' : 'text-faint'">
@@ -132,7 +140,7 @@ const enumOptions = computed(() =>
               :max="field.max"
               :step="numberStep"
               :suffix="field.unit"
-              :aria-label="field.label"
+              :aria-label="fieldLabel"
               mono
               :disabled="disabled"
               @update:model-value="setNumber"
@@ -150,7 +158,7 @@ const enumOptions = computed(() =>
           :step="numberStep"
           :disabled="disabled"
           class="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-line accent-orange disabled:cursor-not-allowed disabled:opacity-50"
-          :aria-label="t('config.sliderAria', { label: field.label })"
+          :aria-label="t('config.sliderAria', { label: fieldLabel })"
           @input="setNumber(($event.target as HTMLInputElement).value)"
         />
       </div>
@@ -160,7 +168,7 @@ const enumOptions = computed(() =>
         v-else-if="field.type === 'enum'"
         :model-value="String(field.value)"
         :options="enumOptions"
-        :aria-label="field.label"
+        :aria-label="fieldLabel"
         :disabled="disabled"
         @update:model-value="(value) => emit('update', value)"
       />
@@ -176,7 +184,7 @@ const enumOptions = computed(() =>
             <span class="truncate">{{ item }}</span>
             <button
               type="button"
-              class="shrink-0 text-faint transition-colors hover:text-red"
+              class="shrink-0 text-faint transition-colors hover:text-red-hi"
               :aria-label="t('config.removeItemAria', { item })"
               @click="removeListItem(index)"
             >
@@ -191,7 +199,7 @@ const enumOptions = computed(() =>
             :disabled="disabled"
             :placeholder="t('config.addValuePlaceholder')"
             class="h-7 min-w-0 flex-1 rounded border border-line bg-panel px-2 font-mono text-[10.5px] text-ink outline-none placeholder:text-faint focus:border-linehi"
-            :aria-label="t('config.addValueAria', { label: field.label })"
+            :aria-label="t('config.addValueAria', { label: fieldLabel })"
             @keydown.enter.prevent="addListItem"
             @keydown="(event) => { if (event.key === ',' || event.key === ';') { event.preventDefault(); addListItem(); } }"
           />
@@ -215,7 +223,7 @@ const enumOptions = computed(() =>
         v-else-if="field.type === 'multiline'"
         :model-value="String(field.value)"
         :rows="4"
-        :aria-label="field.label"
+        :aria-label="fieldLabel"
         mono
         :disabled="disabled"
         @update:model-value="(value) => emit('update', value)"
@@ -229,7 +237,7 @@ const enumOptions = computed(() =>
         :min="field.min"
         :max="field.max"
         :suffix="field.unit"
-        :aria-label="field.label"
+        :aria-label="fieldLabel"
         mono
         :disabled="disabled"
         @update:model-value="setNumber"
@@ -241,12 +249,12 @@ const enumOptions = computed(() =>
         :model-value="String(field.value)"
         :type="isSecret ? 'password' : 'text'"
         :revealable="isSecret"
-        :aria-label="field.label"
+        :aria-label="fieldLabel"
         :disabled="disabled"
         @update:model-value="(value) => emit('update', value)"
       />
 
-      <p v-if="error" class="mt-1.5 flex items-start gap-1 text-[10.5px] leading-relaxed text-red">
+      <p v-if="error" class="mt-1.5 flex items-start gap-1 text-[10.5px] leading-relaxed text-red-hi">
         <AlertCircle :size="11" class="mt-0.5 shrink-0" />
         {{ error }}
       </p>

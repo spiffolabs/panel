@@ -48,7 +48,7 @@ function toggle() {
     >
       <span
         class="absolute top-1/2 h-3 w-3 -translate-y-1/2 rounded-full transition-all duration-200"
-        :class="modelValue ? 'left-[18px] bg-lime shadow-[0_0_8px_rgba(184,243,74,0.6)]' : 'left-[3px] bg-faint'"
+        :class="modelValue ? 'left-[18px] bg-lime' : 'left-[3px] bg-faint'"
       />
     </button>
   </div>

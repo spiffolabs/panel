@@ -51,7 +51,7 @@ function hideClass(hide?: TableColumn['hideBelow']) {
     <div class="overflow-x-auto scroll-thin">
       <table class="w-full border-collapse text-[12px]" :style="{ minWidth }" :aria-label="ariaLabel ?? t('ui.table.defaultLabel')">
         <thead>
-          <tr class="border-b border-line bg-elev/60">
+          <tr class="border-b border-line bg-bg/60">
             <th
               v-for="(column, index) in columns"
               :key="column.key"
@@ -62,7 +62,7 @@ function hideClass(hide?: TableColumn['hideBelow']) {
                 hideClass(column.hideBelow),
                 index === 0 ? 'pl-4 sm:pl-5' : '',
                 index === columns.length - 1 ? 'pr-4 sm:pr-5' : '',
-                stickyFirst && index === 0 ? 'sticky left-0 z-10 border-r border-line/50 bg-[#0c120f]' : '',
+                stickyFirst && index === 0 ? 'sticky left-0 z-10 border-r border-line/50 bg-panel' : '',
               ]"
               :style="column.width ? { width: column.width } : undefined"
             >
@@ -100,7 +100,7 @@ function hideClass(hide?: TableColumn['hideBelow']) {
                 index === 0 ? 'pl-4 sm:pl-5' : '',
                 index === columns.length - 1 ? 'pr-4 sm:pr-5' : '',
                 stickyFirst && index === 0
-                  ? 'sticky left-0 z-[1] border-r border-line/40 bg-panel transition-colors group-hover:bg-[#141e18]'
+                  ? 'sticky left-0 z-[1] border-r border-line/40 bg-panel transition-colors group-hover:bg-panel2'
                   : '',
               ]"
             >

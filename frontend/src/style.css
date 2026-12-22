@@ -3,22 +3,48 @@
 @tailwind utilities;
 
 :root {
-  --bg: #080c0a;
-  --bg-elev: #0e1411;
-  --panel: #121a16;
-  --panel-2: #17221c;
-  --border: #24322a;
-  --border-hi: #35473c;
-  --text: #e9f0ea;
-  --muted: #93a398;
-  --faint: #7f9185;
-  --orange: #ff6b2c;
-  --orange-hi: #ff8a54;
-  --lime: #b8f34a;
-  --cyan: #5ad7e8;
-  --amber: #ffc247;
-  --red: #ff5062;
-  --violet: #b58cff;
+  /* Project Zomboid-inspired charcoal / olive / rust palette */
+  --pz-bg: #171815;
+  --pz-surface: #20221c;
+  --pz-surface-raised: #292b22;
+  --pz-surface-inset: #11130f;
+  --pz-border: #3a3b2f;
+  --pz-border-strong: #555541;
+  --pz-text: #e6e2cf;
+  --pz-text-muted: #b4b19c;
+  --pz-text-faint: #858575;
+  --pz-olive: #74784d;
+  --pz-olive-hi: #929761;
+  --pz-rust: #b85d36;
+  --pz-rust-hi: #d47a4d;
+  --pz-success: #8b9b62;
+  --pz-info: #829b94;
+  --pz-warning: #c39a55;
+  --pz-blood: #9f4743;
+  --pz-blood-hi: #c0645b;
+  --pz-danger: #9f4743;
+  --pz-admin: #9a8067;
+  --pz-overlay: rgba(8, 9, 7, 0.78);
+  --pz-focus: #d47a4d;
+
+  /* Compatibility aliases used by existing components */
+  --bg: var(--pz-bg);
+  --bg-elev: var(--pz-surface);
+  --panel: var(--pz-surface);
+  --panel-2: var(--pz-surface-raised);
+  --border: var(--pz-border);
+  --border-hi: var(--pz-border-strong);
+  --text: var(--pz-text);
+  --muted: var(--pz-text-muted);
+  --faint: var(--pz-text-faint);
+  --orange: var(--pz-rust);
+  --orange-hi: var(--pz-rust-hi);
+  --lime: var(--pz-success);
+  --cyan: var(--pz-info);
+  --amber: var(--pz-warning);
+  --red: var(--pz-blood);
+  --red-hi: var(--pz-blood-hi);
+  --violet: var(--pz-admin);
   color-scheme: dark;
 }
 
@@ -34,52 +60,26 @@
 
   body {
     @apply min-h-full bg-bg font-sans text-ink antialiased;
-    background-image:
-      radial-gradient(1000px 520px at 8% -12%, rgba(255, 107, 44, 0.055), transparent 70%),
-      radial-gradient(900px 620px at 96% 108%, rgba(184, 243, 74, 0.035), transparent 65%);
-    background-attachment: fixed;
+    background: var(--pz-bg);
     text-rendering: optimizeLegibility;
     font-feature-settings: 'ss01' on, 'ss03' on;
-  }
-
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background-image:
-      linear-gradient(rgba(233, 240, 234, 0.022) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(233, 240, 234, 0.022) 1px, transparent 1px);
-    background-size: 32px 32px;
-    mask-image: radial-gradient(ellipse 90% 70% at 50% 20%, black 20%, transparent 100%);
-  }
-
-  body::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    opacity: 0.03;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    font-size: 14px;
+    line-height: 1.45;
   }
 
   #app {
     position: relative;
-    z-index: 1;
     min-height: 100vh;
   }
 
   ::selection {
-    background: rgba(255, 107, 44, 0.35);
-    color: #fff;
+    background: color-mix(in srgb, var(--pz-rust) 45%, transparent);
+    color: var(--pz-text);
   }
 
   :focus-visible {
-    outline: 2px solid var(--orange);
+    outline: 2px solid var(--pz-focus);
     outline-offset: 2px;
-    border-radius: 2px;
   }
 
   button,
@@ -110,24 +110,24 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #2c3c33;
+    background: #3a3b2f;
     border-radius: 6px;
-    border: 3px solid #080c0a;
+    border: 3px solid var(--pz-bg);
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #405449;
+    background: #555541;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #2c3c33 transparent;
+    scrollbar-color: #3a3b2f transparent;
   }
 }
 
 @layer components {
   .eyebrow {
-    @apply font-mono text-2xs uppercase tracking-[0.16em] text-faint;
+    @apply font-mono text-2xs uppercase tracking-[0.12em] text-faint;
   }
 
   .mono {
@@ -155,11 +155,7 @@
   }
 
   .stripe-accent {
-    background-image: repeating-linear-gradient(
-      135deg,
-      rgba(255, 107, 44, 0.5) 0 4px,
-      transparent 4px 8px
-    );
+    background-image: linear-gradient(90deg, var(--pz-rust), transparent);
   }
 
   .skeleton {
@@ -169,15 +165,15 @@
   .skeleton::after {
     content: '';
     @apply absolute inset-0 -translate-x-full animate-shimmer;
-    background: linear-gradient(90deg, transparent, rgba(233, 240, 234, 0.05), transparent);
+    background: linear-gradient(90deg, transparent, rgba(230, 226, 207, 0.05), transparent);
   }
 
   .log-row-error {
-    background: linear-gradient(90deg, rgba(255, 80, 98, 0.08), transparent 55%);
+    background: rgba(159, 71, 67, 0.1);
   }
 
   .log-row-warn {
-    background: linear-gradient(90deg, rgba(255, 194, 71, 0.06), transparent 55%);
+    background: rgba(195, 154, 85, 0.07);
   }
 
   .mark {
@@ -185,24 +181,23 @@
   }
 
   .kbd {
-    @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-line bg-elev px-1.5 font-mono text-[10px] font-medium text-muted;
+    @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-line bg-bg px-1.5 font-mono text-[10px] font-medium text-muted;
   }
 
   .input-base {
-    @apply w-full rounded border border-line bg-elev px-3 py-2 text-sm text-ink placeholder:text-faint transition-colors focus:border-linehi focus:outline-none focus:ring-1 focus:ring-orange/40 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply w-full rounded border border-line bg-bg px-3 py-2 text-sm text-ink placeholder:text-faint transition-colors focus:border-linehi focus:outline-none focus:ring-1 focus:ring-orange/50 disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .table-head {
-    @apply font-mono text-2xs uppercase tracking-[0.12em] text-faint;
+    @apply font-mono text-2xs uppercase tracking-[0.1em] text-faint;
   }
 
   .link {
-    @apply text-orange underline decoration-orange/30 underline-offset-2 transition-colors hover:text-orange-hi hover:decoration-orange;
+    @apply text-orange-hi underline decoration-orange/30 underline-offset-2 transition-colors hover:decoration-orange-hi;
   }
 
   .halftone {
-    background-image: radial-gradient(rgba(233, 240, 234, 0.12) 0.6px, transparent 0.6px);
-    background-size: 5px 5px;
+    background-image: none;
   }
 }
 

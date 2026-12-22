@@ -19,7 +19,6 @@ import {
   KeyRound,
   RefreshCw,
   ServerCog,
-  ShieldCheck,
   Terminal,
 } from 'lucide-vue-next';
 import PageHeader from '@/components/ui/PageHeader.vue';
@@ -27,6 +26,7 @@ import Panel from '@/components/ui/Panel.vue';
 import Button from '@/components/ui/Button.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 import Badge from '@/components/ui/Badge.vue';
+import InfoHint from '@/components/ui/InfoHint.vue';
 import StatusPill from '@/components/ui/StatusPill.vue';
 import Input from '@/components/ui/Input.vue';
 import Select from '@/components/ui/Select.vue';
@@ -308,11 +308,7 @@ onMounted(() => {
 
 <template>
   <div>
-    <PageHeader
-      :eyebrow="t('system.eyebrow')"
-      :title="t('system.title')"
-      :description="t('system.description')"
-    >
+    <PageHeader :title="t('system.title')">
       <template #actions>
         <Button variant="ghost" size="sm" @click="copyDiagnostics">
           <template #icon><ClipboardCheck :size="13" /></template>
@@ -330,7 +326,7 @@ onMounted(() => {
       class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red/30 bg-red/[0.06] px-4 py-3"
       role="alert"
     >
-      <p class="flex items-center gap-2 text-[11.5px] text-red">
+      <p class="flex items-center gap-2 text-[11.5px] text-red-hi">
         <AlertTriangle :size="13" />
         {{ systemError }}
       </p>
@@ -361,10 +357,10 @@ onMounted(() => {
         <div class="p-4">
           <div class="flex items-center justify-between">
             <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">{{ t('system.summaryDocker') }}</p>
-            <Container :size="12" :class="system.docker.available ? 'text-lime' : 'text-red'" />
+            <Container :size="12" :class="system.docker.available ? 'text-lime' : 'text-red-hi'" />
           </div>
           <p class="mt-2 flex items-baseline gap-1.5">
-            <span class="text-[20px] font-semibold leading-none tracking-tight" :class="system.docker.available ? 'text-lime' : 'text-red'">
+            <span class="text-[20px] font-semibold leading-none tracking-tight" :class="system.docker.available ? 'text-lime' : 'text-red-hi'">
               {{ system.docker.available ? t('system.summaryOnline') : t('system.summaryOffline') }}
             </span>
             <span class="font-mono text-[9px] text-faint">{{ system.docker.serverVersion ?? t('system.noVersion') }}</span>
@@ -381,13 +377,13 @@ onMounted(() => {
           </div>
           <p class="mt-2 flex items-baseline gap-1.5">
             <span class="text-[20px] font-semibold leading-none tracking-tight text-ink">{{ storageUsed.toFixed(1) }}</span>
-            <span class="font-mono text-[9px] text-faint">/ {{ system.storage.totalGb }} GB</span>
+            <span class="font-mono text-[9px] text-faint">/ {{ system.storage.totalGb.toFixed(1) }} {{ t('units.gb') }}</span>
           </p>
-          <div class="mt-2 flex h-1 overflow-hidden rounded-full bg-[#0a100d]">
+          <div class="mt-2 flex h-1 overflow-hidden rounded-full bg-inset">
             <div class="h-full bg-orange/80" :style="{ width: `${Math.min(100, usedByOther / system.storage.totalGb * 100)}%` }" />
             <div class="h-full bg-lime/70" :style="{ width: `${Math.min(100, backupsPercent)}%` }" />
           </div>
-          <p class="mt-1 font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('system.freeGb', { size: system.storage.freeGb }) }}</p>
+          <p class="mt-1 font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('system.freeGb', { size: system.storage.freeGb.toFixed(1) }) }}</p>
         </div>
         <div class="p-4">
           <div class="flex items-center justify-between">
@@ -458,11 +454,11 @@ onMounted(() => {
                 </div>
               </div>
             </div>
-            <p v-if="!system.docker.available" class="rounded border border-red/25 bg-red/[0.05] px-3 py-2.5 text-[10.5px] leading-relaxed text-red">
+            <p v-if="!system.docker.available" class="rounded border border-red/25 bg-red/[0.05] px-3 py-2.5 text-[10.5px] leading-relaxed text-red-hi">
               {{ t('system.dockerUnavailableNote') }}
             </p>
             <div class="flex flex-wrap items-center gap-2 border-t border-line/60 pt-3">
-              <code class="rounded border border-line bg-[#0a100f] px-2 py-1 font-mono text-[9px] text-muted">docker info</code>
+              <code class="rounded border border-line bg-bg px-2 py-1 font-mono text-[9px] text-muted">docker info</code>
               <button
                 type="button"
                 class="flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider text-faint hover:text-ink"
@@ -489,28 +485,28 @@ onMounted(() => {
               <div class="mb-2 flex items-baseline justify-between">
                 <span class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('system.capacity') }}</span>
                 <span class="font-mono text-[10px] text-ink">
-                  {{ storageUsed.toFixed(1) }} / {{ system.storage.totalGb }} GB
+                  {{ storageUsed.toFixed(1) }} / {{ system.storage.totalGb.toFixed(1) }} {{ t('units.gb') }}
                   <span class="text-faint">· {{ formatPercent(storagePercent, 1) }}</span>
                 </span>
               </div>
-              <div class="flex h-2 overflow-hidden rounded-sm bg-[#0a100d]">
+              <div class="flex h-2 overflow-hidden rounded-sm bg-inset">
                 <div class="h-full bg-orange/80" :style="{ width: `${Math.min(100, (usedByOther / system.storage.totalGb) * 100)}%` }" />
                 <div class="h-full bg-lime/70" :style="{ width: `${Math.min(100, backupsPercent)}%` }" />
               </div>
               <div class="mt-2 flex flex-wrap items-center gap-3 font-mono text-[9px] uppercase tracking-wider text-faint">
                 <span class="flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-sm bg-orange/80" /> {{ t('system.worldAndData') }}</span>
                 <span class="flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-sm bg-lime/70" /> {{ t('system.backups') }}</span>
-                <span class="ml-auto">{{ t('system.freeGb', { size: system.storage.freeGb }) }}</span>
+                <span class="ml-auto">{{ t('system.freeGb', { size: system.storage.freeGb.toFixed(1) }) }}</span>
               </div>
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div class="rounded border border-line bg-panel/60 px-3 py-2">
                 <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('system.backups') }}</p>
-                <p class="mt-1 font-mono text-[12px] text-ink">{{ system.storage.backupsGb.toFixed(1) }} GB</p>
+                <p class="mt-1 font-mono text-[12px] text-ink">{{ system.storage.backupsGb.toFixed(1) }} {{ t('units.gb') }}</p>
               </div>
               <div class="rounded border border-line bg-panel/60 px-3 py-2">
                 <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('system.free') }}</p>
-                <p class="mt-1 font-mono text-[12px] text-lime">{{ system.storage.freeGb.toFixed(1) }} GB</p>
+                <p class="mt-1 font-mono text-[12px] text-lime">{{ system.storage.freeGb.toFixed(1) }} {{ t('units.gb') }}</p>
               </div>
             </div>
           </div>
@@ -522,14 +518,15 @@ onMounted(() => {
         <!-- Steam -->
         <Panel :title="t('system.steamTitle')" :eyebrow="t('system.steamEyebrow')" :icon="KeyRound">
           <template #actions>
+            <InfoHint
+              :content="`${t('system.steamDescription')}\n\n${t('system.steamWithoutKey')}`"
+              :label="t('common.moreInfo', { topic: t('system.steamTitle') })"
+            />
             <Badge :tone="system?.steam.configured ? 'lime' : 'amber'" dot>
               {{ system?.steam.configured ? t('system.configured') : t('system.notConfigured') }}
             </Badge>
           </template>
           <div class="space-y-3">
-            <p class="text-[11px] leading-relaxed text-muted">
-              {{ t('system.steamDescription') }}
-            </p>
             <div class="flex flex-wrap items-center gap-2">
               <a
                 href="https://steamcommunity.com/dev/apikey"
@@ -543,12 +540,6 @@ onMounted(() => {
               <span class="h-3 w-px bg-line" />
               <code class="font-mono text-[9px] text-faint">SPIFFO_STEAM_API_KEY</code>
               <CopyButton value="SPIFFO_STEAM_API_KEY" :label="t('system.steamKeyVariable')" />
-            </div>
-            <div class="rounded border border-line bg-elev px-3 py-2.5">
-              <p class="flex items-start gap-2 text-[10.5px] leading-relaxed text-muted">
-                <ShieldCheck :size="13" class="mt-0.5 shrink-0 text-lime" />
-                {{ t('system.steamWithoutKey') }}
-              </p>
             </div>
           </div>
         </Panel>
@@ -573,9 +564,6 @@ onMounted(() => {
               {{ t('system.openHealthJson') }}
               <ExternalLink :size="11" class="text-faint" />
             </a>
-            <p class="px-1 pt-1 font-mono text-[8.5px] uppercase leading-relaxed tracking-wider text-faint">
-              {{ t('system.contractNote') }}
-            </p>
           </div>
         </Panel>
       </div>
@@ -586,7 +574,7 @@ onMounted(() => {
           <div v-if="settingsLoading" class="space-y-3">
             <Skeleton v-for="n in 5" :key="n" class="h-9" />
           </div>
-          <div v-else-if="settingsError" class="rounded border border-red/25 bg-red/[0.05] px-3 py-2.5 text-[11px] text-red">
+          <div v-else-if="settingsError" class="rounded border border-red/25 bg-red/[0.05] px-3 py-2.5 text-[11px] text-red-hi">
             {{ settingsError }}
           </div>
           <div v-else class="space-y-4">
@@ -689,9 +677,6 @@ onMounted(() => {
                 <ExternalLink :size="9" />
               </a>
             </div>
-            <p class="pt-1 text-[10px] leading-relaxed text-faint">
-              {{ t('system.deploymentNote') }}
-            </p>
           </div>
         </Panel>
       </div>
@@ -701,7 +686,6 @@ onMounted(() => {
     <div class="mt-5">
       <div class="mb-2.5 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p class="eyebrow">{{ t('system.accountability') }}</p>
           <h2 class="mt-1 text-[16px] font-semibold tracking-[-0.01em] text-ink">{{ t('system.auditLog') }}</h2>
           <p class="mt-0.5 text-[11px] text-muted">{{ t('system.auditDescription', { timezone: auth.timezone }) }}</p>
         </div>
@@ -711,7 +695,7 @@ onMounted(() => {
         </div>
       </div>
 
-      <div v-if="auditError" class="mb-3 flex items-center justify-between gap-3 rounded border border-red/30 bg-red/[0.06] px-4 py-2.5 text-[11px] text-red">
+      <div v-if="auditError" class="mb-3 flex items-center justify-between gap-3 rounded border border-red/30 bg-red/[0.06] px-4 py-2.5 text-[11px] text-red-hi">
         <span>{{ auditError }}</span>
         <Button variant="ghost" size="sm" @click="loadAudit">{{ t('system.retry') }}</Button>
       </div>

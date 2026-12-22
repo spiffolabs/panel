@@ -8,7 +8,6 @@ import {
   Archive,
   ArrowRight,
   Check,
-  CheckCircle2,
   Clock,
   Cpu,
   Database,
@@ -38,7 +37,6 @@ import Badge from '@/components/ui/Badge.vue';
 import Sparkline from '@/components/ui/Sparkline.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
-import SpiffoMark from '@/components/brand/SpiffoMark.vue';
 import Tooltip from '@/components/ui/Tooltip.vue';
 import { useServersStore } from '@/stores/servers';
 import { useDashboardStore } from '@/stores/dashboard';
@@ -73,69 +71,6 @@ const busy = computed(() => servers.actionLoading !== null);
 const transitioning = computed(() =>
   ['starting', 'stopping', 'restarting'].includes(server.value?.status ?? ''),
 );
-
-const hero = computed(() => {
-  const status = server.value?.status ?? 'unknown';
-  const health = server.value?.health ?? 'unknown';
-  if (status === 'running' && health === 'healthy') {
-    return {
-      title: t('dashboard.hero.operationalTitle'),
-      sub: t('dashboard.hero.operationalSub'),
-      tone: 'lime',
-      text: 'text-lime',
-      glow: 'bg-lime/10',
-      bar: 'from-lime/70',
-    };
-  }
-  if (status === 'running') {
-    return {
-      title: t('dashboard.hero.warningsTitle'),
-      sub: t('dashboard.hero.warningsSub'),
-      tone: 'amber',
-      text: 'text-amber',
-      glow: 'bg-amber/10',
-      bar: 'from-amber/70',
-    };
-  }
-  if (status === 'starting' || status === 'restarting') {
-    return {
-      title: t('dashboard.hero.bringingTitle'),
-      sub: t('dashboard.hero.bringingSub'),
-      tone: 'cyan',
-      text: 'text-cyan',
-      glow: 'bg-cyan/10',
-      bar: 'from-cyan/70',
-    };
-  }
-  if (status === 'stopping') {
-    return {
-      title: t('dashboard.hero.shuttingTitle'),
-      sub: t('dashboard.hero.shuttingSub'),
-      tone: 'amber',
-      text: 'text-amber',
-      glow: 'bg-amber/10',
-      bar: 'from-amber/70',
-    };
-  }
-  if (status === 'error') {
-    return {
-      title: t('dashboard.hero.errorTitle'),
-      sub: t('dashboard.hero.errorSub'),
-      tone: 'red',
-      text: 'text-red',
-      glow: 'bg-red/10',
-      bar: 'from-red/70',
-    };
-  }
-  return {
-    title: t('dashboard.hero.standbyTitle'),
-    sub: t('dashboard.hero.standbySub'),
-    tone: 'muted',
-    text: 'text-muted',
-    glow: 'bg-white/[0.02]',
-    bar: 'from-faint/60',
-  };
-});
 
 const rconCheck = computed(() => healthChecks.value.find((check) => check.key === 'rcon'));
 const saveCheck = computed(() => healthChecks.value.find((check) => check.key === 'save'));
@@ -247,15 +182,7 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
 
 <template>
   <div>
-    <PageHeader
-      :eyebrow="t('dashboard.eyebrow')"
-      :title="server?.name ?? t('common.server')"
-      :description="
-        server
-          ? `${server.game.publicName} · ${server.game.mapName} · ${server.game.version}`
-          : t('dashboard.loadingContext')
-      "
-    >
+    <PageHeader :title="server?.name ?? t('common.server')">
       <template #actions>
         <span class="mr-1 hidden font-mono text-[9px] uppercase tracking-wider text-faint sm:inline">
           {{ t('dashboard.synced', { time: lastUpdated() }) }}
@@ -281,7 +208,7 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
       role="alert"
     >
       <div class="flex items-start gap-2.5">
-        <AlertTriangle :size="15" class="mt-0.5 shrink-0 text-red" />
+        <AlertTriangle :size="15" class="mt-0.5 shrink-0 text-red-hi" />
         <div>
           <p class="text-[12px] font-medium text-ink">{{ t('dashboard.refreshFailedTitle') }}</p>
           <p class="mt-0.5 text-[11px] text-muted">{{ dashboard.error }}</p>
@@ -290,73 +217,44 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
       <Button variant="ghost" size="sm" @click="refresh">{{ t('common.tryAgain') }}</Button>
     </div>
 
-    <!-- Hero -->
-    <section class="relative mb-5 overflow-hidden rounded-lg border border-line bg-panel shadow-card">
-      <div class="h-px bg-gradient-to-r from-transparent via-orange/50 to-transparent" />
-      <div
-        class="pointer-events-none absolute inset-0 opacity-70"
-        style="background-image: radial-gradient(ellipse 80% 120% at 90% -10%, rgba(255,107,44,0.07), transparent 60%)"
-        aria-hidden="true"
-      />
-      <div class="pointer-events-none absolute inset-0 halftone opacity-[0.11]" aria-hidden="true" />
-      <SpiffoMark
-        :size="260"
-        class="pointer-events-none absolute -bottom-20 -right-10 opacity-[0.035]"
-        aria-hidden="true"
-      />
-
-      <div class="relative grid gap-6 p-5 sm:p-6 lg:grid-cols-[1.4fr_1fr] lg:items-center">
+    <!-- Summary -->
+    <section class="mb-5 rounded-lg border border-line bg-panel p-4 shadow-card">
+      <div class="grid gap-5 lg:grid-cols-[1.45fr_1fr] lg:items-center">
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="eyebrow flex items-center gap-1.5 text-faint">
-              <Radio :size="10" class="text-cyan" />
-              {{ t('dashboard.allSystems') }}
-            </span>
             <StatusPill v-if="server" :status="server.status" :pulse="server.status === 'running'" />
             <StatusPill v-if="server" :status="server.health" />
             <Badge v-if="server?.runtime === 'mock'" tone="cyan">{{ t('dashboard.mockRuntime') }}</Badge>
+            <span v-if="server" class="font-mono text-[11px] text-faint">
+              {{ server.game.publicName }} · {{ server.game.mapName }} · {{ server.game.version }}
+            </span>
           </div>
 
-          <h2
-            v-if="!server"
-            class="mt-3 text-[32px] font-semibold tracking-[-0.035em] text-ink"
-          >
-            {{ t('dashboard.findingServer') }}
-          </h2>
-          <h2
-            v-else
-            class="mt-2.5 text-[34px] font-semibold leading-none tracking-[-0.04em] sm:text-[42px]"
-            :class="hero.text"
-          >
-            {{ hero.title }}
-          </h2>
-          <p class="mt-2 max-w-xl text-[12px] leading-relaxed text-muted">{{ hero.sub }}</p>
-
-          <div class="mt-5 grid max-w-2xl grid-cols-2 gap-x-5 gap-y-3 border-t border-line/70 pt-4 sm:grid-cols-4">
+          <div class="mt-4 grid max-w-2xl grid-cols-2 gap-x-5 gap-y-3 border-t border-line pt-4 sm:grid-cols-4">
             <div>
-              <p class="font-mono text-[8px] uppercase tracking-[0.16em] text-faint">{{ t('dashboard.uptime') }}</p>
+              <p class="font-mono text-[10px] uppercase tracking-[0.08em] text-faint">{{ t('dashboard.uptime') }}</p>
               <p class="mt-1 flex items-center gap-1.5 font-mono text-[12px] text-ink">
                 <Clock :size="10" class="text-faint" />
                 {{ stats ? formatUptime(stats.uptimeSec) : '—' }}
               </p>
             </div>
             <div>
-              <p class="font-mono text-[8px] uppercase tracking-[0.16em] text-faint">{{ t('dashboard.survivors') }}</p>
+              <p class="font-mono text-[10px] uppercase tracking-[0.08em] text-faint">{{ t('dashboard.survivors') }}</p>
               <p class="mt-1 flex items-center gap-1.5 font-mono text-[12px] text-ink">
-                <Users :size="10" class="text-cyan" />
+                <Users :size="10" class="text-faint" />
                 {{ server?.game.playersOnline ?? 0 }}
                 <span class="text-faint">/ {{ server?.game.maxPlayers ?? 0 }}</span>
               </p>
             </div>
             <div>
-              <p class="font-mono text-[8px] uppercase tracking-[0.16em] text-faint">{{ t('dashboard.rcon') }}</p>
+              <p class="font-mono text-[10px] uppercase tracking-[0.08em] text-faint">{{ t('dashboard.rcon') }}</p>
               <p class="mt-1 flex items-center gap-1.5 font-mono text-[12px]" :class="rconCheck?.status === 'pass' ? 'text-lime' : 'text-muted'">
                 <Zap :size="10" />
                 {{ rconCheck?.latencyMs ? `${rconCheck.latencyMs} ms` : rconCheck?.status === 'pass' ? t('dashboard.rconReady') : t('dashboard.rconOffline') }}
               </p>
             </div>
             <div>
-              <p class="font-mono text-[8px] uppercase tracking-[0.16em] text-faint">{{ t('dashboard.worldSave') }}</p>
+              <p class="font-mono text-[10px] uppercase tracking-[0.08em] text-faint">{{ t('dashboard.worldSave') }}</p>
               <p class="mt-1 flex items-center gap-1.5 font-mono text-[12px] text-ink">
                 <Save :size="10" class="text-faint" />
                 {{ saveCheck?.status === 'pass' ? t('dashboard.saveHealthy') : t('dashboard.saveUnknown') }}
@@ -365,15 +263,8 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
           </div>
         </div>
 
-        <div class="lg:pl-6">
-          <div class="rounded-md border border-line bg-elev/80 p-3">
-            <div class="mb-2.5 flex items-center justify-between">
-              <p class="font-mono text-[9px] uppercase tracking-[0.15em] text-faint">{{ t('dashboard.quickControls') }}</p>
-              <span class="flex items-center gap-1 font-mono text-[8px] uppercase tracking-widest" :class="server?.status === 'running' ? 'text-lime' : 'text-faint'">
-                <span class="h-1 w-1 rounded-full" :class="server?.status === 'running' ? 'animate-pulse bg-lime' : 'bg-faint'" />
-                {{ server ? statusText(server.status) : t('dashboard.saveUnknown') }}
-              </span>
-            </div>
+        <div class="lg:pl-5 lg:border-l lg:border-line">
+          <div class="rounded-md border border-line bg-bg/40 p-3">
             <div class="grid grid-cols-2 gap-2">
               <Button
                 :variant="server?.status === 'stopped' || server?.status === 'error' ? 'primary' : 'secondary'"
@@ -416,14 +307,10 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
                 {{ t('dashboard.save') }}
               </Button>
             </div>
-            <div class="mt-2.5 flex items-center justify-between border-t border-line/60 pt-2 font-mono text-[8px] uppercase tracking-wider text-faint">
-              <span>{{ t('dashboard.destructiveConfirm') }}</span>
-              <span v-if="transitioning" class="flex items-center gap-1 text-amber">
-                <span class="h-1 w-1 animate-pulse rounded-full bg-amber" />
-                {{ t('dashboard.working') }}
-              </span>
-              <span v-else class="text-lime/70">{{ t('dashboard.ready') }}</span>
-            </div>
+            <p v-if="transitioning" class="mt-2 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wide text-amber">
+              <span class="h-1 w-1 animate-pulse rounded-full bg-amber" />
+              {{ t('dashboard.working') }}
+            </p>
           </div>
         </div>
       </div>
@@ -499,7 +386,7 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
                 :class="{
                   'border-lime/25 bg-lime/[0.07] text-lime': check.status === 'pass',
                   'border-amber/25 bg-amber/[0.07] text-amber': check.status === 'warn',
-                  'border-red/25 bg-red/[0.07] text-red': check.status === 'fail',
+                  'border-red/25 bg-red/[0.07] text-red-hi': check.status === 'fail',
                   'border-line bg-elev text-faint': check.status === 'unknown',
                 }"
               >
@@ -565,7 +452,7 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
                     'border-lime/25 text-lime': entry.severity === 'info' && entry.kind === 'backup',
                     'border-cyan/25 text-cyan': entry.severity === 'info' && entry.kind !== 'backup',
                     'border-amber/25 text-amber': entry.severity === 'warning',
-                    'border-red/25 text-red': entry.severity === 'critical',
+                    'border-red/25 text-red-hi': entry.severity === 'critical',
                   }"
                 >
                   <component :is="activityIcon[entry.kind]" :size="9" />
@@ -585,10 +472,7 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
         <!-- Server cards -->
         <div>
           <div class="mb-2.5 flex items-end justify-between">
-            <div>
-              <p class="eyebrow">{{ t('dashboard.fleet') }}</p>
-              <h2 class="mt-1 text-[14px] font-semibold text-ink">{{ t('dashboard.serversUnderManagement') }}</h2>
-            </div>
+            <h2 class="text-[14px] font-semibold text-ink">{{ t('dashboard.serversUnderManagement') }}</h2>
             <span class="font-mono text-[9px] uppercase tracking-wider text-faint">
               {{ t('dashboard.runningCount', { count: serverCards.filter((item) => item.status === 'running').length }) }}
             </span>
@@ -615,7 +499,7 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
                   <div class="flex items-center gap-2">
                     <span
                       class="h-1.5 w-1.5 rounded-full"
-                      :class="card.status === 'running' ? 'bg-lime shadow-[0_0_6px_rgba(184,243,74,0.6)]' : card.status === 'error' ? 'bg-red' : 'bg-faint'"
+                      :class="card.status === 'running' ? 'bg-lime' : card.status === 'error' ? 'bg-red' : 'bg-faint'"
                     />
                     <p class="truncate text-[12.5px] font-medium text-ink">{{ card.name }}</p>
                   </div>
@@ -630,23 +514,23 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
                   <div class="flex justify-between font-mono text-[8px] uppercase tracking-wider text-faint">
                     <span>{{ t('dashboard.cpu') }}</span><span>{{ formatPercent(card.stats.cpuPercent) }}</span>
                   </div>
-                  <div class="mt-1 h-1 rounded-full bg-[#0a100d]">
+                  <div class="mt-1 h-1 rounded-full bg-inset">
                     <div class="h-full rounded-full bg-orange" :style="{ width: `${Math.max(2, card.stats.cpuPercent)}%` }" />
                   </div>
                 </div>
                 <div>
                   <div class="flex justify-between font-mono text-[8px] uppercase tracking-wider text-faint">
                     <span>{{ t('dashboard.ram') }}</span>
-                    <span>{{ (card.stats.memoryUsedMb / 1024).toFixed(1) }} GB</span>
+                    <span>{{ (card.stats.memoryUsedMb / 1024).toFixed(1) }} {{ t('units.gb') }}</span>
                   </div>
-                  <div class="mt-1 h-1 rounded-full bg-[#0a100d]">
+                  <div class="mt-1 h-1 rounded-full bg-inset">
                     <div class="h-full rounded-full bg-cyan" :style="{ width: `${Math.max(2, pct(card.stats.memoryUsedMb, card.stats.memoryLimitMb))}%` }" />
                   </div>
                 </div>
               </div>
               <div class="mt-3 flex items-center justify-between border-t border-line/60 pt-2.5">
                 <span class="font-mono text-[9px] uppercase tracking-wider text-faint">
-                  {{ card.game.version }} · {{ card.resources.cpuCores }}c / {{ card.resources.memoryMb / 1024 }}GB
+                  {{ card.game.version }} · {{ card.resources.cpuCores }} CPU / {{ card.resources.memoryMb / 1024 }} {{ t('units.gb') }}
                 </span>
                 <span class="flex items-center gap-1 text-[10px] font-medium text-muted transition-colors group-hover:text-orange">
                   {{ card.id === serverId ? t('dashboard.current') : t('dashboard.open') }}
@@ -667,12 +551,12 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
                 <span class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('dashboard.worldData') }}</span>
                 <span class="font-mono text-[10px] text-ink">
                   {{ stats ? stats.diskUsedGb.toFixed(1) : '—' }}
-                  <span class="text-faint">/ {{ stats?.diskLimitGb ?? server?.resources.diskGb ?? 0 }} GB</span>
+                  <span class="text-faint">/ {{ stats?.diskLimitGb ?? server?.resources.diskGb ?? 0 }} {{ t('units.gb') }}</span>
                 </span>
               </div>
-              <div class="h-2 overflow-hidden rounded-sm bg-[#0a100d]">
+              <div class="h-2 overflow-hidden rounded-sm bg-inset">
                 <div
-                  class="h-full rounded-sm bg-gradient-to-r from-orange/80 to-orange transition-all duration-700"
+                  class="h-full rounded-sm bg-orange transition-all duration-700"
                   :style="{ width: `${Math.max(2, diskPercent)}%` }"
                 />
               </div>
@@ -683,9 +567,9 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
                 <span class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('dashboard.backups') }}</span>
                 <span class="font-mono text-[10px] text-ink">{{ formatBytes(dashboard.backupsTotalSize) }}</span>
               </div>
-              <div class="h-2 overflow-hidden rounded-sm bg-[#0a100d]">
+              <div class="h-2 overflow-hidden rounded-sm bg-inset">
                 <div
-                  class="h-full rounded-sm bg-gradient-to-r from-lime/70 to-lime"
+                  class="h-full rounded-sm bg-lime"
                   :style="{ width: `${Math.min(100, Math.max(3, (backupDiskGb / Math.max(1, stats?.diskLimitGb ?? 100)) * 100))}%` }"
                 />
               </div>
@@ -698,7 +582,7 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
               <div class="rounded border border-line bg-elev px-2.5 py-2">
                 <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('dashboard.volumeFree') }}</p>
                 <p class="mt-1 font-mono text-[12px] text-ink">
-                  {{ stats ? Math.max(0, stats.diskLimitGb - stats.diskUsedGb).toFixed(1) : '—' }} GB
+                  {{ stats ? Math.max(0, stats.diskLimitGb - stats.diskUsedGb).toFixed(1) : '—' }} {{ t('units.gb') }}
                 </p>
               </div>
               <div class="rounded border border-line bg-elev px-2.5 py-2">
@@ -726,7 +610,7 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
             <li v-for="backup in recentBackups" :key="backup.id" class="flex items-center gap-2.5 py-2.5 first:pt-0 last:pb-0">
               <span
                 class="flex h-6 w-6 shrink-0 items-center justify-center rounded border"
-                :class="backup.status === 'completed' ? 'border-lime/20 bg-lime/[0.06] text-lime' : backup.status === 'failed' ? 'border-red/20 bg-red/[0.06] text-red' : 'border-amber/20 bg-amber/[0.06] text-amber'"
+                :class="backup.status === 'completed' ? 'border-lime/20 bg-lime/[0.06] text-lime' : backup.status === 'failed' ? 'border-red/20 bg-red/[0.06] text-red-hi' : 'border-amber/20 bg-amber/[0.06] text-amber'"
               >
                 <Archive :size="11" />
               </span>
@@ -761,7 +645,7 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
               }"
             >
               <div class="flex items-start gap-2">
-                <AlertTriangle v-if="alert.severity !== 'info'" :size="12" class="mt-0.5 shrink-0" :class="alert.severity === 'critical' ? 'text-red' : 'text-amber'" />
+                <AlertTriangle v-if="alert.severity !== 'info'" :size="12" class="mt-0.5 shrink-0" :class="alert.severity === 'critical' ? 'text-red-hi' : 'text-amber'" />
                 <Info v-else :size="12" class="mt-0.5 shrink-0 text-cyan" />
                 <div class="min-w-0">
                   <p class="text-[11px] font-medium text-ink">{{ alert.title }}</p>
@@ -773,23 +657,6 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
           </ul>
         </Panel>
 
-        <div class="rounded-md border border-line bg-panel/50 px-4 py-3">
-          <div class="flex items-center gap-2">
-            <CheckCircle2 :size="12" class="text-lime" />
-            <p class="text-[10.5px] text-muted">
-              {{ t('dashboard.safetyNote') }}
-            </p>
-          </div>
-          <div class="mt-1.5 flex items-center gap-2">
-            <Tooltip :content="t('dashboard.safetyTooltip')" side="top">
-              <span class="font-mono text-[9px] uppercase tracking-wider text-faint underline decoration-dotted underline-offset-2">
-                {{ t('dashboard.safetyContract') }}
-              </span>
-            </Tooltip>
-            <span class="h-2.5 w-px bg-line" />
-            <span class="font-mono text-[9px] uppercase tracking-wider text-faint">v{{ dashboard.data?.system.version ?? '0.1.0' }}</span>
-          </div>
-        </div>
       </div>
     </div>
   </div>

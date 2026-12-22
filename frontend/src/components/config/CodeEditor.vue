@@ -40,9 +40,9 @@ function onKeydown(event: KeyboardEvent) {
 
 <template>
   <div
-    class="relative flex h-full overflow-hidden rounded-md border border-line bg-[#060a08] font-mono text-[12px] leading-5 focus-within:border-linehi"
+    class="relative flex h-full overflow-hidden rounded-md border border-line bg-inset font-mono text-[12px] leading-5 focus-within:border-linehi"
   >
-    <div class="w-11 shrink-0 overflow-hidden border-r border-line/60 bg-[#080d0a] py-3 text-right" aria-hidden="true">
+    <div class="w-11 shrink-0 overflow-hidden border-r border-line/60 bg-bg py-3 text-right" aria-hidden="true">
       <div :style="{ transform: `translateY(-${scrollTop}px)` }">
         <div v-for="number in lineNumbers" :key="number" class="pr-2 text-[10px] leading-5 text-faint">
           {{ number }}
@@ -56,7 +56,7 @@ function onKeydown(event: KeyboardEvent) {
       :aria-label="ariaLabel ?? t('ui.codeEditor.defaultLabel')"
       spellcheck="false"
       wrap="off"
-      class="h-full min-h-0 flex-1 resize-none overflow-auto bg-transparent px-3 py-3 text-[#c9d6cc] outline-none placeholder:text-faint scroll-thin"
+      class="h-full min-h-0 flex-1 resize-none overflow-auto bg-transparent px-3 py-3 text-ink outline-none placeholder:text-faint scroll-thin"
       @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
       @scroll="onScroll"
       @keydown="onKeydown"

@@ -40,7 +40,7 @@ const selectId = computed(() => `select-${uid}`);
         :value="modelValue"
         :disabled="disabled"
         class="input-base appearance-none pr-8"
-        :class="[mono ? 'font-mono text-[12px]' : '', error ? 'border-red/60' : '']"
+        :class="[mono ? 'font-mono text-[12px]' : '', error ? 'border-red/70' : '']"
         v-bind="$attrs"
         @change="$emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
       >
@@ -60,7 +60,7 @@ const selectId = computed(() => `select-${uid}`);
       />
     </div>
     <p v-if="hint && !error" class="mt-1.5 text-[11px] leading-relaxed text-faint">{{ hint }}</p>
-    <p v-if="error" class="mt-1.5 flex items-start gap-1 text-[11px] leading-relaxed text-red">
+    <p v-if="error" class="mt-1.5 flex items-start gap-1 text-[11px] leading-relaxed text-red-hi">
       <AlertCircle :size="12" class="mt-0.5 shrink-0" />
       {{ error }}
     </p>

@@ -24,21 +24,20 @@ withDefaults(
     <header
       v-if="title || eyebrow || $slots.actions"
       class="flex flex-wrap items-start justify-between gap-3 border-b border-line/80"
-      :class="padded ? 'px-4 py-3.5 sm:px-5' : 'px-4 py-3 sm:px-5'"
+      :class="padded ? 'px-4 py-3' : 'px-3 py-2.5'"
     >
       <div class="flex min-w-0 items-start gap-2.5">
         <div
           v-if="icon"
-          class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded border border-line bg-elev text-muted"
+          class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center text-faint"
         >
           <component :is="icon" :size="14" :stroke-width="1.8" />
         </div>
         <div class="min-w-0">
-          <p v-if="eyebrow" class="eyebrow mb-1">{{ eyebrow }}</p>
           <h2 v-if="title" class="truncate text-[14px] font-semibold leading-5 text-ink">
             {{ title }}
           </h2>
-          <p v-if="description" class="mt-0.5 text-xs leading-relaxed text-muted">
+          <p v-if="description" class="mt-0.5 text-[12px] leading-relaxed text-muted">
             {{ description }}
           </p>
         </div>
@@ -49,12 +48,12 @@ withDefaults(
     </header>
     <div
       v-if="!flush"
-      :class="[padded ? 'p-4 sm:p-5' : '', bodyClass]"
+      :class="[padded ? 'p-4' : '', bodyClass]"
     >
       <slot />
     </div>
     <slot v-else />
-    <footer v-if="$slots.footer" class="border-t border-line/80 px-4 py-3 sm:px-5">
+    <footer v-if="$slots.footer" class="border-t border-line px-4 py-3">
       <slot name="footer" />
     </footer>
   </section>

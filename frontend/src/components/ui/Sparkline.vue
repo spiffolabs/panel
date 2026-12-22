@@ -17,13 +17,13 @@ const props = withDefaults(
 const gradientId = `spark-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
 const colors: Record<string, string> = {
-  orange: '#ff6b2c',
-  lime: '#b8f34a',
-  cyan: '#5ad7e8',
-  amber: '#ffc247',
-  red: '#ff5062',
-  violet: '#b58cff',
-  muted: '#93a398',
+  orange: '#b85d36',
+  lime: '#8b9b62',
+  cyan: '#829b94',
+  amber: '#c39a55',
+  red: '#9f4743',
+  violet: '#9a8067',
+  muted: '#b4b19c',
 };
 
 const geometry = computed(() => {

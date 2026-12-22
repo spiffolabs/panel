@@ -13,7 +13,7 @@ const tones: Record<string, string> = {
   lime: 'border-lime/25 bg-lime/10 text-lime',
   cyan: 'border-cyan/25 bg-cyan/10 text-cyan',
   amber: 'border-amber/25 bg-amber/10 text-amber',
-  red: 'border-red/30 bg-red/10 text-red',
+  red: 'border-red/30 bg-red/10 text-red-hi',
   violet: 'border-violet/30 bg-violet/10 text-violet',
   muted: 'border-line bg-elev text-faint',
 };

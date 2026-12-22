@@ -14,9 +14,9 @@ withDefaults(
   <div
     class="relative rounded-lg border"
     :class="[
-      tone === 'flat' ? 'border-line/70 bg-elev' : 'border-line bg-panel shadow-card',
-      tone === 'accent' ? 'border-orange/25' : '',
-      padded ? 'p-4 sm:p-5' : '',
+      tone === 'flat' ? 'border-line/70 bg-bg' : 'border-line bg-panel shadow-card',
+      tone === 'accent' ? 'border-orange/35' : '',
+      padded ? 'p-4' : '',
       hover ? 'transition-colors hover:border-linehi' : '',
       $props.class,
     ]"

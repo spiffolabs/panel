@@ -48,14 +48,14 @@ const describedBy = computed(() => {
       :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="describedBy"
       class="input-base resize-y leading-relaxed"
-      :class="[mono ? 'font-mono text-[12px]' : '', error ? 'border-red/60 focus:border-red focus:ring-red/30' : '']"
+      :class="[mono ? 'font-mono text-[12px]' : '', error ? 'border-red/70 focus:border-red focus:ring-red/30' : '']"
       v-bind="$attrs"
       @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
     />
     <p v-if="hint && !error" :id="`${textareaId}-hint`" class="mt-1.5 text-[11px] leading-relaxed text-faint">
       {{ hint }}
     </p>
-    <p v-if="error" :id="`${textareaId}-error`" class="mt-1.5 flex items-start gap-1 text-[11px] leading-relaxed text-red">
+    <p v-if="error" :id="`${textareaId}-error`" class="mt-1.5 flex items-start gap-1 text-[11px] leading-relaxed text-red-hi">
       <AlertCircle :size="12" class="mt-0.5 shrink-0" />
       {{ error }}
     </p>

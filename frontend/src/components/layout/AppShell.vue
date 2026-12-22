@@ -186,7 +186,7 @@ onBeforeUnmount(() => {
   <div class="min-h-screen">
     <Sidebar />
 
-    <div class="min-h-screen lg:pl-[232px]">
+    <div class="min-h-screen lg:pl-[216px]">
       <Topbar />
 
       <div
@@ -209,7 +209,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <main class="relative mx-auto w-full max-w-[1440px] px-4 pb-20 pt-5 sm:px-6 sm:pt-6 lg:px-8">
+      <main class="relative mx-auto w-full max-w-[1440px] px-4 pb-16 pt-4 sm:px-6 sm:pt-5 lg:px-8">
         <RouterView v-slot="{ Component, route: currentRoute }">
           <Transition name="page" mode="out-in">
             <component :is="Component" :key="currentRoute.path" />

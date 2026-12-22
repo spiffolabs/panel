@@ -31,8 +31,8 @@ const canConfirm = computed(() => {
 
 const toneClasses = computed(() =>
   props.tone === 'danger'
-    ? 'border-red/25 bg-red/[0.07] text-red'
-    : 'border-amber/25 bg-amber/[0.07] text-amber',
+    ? 'border-red/40 bg-red/10 text-red-hi'
+    : 'border-amber/30 bg-amber/10 text-amber',
 );
 
 watch(

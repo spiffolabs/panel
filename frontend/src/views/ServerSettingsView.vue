@@ -35,6 +35,7 @@ import Select from '@/components/ui/Select.vue';
 import CopyButton from '@/components/ui/CopyButton.vue';
 import Skeleton from '@/components/ui/Skeleton.vue';
 import Tooltip from '@/components/ui/Tooltip.vue';
+import InfoHint from '@/components/ui/InfoHint.vue';
 import { api, humanizeError } from '@/lib/api';
 import { useServersStore } from '@/stores/servers';
 import { useUiStore } from '@/stores/ui';
@@ -385,11 +386,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div :class="dirty ? 'pb-24' : ''">
-    <PageHeader
-      :eyebrow="t('serverSettings.eyebrow')"
-      :title="t('serverSettings.title')"
-      :description="t('serverSettings.description', { name: server?.name ?? t('common.thisServer') })"
-    >
+    <PageHeader :title="t('serverSettings.title')">
       <template #actions>
         <Button variant="ghost" size="sm" :loading="refreshing" @click="refresh">
           <template #icon><RefreshCw :size="13" /></template>
@@ -503,6 +500,9 @@ onBeforeUnmount(() => {
 
         <!-- Resources -->
         <Panel :title="t('serverSettings.resourceLimits')" :eyebrow="t('serverSettings.resourceLimitsEyebrow')" :icon="Cpu">
+          <template #actions>
+            <InfoHint :content="t('serverSettings.resourceNote')" :label="t('common.moreInfo', { topic: t('serverSettings.resourceLimits') })" />
+          </template>
           <div class="space-y-4">
             <div class="grid gap-3 sm:grid-cols-3">
               <div>
@@ -553,12 +553,6 @@ onBeforeUnmount(() => {
                   {{ t('serverSettings.volumeQuota') }}
                 </div>
               </div>
-            </div>
-            <div class="flex items-start gap-2 rounded border border-amber/15 bg-amber/[0.035] px-3 py-2.5">
-              <AlertTriangle :size="12" class="mt-0.5 shrink-0 text-amber/70" />
-              <p class="text-[10.5px] leading-relaxed text-muted">
-                {{ t('serverSettings.resourceNote') }}
-              </p>
             </div>
           </div>
         </Panel>
@@ -651,6 +645,9 @@ onBeforeUnmount(() => {
       <div class="min-w-0 space-y-4">
         <!-- Network & RCON -->
         <Panel :title="t('serverSettings.networkRcon')" :eyebrow="t('serverSettings.networkRconEyebrow')" :icon="Wifi">
+          <template #actions>
+            <InfoHint :content="t('serverSettings.portsNote')" :label="t('common.moreInfo', { topic: t('serverSettings.networkRcon') })" />
+          </template>
           <div class="space-y-3">
             <div class="grid grid-cols-2 gap-2">
               <div class="rounded border border-line bg-elev px-2.5 py-2">
@@ -710,9 +707,6 @@ onBeforeUnmount(() => {
               </p>
             </div>
 
-            <p class="text-[10px] leading-relaxed text-faint">
-              {{ t('serverSettings.portsNote') }}
-            </p>
             <div class="flex items-center gap-1.5">
               <Badge tone="muted">{{ t('serverSettings.readOnly') }}</Badge>
               <Button variant="ghost" size="sm" @click="router.push(`/servers/${serverId}/config`)">
@@ -753,10 +747,10 @@ onBeforeUnmount(() => {
 
         <!-- Danger zone -->
         <Panel :title="t('serverSettings.dangerZone')" :eyebrow="t('serverSettings.dangerEyebrow')" :icon="AlertTriangle" class="!border-red/25">
+          <template #actions>
+            <InfoHint :content="t('serverSettings.dangerDescription')" :label="t('common.moreInfo', { topic: t('serverSettings.dangerZone') })" />
+          </template>
           <div class="space-y-3">
-            <p class="text-[11px] leading-relaxed text-muted">
-              {{ t('serverSettings.dangerDescription') }}
-            </p>
             <div
               v-if="serverRunning"
               class="rounded border border-amber/20 bg-amber/[0.05] px-3 py-2 font-mono text-[9px] uppercase tracking-wider text-amber"
@@ -790,8 +784,8 @@ onBeforeUnmount(() => {
       leave-active-class="transition duration-100 ease-in"
       leave-to-class="translate-y-2 opacity-0"
     >
-      <div v-if="dirty" class="fixed inset-x-3 bottom-3 z-40 lg:left-[248px] lg:right-6">
-        <div class="mx-auto flex max-w-[1392px] flex-wrap items-center gap-2 rounded-lg border border-orange/30 bg-[#121a16]/95 p-2.5 shadow-lift backdrop-blur">
+      <div v-if="dirty" class="fixed inset-x-3 bottom-3 z-40 lg:left-[240px] lg:right-6">
+        <div class="mx-auto flex max-w-[1392px] flex-wrap items-center gap-2 rounded-lg border border-orange/30 bg-panel/95 p-2.5 shadow-lift backdrop-blur">
           <span class="ml-1 flex h-5 w-5 items-center justify-center rounded-full bg-orange/15">
             <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-orange" />
           </span>

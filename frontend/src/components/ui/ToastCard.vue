@@ -19,7 +19,7 @@ const icons = {
 
 const accents = {
   success: 'border-l-lime/70 text-lime',
-  error: 'border-l-red/80 text-red',
+  error: 'border-l-red/80 text-red-hi',
   info: 'border-l-cyan/70 text-cyan',
   warning: 'border-l-amber/80 text-amber',
 };
@@ -37,7 +37,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="pointer-events-auto flex w-full animate-toast-in items-start gap-3 rounded-md border border-linehi border-l-2 bg-[#101814] p-3 shadow-lift"
+    class="pointer-events-auto flex w-full animate-toast-in items-start gap-3 rounded-md border border-linehi border-l-2 bg-panel p-3 shadow-lift"
     :class="accents[toast.tone]"
     :role="toast.tone === 'error' ? 'alert' : 'status'"
   >

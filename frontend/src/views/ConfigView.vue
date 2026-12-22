@@ -45,6 +45,7 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 import ConfigFieldRow from '@/components/config/ConfigFieldRow.vue';
 import CodeEditor from '@/components/config/CodeEditor.vue';
 import { api, humanizeError } from '@/lib/api';
+import { localizeConfigField } from '@/lib/configLabels';
 import { useServersStore } from '@/stores/servers';
 import { useUiStore } from '@/stores/ui';
 import { useEventsStore } from '@/stores/events';
@@ -54,7 +55,7 @@ const route = useRoute();
 const servers = useServersStore();
 const ui = useUiStore();
 const events = useEventsStore();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const serverId = computed(() => String(route.params.id ?? ''));
 const server = computed(() => servers.current);
@@ -154,10 +155,6 @@ function categoryDescription(name: string): string {
     : t('config.discoveredCategoryDescription');
 }
 
-const configDescription = computed(() =>
-  t('config.description', { preset: preset.value ? t('config.presetPrefix', { preset: preset.value }) : '' }),
-);
-
 const categoryOrder = [
   'Network',
   'RCON',
@@ -185,10 +182,11 @@ const term = computed(() => searchTerm.value.trim().toLowerCase());
 const searchMatchedFields = computed(() =>
   currentFields.value.filter((field) => {
     if (!term.value) return true;
+    const localized = localizeConfigField(field, locale.value, currentFile.value.kind);
     return (
-      field.label.toLowerCase().includes(term.value) ||
+      localized.label.toLowerCase().includes(term.value) ||
       field.key.toLowerCase().includes(term.value) ||
-      field.description.toLowerCase().includes(term.value) ||
+      localized.description.toLowerCase().includes(term.value) ||
       field.category.toLowerCase().includes(term.value)
     );
   }),
@@ -696,11 +694,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div :class="hasChanges || rawDirty ? 'pb-24' : ''">
-    <PageHeader
-      :eyebrow="t('config.eyebrow')"
-      :title="t('config.title')"
-      :description="configDescription"
-    >
+    <PageHeader :title="t('config.title')">
       <template #actions>
         <Button variant="ghost" size="sm" :loading="reloading" @click="reloadConfig">
           <template #icon><RefreshCw :size="13" /></template>
@@ -739,7 +733,7 @@ onBeforeUnmount(() => {
       class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red/30 bg-red/[0.06] px-4 py-3"
       role="alert"
     >
-      <p class="flex items-center gap-2 text-[11.5px] text-red">
+      <p class="flex items-center gap-2 text-[11.5px] text-red-hi">
         <AlertTriangle :size="13" />
         {{ error }}
       </p>
@@ -855,7 +849,7 @@ onBeforeUnmount(() => {
               <p class="mt-1.5 break-all font-mono text-[9px] leading-relaxed text-muted">{{ currentFile.path }}</p>
               <div class="mt-2.5 flex items-center justify-between border-t border-line/60 pt-2">
                 <span class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('config.keyCoverage') }}</span>
-                <span class="font-mono text-[9px]" :class="errorCount ? 'text-red' : 'text-lime'">
+                <span class="font-mono text-[9px]" :class="errorCount ? 'text-red-hi' : 'text-lime'">
                   {{ errorCount ? t('common.errors', { count: errorCount }, errorCount) : t('config.allEditable') }}
                 </span>
               </div>
@@ -991,7 +985,7 @@ onBeforeUnmount(() => {
           <span>{{ t('config.verbatimWrite') }}</span>
         </div>
 
-        <div v-if="rawDraft.error" class="flex items-center gap-2 border-b border-red/20 bg-red/[0.05] px-3 py-2 text-[11px] text-red">
+        <div v-if="rawDraft.error" class="flex items-center gap-2 border-b border-red/20 bg-red/[0.05] px-3 py-2 text-[11px] text-red-hi">
           <AlertTriangle :size="12" />
           {{ rawDraft.error }}
         </div>
@@ -1025,9 +1019,9 @@ onBeforeUnmount(() => {
     >
       <div
         v-if="(activeTab === 'raw' ? rawDirty : hasChanges)"
-        class="fixed inset-x-3 bottom-3 z-40 lg:left-[248px] lg:right-6"
+        class="fixed inset-x-3 bottom-3 z-40 lg:left-[240px] lg:right-6"
       >
-        <div class="mx-auto flex max-w-[1392px] flex-wrap items-center gap-2 rounded-lg border border-orange/30 bg-[#121a16]/95 p-2.5 shadow-lift backdrop-blur">
+        <div class="mx-auto flex max-w-[1392px] flex-wrap items-center gap-2 rounded-lg border border-orange/30 bg-panel/95 p-2.5 shadow-lift backdrop-blur">
           <span class="ml-1 flex h-5 w-5 items-center justify-center rounded-full bg-orange/15">
             <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-orange" />
           </span>
@@ -1040,7 +1034,7 @@ onBeforeUnmount(() => {
                 {{ t('config.unsavedChangesCount', { count: changeCount }, changeCount) }}
               </template>
             </p>
-            <p class="mt-0.5 font-mono text-[9px] uppercase tracking-wider" :class="errorCount ? 'text-red' : 'text-faint'">
+            <p class="mt-0.5 font-mono text-[9px] uppercase tracking-wider" :class="errorCount ? 'text-red-hi' : 'text-faint'">
               <template v-if="activeTab === 'raw'">{{ t('config.rawSaveNote') }}</template>
               <template v-else-if="errorCount">{{ t('config.validationErrors', { count: errorCount }, errorCount) }}</template>
               <template v-else>{{ t('config.restartRequiredNote') }}</template>

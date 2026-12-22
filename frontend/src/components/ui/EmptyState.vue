@@ -15,11 +15,10 @@ withDefaults(
 
 <template>
   <div
-    class="relative flex flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed border-line bg-elev/40 text-center"
+    class="relative flex flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed border-line bg-bg/40 text-center"
     :class="compact ? 'px-5 py-8' : 'px-6 py-14'"
   >
-    <div class="pointer-events-none absolute inset-0 halftone opacity-20" aria-hidden="true" />
-    <div class="relative mb-4 flex h-11 w-11 items-center justify-center rounded-lg border border-line bg-panel text-faint">
+    <div class="relative mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-panel text-faint">
       <component :is="icon || Inbox" :size="20" :stroke-width="1.5" />
     </div>
     <p class="relative text-[14px] font-medium text-ink">{{ title }}</p>

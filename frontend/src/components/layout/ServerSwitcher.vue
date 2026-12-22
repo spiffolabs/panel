@@ -30,7 +30,7 @@ const current = computed(() => servers.current);
 const section = computed(() => (route.meta.section as string | undefined) ?? 'dashboard');
 
 const statusDot: Record<string, string> = {
-  running: 'bg-lime shadow-[0_0_8px_rgba(184,243,74,0.7)]',
+  running: 'bg-lime',
   starting: 'bg-amber animate-pulse-dot',
   stopping: 'bg-amber animate-pulse-dot',
   restarting: 'bg-amber animate-pulse-dot',
@@ -81,22 +81,20 @@ async function onServerCreated(server: Server) {
 </script>
 
 <template>
-  <Dropdown width="17rem">
+  <Dropdown align="start" width="17rem">
     <template #trigger="{ toggle, open }">
       <button
         type="button"
-        class="group flex w-full items-center gap-2.5 rounded-md border border-line bg-panel px-2.5 py-2 text-left transition-colors hover:border-linehi hover:bg-panel2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
+        class="group flex w-full items-center gap-2 rounded-md border border-line bg-panel px-2 py-1.5 text-left transition-colors hover:border-linehi hover:bg-panel2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
         :aria-expanded="open"
         aria-haspopup="menu"
         @click="toggle"
       >
-        <span
-          class="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-line bg-elev"
-        >
+        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-line bg-bg">
           <CircleDot
             v-if="current"
             :size="13"
-            :class="current.status === 'running' ? 'text-lime' : current.status === 'error' ? 'text-red' : 'text-faint'"
+            :class="current.status === 'running' ? 'text-lime' : current.status === 'error' ? 'text-red-hi' : 'text-faint'"
           />
           <ServerIcon v-else :size="13" class="text-faint" />
         </span>
@@ -107,15 +105,11 @@ async function onServerCreated(server: Server) {
           <span class="mt-0.5 flex items-center gap-1.5">
             <span
               v-if="current"
-              class="h-1.5 w-1.5 rounded-full"
+              class="h-1.5 w-1.5 shrink-0 rounded-full"
               :class="statusDot[current.status]"
             />
-            <span class="font-mono text-[9px] uppercase tracking-[0.1em] text-faint">
+            <span class="font-mono text-[10px] uppercase tracking-[0.06em] text-faint">
               {{ current ? statusLabel(current.status) : t('serverSwitcher.createOneToBegin') }}
-            </span>
-            <span v-if="current" class="text-faint">·</span>
-            <span v-if="current" class="font-mono text-[9px] text-faint">
-              {{ current.game.playersOnline }}/{{ current.game.maxPlayers }}
             </span>
           </span>
         </span>
@@ -123,32 +117,38 @@ async function onServerCreated(server: Server) {
       </button>
     </template>
     <template #content>
-      <p class="px-2 pb-1.5 pt-1 font-mono text-[9px] uppercase tracking-[0.16em] text-faint">
+      <p class="px-2 pb-1.5 pt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-faint">
         {{ t('serverSwitcher.serverCount', { count: servers.items.length }) }}
       </p>
       <button
         v-for="server in servers.items"
         :key="server.id"
         type="button"
-        class="flex w-full items-center gap-2.5 rounded px-2 py-2 text-left transition-colors hover:bg-panel2"
-        :class="server.id === servers.currentId ? 'bg-panel2/70' : ''"
+        class="relative flex w-full items-center gap-2.5 rounded px-2 py-2 text-left transition-colors hover:bg-panel2"
+        :class="server.id === servers.currentId ? 'bg-olive/15' : ''"
+        :aria-current="server.id === servers.currentId ? 'true' : undefined"
         @click="switchTo(server)"
       >
+        <span
+          v-if="server.id === servers.currentId"
+          class="absolute inset-y-2 left-0 w-[2px] rounded-full bg-orange"
+          aria-hidden="true"
+        />
         <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="statusDot[server.status]" />
         <span class="min-w-0 flex-1">
-          <span class="block truncate text-[12px] font-medium text-ink">{{ server.name }}</span>
-          <span class="mt-0.5 flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wide text-faint">
-            <Users :size="9" />
+          <span class="block break-words text-[12px] font-medium leading-4 text-ink">{{ server.name }}</span>
+          <span class="mt-0.5 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-faint">
+            <Users :size="10" />
             {{ t('serverSwitcher.online', { count: server.game.playersOnline }) }}
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             {{ server.game.mapName.split(',')[0] }}
           </span>
         </span>
         <span
           v-if="switching === server.id"
-          class="h-1.5 w-1.5 animate-pulse rounded-full bg-orange"
+          class="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-orange"
         />
-        <Check v-else-if="server.id === servers.currentId" :size="13" class="text-orange" />
+        <Check v-else-if="server.id === servers.currentId" :size="13" class="shrink-0 text-orange" />
       </button>
       <div class="my-1 h-px bg-line" />
       <button
