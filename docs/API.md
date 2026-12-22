@@ -9,7 +9,9 @@ IDs are UUID strings. Errors use one shape:
 ```
 
 Auth: `Authorization: Bearer <jwt>` on every protected route (all except health,
-setup, login). For SSE, `?token=<jwt>` is also accepted in the query string.
+setup, login). EventSource cannot send headers, so SSE clients first call
+`POST /auth/sse-ticket` and pass the returned single-use `?ticket=` (60s TTL) to
+the stream endpoint. Long-lived JWTs are never accepted in query strings.
 Every mutating action writes an audit event.
 
 Public base path: `/api/v1`.
@@ -26,6 +28,7 @@ Public base path: `/api/v1`.
 | POST | `/auth/login` | `{username,password}` | `{token,user}` |
 | GET | `/auth/me` | — | `{user}` |
 | POST | `/auth/logout` | — | `{ok:true}` |
+| POST | `/auth/sse-ticket` | — | `{ticket,expiresIn}` |
 
 `user = {id, username, role:"admin", createdAt}`.
 Setup only succeeds when no user exists, otherwise 409. Password min 8 chars.
@@ -98,8 +101,8 @@ Mock runtime reports plausible values and supports every action.
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| GET | `/servers/:id/logs?limit=200&before=<cursor>&level=info,warn&search=` | — | `{items:[LogLine], nextCursor:string|null}` |
-| GET | `/servers/:id/logs/stream?token=` | — | SSE stream |
+| GET | `/servers/:id/logs?limit=200&before=<cursor>&level=info,warn&sources=server,rcon,panel&search=` | — | `{items:[LogLine], nextCursor:string|null}` |
+| GET | `/servers/:id/logs/stream?ticket=` | — | SSE stream |
 | DELETE | `/servers/:id/logs` | — | `{ok:true}` (clears history, not Docker logs) |
 | POST | `/servers/:id/console` | `{command}` | `{ok, output, lines:[LogLine]}` |
 
@@ -145,6 +148,7 @@ RCON actions are authoritative; file import is best-effort). Mock mode serves
 |---|---|---|---|
 | GET | `/servers/:id/mods` | — | `{items:[Mod],restartRequired:boolean,steamConfigured:boolean}` |
 | POST | `/servers/:id/mods` | `{workshopIds:[string], modIds?:Record<string,string>}` | `{items:[Mod],added:number,restartRequired,warnings:[string]}` |
+| PATCH | `/servers/:id/mods/:workshopId` | `{enabled:boolean}` | `{items:[Mod],restartRequired,warnings:[string]}` |
 | DELETE | `/servers/:id/mods/:workshopId` | — | `{items:[Mod],restartRequired}` |
 | PUT | `/servers/:id/mods` | `{workshopIds:[string]}` | `{items:[Mod],restartRequired}` (full order) |
 | POST | `/servers/:id/mods/refresh` | — | `{items:[Mod],updated:number,warnings:[string]}` |
@@ -161,8 +165,9 @@ WorkshopItem = { id: string; title: string; description: string;
   fileSize: number; updatedAt: string; tags: string[] }
 ```
 
-Adding mods updates `WorkshopItems=` and `Mods=` in the INI and flags
-`restartRequired`. Steam metadata fetch failure is non-fatal: fall back to the
+Adding mods, enabling/disabling a mod, or changing the order updates
+`WorkshopItems=` and `Mods=` in the INI, keeps the mod's enabled state in the
+panel DB, and flags `restartRequired` when the server is running. Steam metadata fetch failure is non-fatal: fall back to the
 ID as name and keep the entry. The internal `Mods=` ID is resolved from
 `mod.info` on the server volume or an optional `modIds` hint; if it cannot be
 resolved, the workshop ID is used and a human-readable `warnings` entry is
@@ -228,7 +233,7 @@ retention quota (bounded by a separate cap); running backups cannot be deleted.
 | Method | Path | Body | Returns |
 |---|---|---|---|
 | GET | `/dashboard` | — | `Dashboard` |
-| GET | `/events?token=` | — | SSE global events |
+| GET | `/events?ticket=` | — | SSE global events |
 | GET | `/system` | — | `SystemInfo` |
 | GET | `/settings` | — | `Settings` |
 | PUT | `/settings` | `{panelName?, steamApiKey?, timezone?, backupDefaults?}` | `Settings` |

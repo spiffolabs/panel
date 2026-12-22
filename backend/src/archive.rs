@@ -7,6 +7,12 @@ use flate2::write::GzEncoder;
 use flate2::Compression;
 use thiserror::Error;
 
+/// Upper bounds for archive expansion. Restore validates and extracts untrusted
+/// archives, so both streaming decompression and tar validation enforce the
+/// same limits before touching a live world.
+pub const MAX_ARCHIVE_BYTES: u64 = 100 * 1024 * 1024 * 1024;
+pub const MAX_ARCHIVE_ENTRIES: usize = 500_000;
+
 #[derive(Debug, Error)]
 pub enum ArchiveError {
     #[error("io error: {0}")]
@@ -84,7 +90,7 @@ pub fn extract_tar_safe(
             )));
         }
         total = total.saturating_add(entry.size());
-        if total > 100 * 1024 * 1024 * 1024 {
+        if total > MAX_ARCHIVE_BYTES {
             return Err(ArchiveError::Unsafe("archive is too large".to_string()));
         }
         if entry_type.is_dir() {
@@ -93,7 +99,7 @@ pub fn extract_tar_safe(
             entry.unpack_in(dest)?;
             count += 1;
         }
-        if count > 500_000 {
+        if count > MAX_ARCHIVE_ENTRIES {
             return Err(ArchiveError::Unsafe(
                 "too many files in archive".to_string(),
             ));
@@ -167,6 +173,8 @@ pub fn sanitize_tar(
 pub fn validate_tar(tar_path: &Path, required_prefix: Option<&str>) -> Result<(), ArchiveError> {
     let file = File::open(tar_path)?;
     let mut archive = tar::Archive::new(file);
+    let mut count = 0usize;
+    let mut total = 0u64;
     for entry in archive.entries()? {
         let entry = entry?;
         let path = entry.path()?.to_path_buf();
@@ -177,6 +185,16 @@ pub fn validate_tar(tar_path: &Path, required_prefix: Option<&str>) -> Result<()
                 "links and special files are not allowed in backups: {}",
                 path.display()
             )));
+        }
+        total = total.saturating_add(entry.size());
+        if total > MAX_ARCHIVE_BYTES {
+            return Err(ArchiveError::Unsafe("archive is too large".to_string()));
+        }
+        count += 1;
+        if count > MAX_ARCHIVE_ENTRIES {
+            return Err(ArchiveError::Unsafe(
+                "too many files in archive".to_string(),
+            ));
         }
     }
     Ok(())
@@ -248,6 +266,22 @@ pub fn compress_file(src: &Path, dest: &Path, compression: &str) -> Result<(), A
 }
 
 pub fn decompress_file(src: &Path, dest: &Path, compression: &str) -> Result<(), ArchiveError> {
+    decompress_file_limited(src, dest, compression, MAX_ARCHIVE_BYTES, MAX_ARCHIVE_BYTES)
+}
+
+fn decompress_file_limited(
+    src: &Path,
+    dest: &Path,
+    compression: &str,
+    max_compressed_bytes: u64,
+    max_uncompressed_bytes: u64,
+) -> Result<(), ArchiveError> {
+    let source_len = std::fs::metadata(src)?.len();
+    if source_len > max_compressed_bytes {
+        return Err(ArchiveError::Unsafe(format!(
+            "compressed archive exceeds {max_compressed_bytes} byte limit"
+        )));
+    }
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -256,11 +290,11 @@ pub fn decompress_file(src: &Path, dest: &Path, compression: &str) -> Result<(),
         match compression {
             "zstd" => {
                 let mut decoder = zstd::stream::read::Decoder::new(input)?;
-                write_reader(&mut decoder, dest)?;
+                write_reader_limited(&mut decoder, dest, max_uncompressed_bytes)?;
             }
             "gzip" => {
                 let mut decoder = GzDecoder::new(input);
-                write_reader(&mut decoder, dest)?;
+                write_reader_limited(&mut decoder, dest, max_uncompressed_bytes)?;
             }
             other => {
                 return Err(ArchiveError::Compression(other.to_string()));
@@ -274,9 +308,27 @@ pub fn decompress_file(src: &Path, dest: &Path, compression: &str) -> Result<(),
     result
 }
 
-fn write_reader(reader: &mut impl Read, dest: &Path) -> Result<(), ArchiveError> {
+fn write_reader_limited(
+    reader: &mut impl Read,
+    dest: &Path,
+    max_bytes: u64,
+) -> Result<(), ArchiveError> {
     let mut output = File::create(dest)?;
-    io::copy(reader, &mut output)?;
+    let mut buffer = [0u8; 64 * 1024];
+    let mut total = 0u64;
+    loop {
+        let read = reader.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        total = total.saturating_add(read as u64);
+        if total > max_bytes {
+            return Err(ArchiveError::Unsafe(format!(
+                "decompressed archive exceeds {max_bytes} byte limit"
+            )));
+        }
+        output.write_all(&buffer[..read])?;
+    }
     output.flush()?;
     Ok(())
 }
@@ -424,5 +476,32 @@ mod tests {
             decompress_file(&packed, &round, compression).unwrap();
             assert_eq!(std::fs::read(&round).unwrap(), b"hello spiffo");
         }
+    }
+
+    #[test]
+    fn decompression_stops_oversized_streams_and_cleans_up() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("bomb.txt");
+        // Highly compressible payload: compressed tiny, expands past a small cap.
+        std::fs::write(&src, vec![b'A'; 1024 * 1024]).unwrap();
+        let packed = tmp.path().join("bomb.gz");
+        compress_file(&src, &packed, "gzip").unwrap();
+        let round = tmp.path().join("round.tar");
+        let err = decompress_file_limited(&packed, &round, "gzip", MAX_ARCHIVE_BYTES, 4096)
+            .expect_err("expansion cap must fail");
+        assert!(
+            err.to_string().contains("decompressed archive exceeds"),
+            "{err}"
+        );
+        assert!(!round.exists(), "partial output must be removed");
+
+        // Compressed input cap is checked before opening the output.
+        let err = decompress_file_limited(&packed, &round, "gzip", 16, MAX_ARCHIVE_BYTES)
+            .expect_err("compressed cap must fail");
+        assert!(
+            err.to_string().contains("compressed archive exceeds"),
+            "{err}"
+        );
+        assert!(!round.exists());
     }
 }

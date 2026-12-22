@@ -103,6 +103,7 @@ pub async fn init_state(cfg: Config) -> Result<Arc<AppState>, BoxError> {
         metrics: Arc::new(MetricsStore::new()),
         events: EventHub::new(),
         login_limiter: auth::LoginLimiter::default(),
+        sse_tickets: auth::SseTickets::default(),
         started_at: std::time::Instant::now(),
         started_at_utc: chrono::Utc::now(),
         log_tasks: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),

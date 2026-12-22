@@ -8,7 +8,9 @@ use jsonwebtoken::{decode, encode, Algorithm, DecodingKey, EncodingKey, Header, 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::SqlitePool;
+use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Mutex;
 use uuid::Uuid;
 
 use crate::config::Config;
@@ -71,6 +73,57 @@ impl JwtService {
         decode::<Claims>(token, &self.decoding, &validation)
             .map(|data| data.claims)
             .map_err(|_| AppError::unauthorized("Invalid or expired session"))
+    }
+}
+
+const SSE_TICKET_TTL_SECS: i64 = 60;
+
+#[derive(Debug, Clone)]
+struct SseTicketEntry {
+    user: AuthUser,
+    expires_at: i64,
+}
+
+/// One-time, short-lived stream tickets for EventSource. Long-lived JWTs are
+/// never accepted in query strings.
+#[derive(Debug, Default)]
+pub struct SseTickets {
+    inner: Mutex<HashMap<String, SseTicketEntry>>,
+}
+
+impl SseTickets {
+    pub fn issue(&self, user: &AuthUser) -> (String, i64) {
+        let now = Utc::now().timestamp();
+        let ticket = random_hex(24);
+        let mut map = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        map.retain(|_, entry| entry.expires_at > now);
+        if map.len() >= 4096 {
+            if let Some(oldest) = map
+                .iter()
+                .min_by_key(|(_, entry)| entry.expires_at)
+                .map(|(key, _)| key.clone())
+            {
+                map.remove(&oldest);
+            }
+        }
+        map.insert(
+            ticket.clone(),
+            SseTicketEntry {
+                user: user.clone(),
+                expires_at: now + SSE_TICKET_TTL_SECS,
+            },
+        );
+        (ticket, SSE_TICKET_TTL_SECS)
+    }
+
+    pub fn redeem(&self, ticket: &str) -> Option<AuthUser> {
+        let now = Utc::now().timestamp();
+        let mut map = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        map.retain(|_, entry| entry.expires_at > now);
+        match map.remove(ticket) {
+            Some(entry) if entry.expires_at > now => Some(entry.user),
+            _ => None,
+        }
     }
 }
 
@@ -342,30 +395,36 @@ pub struct AuthUser {
 async fn authenticate_headers(
     parts: &Parts,
     state: &AppState,
-    allow_query: bool,
+    allow_sse_ticket: bool,
 ) -> Result<AuthUser, AppError> {
-    let token = header_token(&parts.headers)
-        .or_else(|| {
-            if allow_query {
-                query_token(&parts.uri)
-            } else {
-                None
-            }
-        })
-        .ok_or_else(|| AppError::unauthorized("Authentication required"))?;
-    let claims = state.auth.jwt.verify(&token)?;
-    let user = find_user_by_id(&state.db, &claims.sub)
-        .await?
-        .ok_or_else(|| AppError::unauthorized("Session no longer valid"))?;
-    if claims.ver != user.token_version {
-        return Err(AppError::unauthorized("Session has been signed out"));
+    if let Some(token) = header_token(&parts.headers) {
+        let claims = state.auth.jwt.verify(&token)?;
+        let user = find_user_by_id(&state.db, &claims.sub)
+            .await?
+            .ok_or_else(|| AppError::unauthorized("Session no longer valid"))?;
+        if claims.ver != user.token_version {
+            return Err(AppError::unauthorized("Session has been signed out"));
+        }
+        return Ok(AuthUser {
+            id: user.id,
+            username: user.username,
+            role: user.role,
+            token_version: user.token_version,
+        });
     }
-    Ok(AuthUser {
-        id: user.id,
-        username: user.username,
-        role: user.role,
-        token_version: user.token_version,
-    })
+    if allow_sse_ticket {
+        if let Some(ticket) = query_param(&parts.uri, "ticket") {
+            let user = state
+                .sse_tickets
+                .redeem(&ticket)
+                .ok_or_else(|| AppError::unauthorized("Invalid or expired stream ticket"))?;
+            if !token_version_is_current(&state.db, &user.id, user.token_version).await {
+                return Err(AppError::unauthorized("Session has been signed out"));
+            }
+            return Ok(user);
+        }
+    }
+    Err(AppError::unauthorized("Authentication required"))
 }
 
 /// Used by long-lived SSE streams to notice logout/token rotation promptly.
@@ -390,8 +449,9 @@ where
     }
 }
 
-/// SSE connections may pass the JWT as `?token=` because EventSource cannot set
-/// an Authorization header. Normal API routes use `AuthUser` (header only).
+/// SSE connections authenticate with a one-time `?ticket=` because EventSource
+/// cannot set an Authorization header. The header path still works for tools
+/// and tests; normal API routes use `AuthUser` (header only).
 #[derive(Debug, Clone)]
 pub struct SseAuthUser(pub AuthUser);
 
@@ -417,13 +477,13 @@ fn header_token(headers: &HeaderMap) -> Option<String> {
     }
 }
 
-fn query_token(uri: &axum::http::Uri) -> Option<String> {
+fn query_param(uri: &axum::http::Uri, key: &str) -> Option<String> {
     let query = uri.query()?;
-    let pairs = Query::<std::collections::HashMap<String, String>>::try_from_uri(
+    let pairs = Query::<HashMap<String, String>>::try_from_uri(
         &format!("http://localhost/?{query}").parse().ok()?,
     )
     .ok()?;
-    pairs.0.get("token").cloned().filter(|v| !v.is_empty())
+    pairs.0.get(key).cloned().filter(|v| !v.is_empty())
 }
 
 // ---------- Login rate limiting ----------

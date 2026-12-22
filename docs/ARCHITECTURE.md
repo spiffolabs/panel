@@ -62,8 +62,10 @@ It is a monorepo with a Rust/Tokio backend, a Vue 3 SPA and a Docker-based runti
    IDs; `IPublishedFileService/QueryFiles` and `ISteamUser/GetPlayerSummaries`
    when an API key is configured. Degrades gracefully without a key.
 9. **Auth.** Single-admin bootstrap via setup wizard, Argon2id password hash,
-   HS256 JWT. SSE accepts `?token=` because EventSource cannot send headers.
-   Login rate-limited. All mutating actions audited.
+   HS256 JWT. SSE uses a one-time 60s `?ticket=` obtained from an authenticated
+   `/auth/sse-ticket` call because EventSource cannot send headers; long-lived
+   JWTs are rejected in query strings. Login rate-limited. All mutating actions
+   audited.
 10. **Scheduler.** One Tokio interval task checks due auto-backups and scheduled
     restarts (server-local cron subset: daily `HH:MM`), always saves first.
 

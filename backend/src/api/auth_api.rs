@@ -1,6 +1,7 @@
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::Json;
+use serde::Serialize;
 
 use crate::api::{auth_client_ip, client_ip, ApiState, PeerIp};
 use crate::auth::{self, AuthUser, LoginBody, SetupBody};
@@ -144,4 +145,16 @@ pub async fn logout(
         )
         .await;
     Ok(Json(OkResponse::yes()))
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SseTicketResponse {
+    pub ticket: String,
+    pub expires_in: i64,
+}
+
+pub async fn sse_ticket(State(state): State<ApiState>, user: AuthUser) -> Json<SseTicketResponse> {
+    let (ticket, expires_in) = state.sse_tickets.issue(&user);
+    Json(SseTicketResponse { ticket, expires_in })
 }

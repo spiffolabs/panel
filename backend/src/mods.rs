@@ -186,6 +186,50 @@ pub async fn add_mods(
     })
 }
 
+#[derive(Debug, Clone, Deserialize)]
+pub struct ModEnabledBody {
+    pub enabled: bool,
+}
+
+pub async fn set_mod_enabled(
+    state: &AppState,
+    server_id: &str,
+    workshop_id: &str,
+    enabled: bool,
+) -> Result<ModsUpdateResponse, AppError> {
+    if !valid_workshop_id(workshop_id) {
+        return Err(AppError::bad_request(
+            "INVALID_WORKSHOP_ID",
+            "Invalid workshop ID",
+        ));
+    }
+    let server = state.server_by_id(server_id).await?;
+    let updated = sqlx::query(
+        "UPDATE mods SET enabled = ?, updated_at = ? WHERE server_id = ? AND workshop_id = ?",
+    )
+    .bind(i64::from(enabled))
+    .bind(now_iso())
+    .bind(&server.id)
+    .bind(workshop_id)
+    .execute(&state.db)
+    .await?;
+    if updated.rows_affected() == 0 {
+        return Err(AppError::not_found("MOD_NOT_FOUND", "Mod is not installed"));
+    }
+    let restart_required = sync_ini(state, &server).await?;
+    let items = state
+        .mods(&server.id)
+        .await?
+        .iter()
+        .map(|m| m.to_dto())
+        .collect();
+    Ok(ModsUpdateResponse {
+        items,
+        restart_required,
+        warnings: Vec::new(),
+    })
+}
+
 pub async fn remove_mod(
     state: &AppState,
     server_id: &str,

@@ -20,6 +20,7 @@ pub struct LogsQuery {
     pub limit: Option<i64>,
     pub before: Option<String>,
     pub level: Option<String>,
+    pub sources: Option<String>,
     pub search: Option<String>,
 }
 
@@ -29,6 +30,7 @@ pub struct ConsoleBody {
 }
 
 const LEVELS: &[&str] = &["debug", "info", "warn", "error", "chat", "admin", "system"];
+const SOURCES: &[&str] = &["server", "rcon", "panel"];
 
 pub async fn history(
     State(state): State<ApiState>,
@@ -61,14 +63,32 @@ pub async fn history(
         }
         None => Vec::new(),
     };
+    let sources: Vec<String> = match query.sources.as_deref().filter(|s| !s.is_empty()) {
+        Some(raw) => {
+            let parsed: Vec<String> = raw
+                .split(',')
+                .map(|s| s.trim().to_ascii_lowercase())
+                .filter(|s| !s.is_empty())
+                .collect();
+            if let Some(invalid) = parsed.iter().find(|s| !SOURCES.contains(&s.as_str())) {
+                return Err(AppError::bad_request(
+                    "INVALID_SOURCE",
+                    format!("Unknown log source '{invalid}'"),
+                ));
+            }
+            parsed
+        }
+        None => Vec::new(),
+    };
     let search = query
         .search
         .as_deref()
         .map(|s| sanitize_single_line(s, 200))
         .filter(|s| !s.is_empty());
-    let (items, next_cursor) = state
-        .logs
-        .history(&id, limit, before, &levels, search.as_deref());
+    let (items, next_cursor) =
+        state
+            .logs
+            .history(&id, limit, before, &levels, &sources, search.as_deref());
     Ok(Json(LogsResponse { items, next_cursor }))
 }
 

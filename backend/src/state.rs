@@ -7,7 +7,7 @@ use axum::http::StatusCode;
 use sqlx::SqlitePool;
 use tokio_util::sync::CancellationToken;
 
-use crate::auth::{AuthService, LoginLimiter};
+use crate::auth::{AuthService, LoginLimiter, SseTickets};
 use crate::config::Config;
 use crate::db;
 use crate::error::AppError;
@@ -30,6 +30,7 @@ pub struct AppState {
     pub metrics: Arc<MetricsStore>,
     pub events: EventHub,
     pub login_limiter: LoginLimiter,
+    pub sse_tickets: SseTickets,
     pub started_at: Instant,
     pub started_at_utc: chrono::DateTime<chrono::Utc>,
     pub log_tasks: Arc<std::sync::Mutex<HashMap<String, LogTask>>>,

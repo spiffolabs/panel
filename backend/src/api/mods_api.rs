@@ -9,7 +9,7 @@ use crate::models::{
     ModsAddResponse, ModsRefreshResponse, ModsResponse, ModsUpdateResponse, WorkshopItemDto,
     WorkshopSearchResponse,
 };
-use crate::mods::{self, ModsAddBody, ModsReplaceBody, WorkshopSearchQuery};
+use crate::mods::{self, ModEnabledBody, ModsAddBody, ModsReplaceBody, WorkshopSearchQuery};
 
 pub async fn list(
     State(state): State<ApiState>,
@@ -36,6 +36,32 @@ pub async fn add(
             &id,
             "success",
             Some(&format!("requested={count} added={}", response.added)),
+            ip.as_deref(),
+        )
+        .await;
+    Ok(Json(response))
+}
+
+pub async fn set_enabled(
+    State(state): State<ApiState>,
+    Path((id, workshop_id)): Path<(String, String)>,
+    headers: HeaderMap,
+    user: AuthUser,
+    ApiJson(body): ApiJson<ModEnabledBody>,
+) -> Result<Json<ModsUpdateResponse>, AppError> {
+    let ip = client_ip(&headers);
+    let response = mods::set_mod_enabled(&state, &id, &workshop_id, body.enabled).await?;
+    state
+        .audit(
+            &user.username,
+            if body.enabled {
+                "mods.enable"
+            } else {
+                "mods.disable"
+            },
+            &id,
+            "success",
+            Some(&workshop_id),
             ip.as_deref(),
         )
         .await;

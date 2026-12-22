@@ -92,19 +92,21 @@ error envelope; the panel and `/system`, `/health` keep working.
 
 - Base path `/api/v1`; JSON camelCase; errors
   `{"error":{"code","message","details"}}`.
-- `Authorization: Bearer <jwt>` on all protected routes. SSE also accepts
-  `?token=<jwt>` (EventSource cannot set headers).
+- `Authorization: Bearer <jwt>` on all protected routes. SSE uses a short-lived
+  single-use `?ticket=` issued by authenticated `POST /auth/sse-ticket`
+  (EventSource cannot set headers); long-lived JWTs are rejected in query
+  strings.
 - Setup is allowed only while no user exists. Passwords are Argon2id, min 8
   chars. Login failures are rate-limited per source+username plus a small
   process-wide ceiling (`429` + `Retry-After`). Client IP headers are ignored
   unless `SPIFFO_TRUST_PROXY=true`; otherwise the peer address is used.
 - `POST /auth/logout` increments a per-user token version, invalidating every
-  existing token (including new SSE connections using the old token).
+  existing token and outstanding SSE tickets tied to the old token version.
 - Logs REST returns the newest `limit` lines in chronological order plus a
   `nextCursor`; send `?before=<cursor>` to page into older history. SSE events
-  are `log` (payload `LogLine`) and `ping` (`{ts}` every 15s). `?token=` is
-  accepted only by the two SSE endpoints; all other routes require the
-  Authorization header.
+  are `log` (payload `LogLine`) and `ping` (`{ts}` every 15s). `sources=` and
+  `level=` filter the REST history. `?ticket=` is accepted only by the two SSE
+  endpoints; all other routes require the Authorization header.
 - Backups are asynchronous: `POST /servers/{id}/backups` returns `202` with
   `status:"running"`; progress arrives as global SSE `backup.updated`. Downloads
   stream with `Content-Disposition: attachment`. Backup/restore/start/stop/

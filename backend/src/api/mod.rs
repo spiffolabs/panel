@@ -36,6 +36,7 @@ pub fn router(state: ApiState) -> Router {
         .route("/api/v1/auth/login", post(auth_api::login))
         .route("/api/v1/auth/me", get(auth_api::me))
         .route("/api/v1/auth/logout", post(auth_api::logout))
+        .route("/api/v1/auth/sse-ticket", post(auth_api::sse_ticket))
         .route(
             "/api/v1/servers",
             get(servers_api::list).post(servers_api::create),
@@ -76,7 +77,7 @@ pub fn router(state: ApiState) -> Router {
         )
         .route(
             "/api/v1/servers/{id}/mods/{workshop_id}",
-            delete(mods_api::remove),
+            delete(mods_api::remove).patch(mods_api::set_enabled),
         )
         .route("/api/v1/servers/{id}/mods/refresh", post(mods_api::refresh))
         .route("/api/v1/steam/workshop/search", get(mods_api::search))

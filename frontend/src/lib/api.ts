@@ -334,6 +334,11 @@ export const api = {
     request<ModsResponse>(serverPath(id, '/mods'), { signal }),
   addMods: (id: string, workshopIds: string[]) =>
     request<ModAddResponse>(serverPath(id, '/mods'), { method: 'POST', body: { workshopIds } }),
+  setModEnabled: (id: string, workshopId: string, enabled: boolean) =>
+    request<ModRemoveResponse>(serverPath(id, `/mods/${encodeURIComponent(workshopId)}`), {
+      method: 'PATCH',
+      body: { enabled },
+    }),
   removeMod: (id: string, workshopId: string) =>
     request<ModRemoveResponse>(serverPath(id, `/mods/${encodeURIComponent(workshopId)}`), {
       method: 'DELETE',
@@ -400,17 +405,19 @@ export const api = {
 /* SSE + downloads                                                     */
 /* ------------------------------------------------------------------ */
 
-export function streamUrl(path: string): string {
-  const token = getToken();
+export async function streamUrl(path: string): Promise<string> {
+  const { ticket } = await request<{ ticket: string; expiresIn: number }>('/auth/sse-ticket', {
+    method: 'POST',
+  });
   const separator = path.includes('?') ? '&' : '?';
-  return `${API_BASE}${path}${token ? `${separator}token=${encodeURIComponent(token)}` : ''}`;
+  return ticket ? `${API_BASE}${path}${separator}ticket=${encodeURIComponent(ticket)}` : `${API_BASE}${path}`;
 }
 
-export function logsStreamUrl(serverId: string): string {
+export function logsStreamUrl(serverId: string): Promise<string> {
   return streamUrl(serverPath(serverId, '/logs/stream'));
 }
 
-export function eventsStreamUrl(): string {
+export function eventsStreamUrl(): Promise<string> {
   return streamUrl('/events');
 }
 

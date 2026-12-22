@@ -318,6 +318,36 @@ async fn setup_login_server_backup_download() {
     assert!(logs["items"].as_array().unwrap().len() >= 5);
     assert!(logs["nextCursor"].is_string());
 
+    // Source-filtered history only returns lines from the requested source.
+    let response = router
+        .clone()
+        .oneshot(request(
+            router.clone(),
+            Method::GET,
+            &format!("/api/v1/servers/{server_id}/logs?limit=100&sources=server"),
+            Some(&token),
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let filtered = body_json(response).await;
+    let filtered_items = filtered["items"].as_array().unwrap();
+    assert!(!filtered_items.is_empty());
+    assert!(filtered_items.iter().all(|line| line["source"] == "server"));
+    let response = router
+        .clone()
+        .oneshot(request(
+            router.clone(),
+            Method::GET,
+            &format!("/api/v1/servers/{server_id}/logs?sources=bogus"),
+            Some(&token),
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+
     // Dashboard + system + audit + settings.
     for path in [
         "/api/v1/dashboard".to_string(),
@@ -526,7 +556,7 @@ async fn functional_regressions() {
         .unwrap();
     drop(guard);
     assert_eq!(no_save.status, "completed");
-    let (lines, _) = state.logs.history(&server_id, 500, None, &[], None);
+    let (lines, _) = state.logs.history(&server_id, 500, None, &[], &[], None);
     assert!(
         !lines
             .iter()
@@ -551,7 +581,7 @@ async fn functional_regressions() {
         .unwrap();
     drop(guard);
     assert_eq!(saved.status, "completed");
-    let (lines, _) = state.logs.history(&server_id, 500, None, &[], None);
+    let (lines, _) = state.logs.history(&server_id, 500, None, &[], &[], None);
     assert!(
         lines
             .iter()
@@ -601,25 +631,46 @@ async fn functional_regressions() {
         .unwrap()
         .to_string();
 
-    // Query token is only valid for SSE, not ordinary routes.
+    // Long-lived JWTs are rejected in query strings, including on SSE routes.
+    for path in [
+        format!("/api/v1/servers?token={token}"),
+        format!("/api/v1/events?token={token}"),
+    ] {
+        let response = router
+            .clone()
+            .oneshot(request(router.clone(), Method::GET, &path, None, None))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{path}");
+    }
+    // SSE uses a short-lived one-time ticket obtained with an authenticated call.
     let response = router
         .clone()
         .oneshot(request(
             router.clone(),
-            Method::GET,
-            &format!("/api/v1/servers?token={token}"),
-            None,
+            Method::POST,
+            "/api/v1/auth/sse-ticket",
+            Some(&token),
             None,
         ))
         .await
         .unwrap();
-    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(response.status(), StatusCode::OK);
+    let ticket_body = body_json(response).await;
+    let ticket = ticket_body["ticket"].as_str().expect("ticket").to_string();
+    assert!(!ticket.is_empty());
+    assert!(
+        ticket_body["expiresIn"]
+            .as_i64()
+            .is_some_and(|ttl| (1..=60).contains(&ttl)),
+        "{ticket_body}"
+    );
     let response = router
         .clone()
         .oneshot(request(
             router.clone(),
             Method::GET,
-            &format!("/api/v1/events?token={token}"),
+            &format!("/api/v1/events?ticket={ticket}"),
             None,
             None,
         ))
@@ -627,6 +678,19 @@ async fn functional_regressions() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     drop(response);
+    // Tickets are single-use and do not work on ordinary API routes.
+    let response = router
+        .clone()
+        .oneshot(request(
+            router.clone(),
+            Method::GET,
+            &format!("/api/v1/events?ticket={ticket}"),
+            None,
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 
     // Description patches rewrite PublicDescription and require a restart.
     let response = router
@@ -658,6 +722,36 @@ async fn functional_regressions() {
         "Patched public description"
     );
     assert_eq!(config["restartRequired"], true);
+
+    // Editing PublicDescription through the config API updates the server summary.
+    let response = router
+        .clone()
+        .oneshot(request(
+            router.clone(),
+            Method::PUT,
+            &format!("/api/v1/servers/{server_id}/config"),
+            Some(&token),
+            Some(json!({"ini":{"PublicDescription":"Config-side description"}})),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let response = router
+        .clone()
+        .oneshot(request(
+            router.clone(),
+            Method::GET,
+            &format!("/api/v1/servers/{server_id}"),
+            Some(&token),
+            None,
+        ))
+        .await
+        .unwrap();
+    let detail = body_json(response).await;
+    assert_eq!(
+        detail["server"]["description"], "Config-side description",
+        "{detail}"
+    );
 
     // Newlines/control chars are rejected in values and keys.
     for body in [
@@ -775,6 +869,109 @@ async fn functional_regressions() {
         .to_string();
     assert!(raw.contains("ScannedMod"));
     assert!(raw.contains("HintedMod"));
+
+    // Disabling a mod persists in the DB and removes it from the INI Mods line.
+    let response = router
+        .clone()
+        .oneshot(request(
+            router.clone(),
+            Method::PATCH,
+            &format!("/api/v1/servers/{server_id}/mods/2999999991"),
+            Some(&token),
+            Some(json!({"enabled":false})),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let toggled = body_json(response).await;
+    let scanned = toggled["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["workshopId"] == "2999999991")
+        .unwrap();
+    assert_eq!(scanned["enabled"], false);
+    let response = router
+        .clone()
+        .oneshot(request(
+            router.clone(),
+            Method::GET,
+            &format!("/api/v1/servers/{server_id}/mods"),
+            Some(&token),
+            None,
+        ))
+        .await
+        .unwrap();
+    let listed = body_json(response).await;
+    assert_eq!(
+        listed["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|m| m["workshopId"] == "2999999991")
+            .unwrap()["enabled"],
+        false,
+        "disabled mod was lost after reload"
+    );
+    let response = router
+        .clone()
+        .oneshot(request(
+            router.clone(),
+            Method::GET,
+            &format!("/api/v1/servers/{server_id}/config/raw?file=ini"),
+            Some(&token),
+            None,
+        ))
+        .await
+        .unwrap();
+    let raw = body_json(response).await["content"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let mods_line = raw
+        .lines()
+        .find(|line| line.trim_start().starts_with("Mods="))
+        .unwrap_or_default();
+    assert!(!mods_line.contains("ScannedMod"), "{mods_line}");
+    // Saving Mods through the config API reconciles the DB enable state.
+    let active = format!(
+        "{};ScannedMod",
+        mods_line.trim_start().trim_start_matches("Mods=")
+    );
+    let response = router
+        .clone()
+        .oneshot(request(
+            router.clone(),
+            Method::PUT,
+            &format!("/api/v1/servers/{server_id}/config"),
+            Some(&token),
+            Some(json!({"ini":{"Mods": active}})),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let response = router
+        .clone()
+        .oneshot(request(
+            router.clone(),
+            Method::GET,
+            &format!("/api/v1/servers/{server_id}/mods"),
+            Some(&token),
+            None,
+        ))
+        .await
+        .unwrap();
+    let restored = body_json(response).await;
+    assert_eq!(
+        restored["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|m| m["workshopId"] == "2999999991")
+            .unwrap()["enabled"],
+        true,
+        "config Mods save did not re-enable the mod"
+    );
 
     // Ban preserves and restores the previous access level.
     let moderator = "76561198023456789";
@@ -1341,7 +1538,7 @@ async fn functional_regressions() {
             .await
             .expect("automated restart without save");
     assert_eq!(response.server.status, "running");
-    let (lines, _) = state.logs.history(&server_id, 200, None, &[], None);
+    let (lines, _) = state.logs.history(&server_id, 200, None, &[], &[], None);
     assert!(
         !lines
             .iter()
@@ -1425,6 +1622,32 @@ async fn functional_regressions() {
         .await
         .unwrap();
 
+    // Upper-bound custom port must not derive UDP port 65536.
+    let response = router
+        .clone()
+        .oneshot(request(
+            router.clone(),
+            Method::POST,
+            "/api/v1/servers",
+            Some(&token),
+            Some(json!({"name":"Edge Port","slug":"edge-port","ports":{"port":65535}})),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let edge = body_json(response).await;
+    assert_eq!(edge["game"]["port"], 65535);
+    let edge_udp = edge["game"]["udpPort"].as_i64().unwrap();
+    let edge_rcon = edge["game"]["rconPort"].as_i64().unwrap();
+    assert!(
+        (1024..=65535).contains(&edge_udp),
+        "invalid udp port {edge_udp}"
+    );
+    assert!(
+        (1024..=65535).contains(&edge_rcon),
+        "invalid rcon port {edge_rcon}"
+    );
+
     state.db.close().await;
 }
 
@@ -1498,7 +1721,24 @@ async fn auth_security_regressions() {
     assert_eq!(response.status(), StatusCode::OK);
     let mut open_stream = response.into_body().into_data_stream();
 
-    // Logout invalidates the already-issued token, including SSE query auth.
+    let response = router
+        .clone()
+        .oneshot(request(
+            router.clone(),
+            Method::POST,
+            "/api/v1/auth/sse-ticket",
+            Some(&token),
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let stale_ticket = body_json(response).await["ticket"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    // Logout invalidates the already-issued token and outstanding stream tickets.
     let response = router
         .clone()
         .oneshot(request(
@@ -1534,7 +1774,7 @@ async fn auth_security_regressions() {
         .oneshot(request(
             router.clone(),
             Method::GET,
-            &format!("/api/v1/events?token={token}"),
+            &format!("/api/v1/events?ticket={stale_ticket}"),
             None,
             None,
         ))

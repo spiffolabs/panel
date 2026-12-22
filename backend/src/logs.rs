@@ -93,12 +93,14 @@ impl LogStore {
         self.server(server_id).tx.subscribe()
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn history(
         &self,
         server_id: &str,
         limit: usize,
         before: Option<i64>,
         levels: &[String],
+        sources: &[String],
         search: Option<&str>,
     ) -> (Vec<LogLine>, Option<String>) {
         let server = self.server(server_id);
@@ -109,6 +111,7 @@ impl LogStore {
             .iter()
             .filter(|line| before.is_none_or(|cursor| line.id < cursor))
             .filter(|line| levels.is_empty() || levels.iter().any(|l| l == &line.level))
+            .filter(|line| sources.is_empty() || sources.iter().any(|s| s == &line.source))
             .filter(|line| {
                 needle
                     .as_ref()
@@ -218,13 +221,13 @@ mod tests {
             store.push("s1", "info", "server", &format!("line {i}"));
         }
         assert_eq!(store.count("s1"), 2000);
-        let (items, cursor) = store.history("s1", 10, None, &[], None);
+        let (items, cursor) = store.history("s1", 10, None, &[], &[], None);
         assert_eq!(items.len(), 10);
         assert_eq!(items.last().unwrap().message, "line 2099");
         assert!(cursor.is_some());
         let cursor_id = cursor.unwrap().parse::<i64>().unwrap();
         assert_eq!(items.first().unwrap().id, cursor_id);
-        let (older, _) = store.history("s1", 10, Some(cursor_id), &[], None);
+        let (older, _) = store.history("s1", 10, Some(cursor_id), &[], &[], None);
         assert_eq!(older.last().unwrap().id, cursor_id - 1);
     }
 
@@ -234,10 +237,30 @@ mod tests {
         store.push("s", "info", "server", "hello world");
         store.push("s", "error", "server", "boom happened");
         store.push("s", "chat", "server", "Rick: hello there");
-        let (items, _) = store.history("s", 10, None, &["error".to_string()], None);
+        let (items, _) = store.history("s", 10, None, &["error".to_string()], &[], None);
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].level, "error");
-        let (items, _) = store.history("s", 10, None, &[], Some("HELLO"));
+        let (items, _) = store.history("s", 10, None, &[], &[], Some("HELLO"));
+        assert_eq!(items.len(), 2);
+    }
+
+    #[test]
+    fn filters_by_source() {
+        let store = LogStore::new();
+        store.push("s", "info", "server", "world loaded");
+        store.push("s", "info", "rcon", "players");
+        store.push("s", "info", "panel", "backup queued");
+        let (items, _) = store.history("s", 10, None, &[], &["rcon".to_string()], None);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].source, "rcon");
+        let (items, _) = store.history(
+            "s",
+            10,
+            None,
+            &[],
+            &["server".to_string(), "panel".to_string()],
+            Some("e"),
+        );
         assert_eq!(items.len(), 2);
     }
 

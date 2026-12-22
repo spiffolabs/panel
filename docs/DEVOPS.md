@@ -324,8 +324,8 @@ this repo. Watch `docker exec spiffo-dind docker system df` and host disk.
   Docker daemon patched.
 - **Logs.** Container logs are capped at 10 MB x 3. PZ logs live in its data
   volume. nginx's access log deliberately logs `$uri` instead of `$request` so
-  SSE `?token=` JWTs do not land in logs. Do not paste logs containing
-  first-boot `ADMIN_PASSWORD` or RCON secrets into issues.
+  SSE `?ticket=` values (short-lived, single-use) do not land in logs. Do not
+  paste logs containing first-boot `ADMIN_PASSWORD` or RCON secrets into issues.
 
 Example Caddy:
 

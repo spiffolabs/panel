@@ -157,15 +157,9 @@ async function toggleEnabled(mod: Mod, enabled: boolean) {
   if (pendingEnable.value) return;
   pendingEnable.value = mod.workshopId;
   try {
-    const activeIds = mods.value
-      .filter((entry) => (entry.workshopId === mod.workshopId ? enabled : entry.enabled))
-      .sort((a, b) => a.order - b.order)
-      .map((entry) => entry.modId);
-    const result = await api.saveConfig(serverId.value, {
-      ini: { Mods: activeIds.join(';') },
-    });
-    mod.enabled = enabled;
-    restartRequired.value = result.restartRequired || true;
+    const result = await api.setModEnabled(serverId.value, mod.workshopId, enabled);
+    mods.value = result.items.slice().sort((a, b) => a.order - b.order);
+    restartRequired.value = result.restartRequired;
     ui.success(
       enabled ? t('mods.modEnabled') : t('mods.modDisabled'),
       enabled

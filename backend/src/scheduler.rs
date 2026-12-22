@@ -253,35 +253,69 @@ async fn scheduler_loop(state: Arc<AppState>, shutdown: CancellationToken) {
 
             if auto_restart_due(&server, now) {
                 let today = now.format("%Y-%m-%d").to_string();
-                let _ = sqlx::query("UPDATE servers SET last_auto_restart_date = ? WHERE id = ?")
-                    .bind(&today)
-                    .bind(&server.id)
-                    .execute(&state.db)
-                    .await;
+                if !claim_auto_restart(&state, &server.id, &today).await {
+                    continue;
+                }
                 let state_clone = state.clone();
                 let id = server.id.clone();
                 let name = server.name.clone();
                 let save_first = server.auto_restart_save_first != 0;
                 tokio::spawn(async move {
-                    state_clone.logs.push(
-                        &id,
-                        "system",
-                        "panel",
-                        "Automatic daily restart started",
-                    );
-                    let result =
-                        servers::automated_restart(&state_clone, &id, save_first, "scheduler")
-                            .await;
-                    if let Err(err) = result {
-                        state_clone.alert(
-                            "warning",
-                            "Automatic restart failed",
-                            &format!("{name}: {}", err.message),
-                            Some(&id),
-                        );
-                    }
+                    execute_auto_restart(&state_clone, &id, &name, save_first, &today).await;
                 });
             }
+        }
+    }
+}
+
+/// Atomically claim today's scheduled restart. The date doubles as the
+/// in-progress marker; a failed restart clears the claim so the scheduler can
+/// retry within the same daily window.
+async fn claim_auto_restart(state: &AppState, server_id: &str, today: &str) -> bool {
+    sqlx::query(
+        "UPDATE servers SET last_auto_restart_date = ? \
+         WHERE id = ? AND (last_auto_restart_date IS NULL OR last_auto_restart_date != ?)",
+    )
+    .bind(today)
+    .bind(server_id)
+    .bind(today)
+    .execute(&state.db)
+    .await
+    .map(|result| result.rows_affected() > 0)
+    .unwrap_or(false)
+}
+
+async fn release_auto_restart_claim(state: &AppState, server_id: &str, today: &str) {
+    let _ = sqlx::query(
+        "UPDATE servers SET last_auto_restart_date = NULL \
+         WHERE id = ? AND last_auto_restart_date = ?",
+    )
+    .bind(server_id)
+    .bind(today)
+    .execute(&state.db)
+    .await;
+}
+
+async fn execute_auto_restart(
+    state: &AppState,
+    id: &str,
+    name: &str,
+    save_first: bool,
+    today: &str,
+) {
+    state
+        .logs
+        .push(id, "system", "panel", "Automatic daily restart started");
+    match servers::automated_restart(state, id, save_first, "scheduler").await {
+        Ok(_) => {}
+        Err(err) => {
+            release_auto_restart_claim(state, id, today).await;
+            state.alert(
+                "warning",
+                "Automatic restart failed",
+                &format!("{name}: {}; retrying automatically", err.message),
+                Some(id),
+            );
         }
     }
 }
@@ -331,6 +365,44 @@ mod tests {
         assert_eq!(desired_status(false, "starting"), "stopped");
         assert_eq!(desired_status(false, "error"), "error");
         assert_eq!(desired_status(true, "stopped"), "running");
+    }
+
+    #[tokio::test]
+    async fn failed_automatic_restart_can_retry_same_day() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = crate::init_state(crate::config::Config::for_test(dir.path()))
+            .await
+            .unwrap();
+        let server = state
+            .list_servers()
+            .await
+            .unwrap()
+            .into_iter()
+            .next()
+            .expect("seeded server");
+        let today = "2026-12-22";
+        assert!(claim_auto_restart(&state, &server.id, today).await);
+        assert!(
+            !claim_auto_restart(&state, &server.id, today).await,
+            "second claim the same day must be rejected"
+        );
+        let guard = state
+            .operations
+            .try_acquire(&server.id, "manual")
+            .expect("operation lock");
+        execute_auto_restart(&state, &server.id, &server.name, true, today).await;
+        let row = state.server_by_id(&server.id).await.unwrap();
+        assert_eq!(
+            row.last_auto_restart_date, None,
+            "failure must release the daily claim"
+        );
+        assert!(claim_auto_restart(&state, &server.id, today).await);
+        drop(guard);
+        execute_auto_restart(&state, &server.id, &server.name, true, today).await;
+        let row = state.server_by_id(&server.id).await.unwrap();
+        assert_eq!(row.last_auto_restart_date.as_deref(), Some(today));
+        assert!(!claim_auto_restart(&state, &server.id, today).await);
+        state.db.close().await;
     }
 
     #[test]

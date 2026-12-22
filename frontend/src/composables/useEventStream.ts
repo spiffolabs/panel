@@ -3,7 +3,7 @@ import { onScopeDispose, ref, type Ref } from 'vue';
 export type StreamStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'offline';
 
 interface UseEventStreamOptions {
-  url: () => string | null;
+  url: () => string | null | Promise<string | null>;
   events: string[];
   handlers: Record<string, (payload: unknown, envelope: { type: string; ts: string }) => void>;
   onStatus?: (status: StreamStatus) => void;
@@ -48,6 +48,7 @@ export function useEventStream(options: UseEventStreamOptions): EventStreamHandl
   const attempts = ref(0);
   const lastEventAt = ref<number | null>(null);
   let source: EventSource | null = null;
+  let connectSeq = 0;
   let retryTimer: number | undefined;
   let closedByUser = false;
   let listeners: Array<{ type: string; handler: EventListener }> = [];
@@ -167,17 +168,7 @@ export function useEventStream(options: UseEventStreamOptions): EventStreamHandl
     retryTimer = window.setTimeout(() => connect(), base + jitter);
   }
 
-  function connect() {
-    closedByUser = false;
-    const target = options.url();
-    if (!target) {
-      setStatus('idle');
-      return;
-    }
-    clearTimer();
-    disposeSource();
-    setStatus(attempts.value > 0 ? 'reconnecting' : 'connecting');
-
+  function openSource(target: string) {
     try {
       source = new EventSource(target);
     } catch {
@@ -213,8 +204,37 @@ export function useEventStream(options: UseEventStreamOptions): EventStreamHandl
     listeners.push({ type: 'ping', handler: pingHandler });
   }
 
+  function connect() {
+    closedByUser = false;
+    const seq = ++connectSeq;
+    clearTimer();
+    disposeSource();
+    setStatus(attempts.value > 0 ? 'reconnecting' : 'connecting');
+
+    let pending: string | null | Promise<string | null>;
+    try {
+      pending = options.url();
+    } catch {
+      if (seq === connectSeq) scheduleReconnect();
+      return;
+    }
+    Promise.resolve(pending)
+      .then((target) => {
+        if (closedByUser || seq !== connectSeq) return;
+        if (!target) {
+          setStatus('idle');
+          return;
+        }
+        openSource(target);
+      })
+      .catch(() => {
+        if (!closedByUser && seq === connectSeq) scheduleReconnect();
+      });
+  }
+
   function disconnect() {
     closedByUser = true;
+    connectSeq += 1;
     clearTimer();
     disposeSource();
     setStatus('idle');

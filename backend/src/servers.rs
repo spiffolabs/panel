@@ -1239,6 +1239,7 @@ pub async fn sync_config_summary(
     server_id: &str,
     values: &Map<String, Value>,
 ) -> Result<Vec<String>, AppError> {
+    let _allocation_guard = state.allocation_lock.lock().await;
     let mut server = state.server_by_id(server_id).await?;
     let mut warnings = Vec::new();
     let before = (
@@ -1371,9 +1372,12 @@ pub async fn sync_config_summary(
     );
     if before != after {
         sqlx::query(
-            "UPDATE servers SET public_name = ?, max_players = ?, pvp = ?, map_name = ?,              password_protected = ?, public_listing = ?, rcon_password = ?,              port = ?, udp_port = ?, rcon_port = ?, updated_at = ? WHERE id = ?",
+            "UPDATE servers SET public_name = ?, description = ?, max_players = ?, pvp = ?, \
+             map_name = ?, password_protected = ?, public_listing = ?, rcon_password = ?, \
+             port = ?, udp_port = ?, rcon_port = ?, updated_at = ? WHERE id = ?",
         )
         .bind(&server.public_name)
+        .bind(&server.description)
         .bind(server.max_players)
         .bind(server.pvp)
         .bind(&server.map_name)
@@ -1391,7 +1395,42 @@ pub async fn sync_config_summary(
             .emit_server(&state.server_by_id(&server.id).await?)
             .await;
     }
+    if let Some(mods) = values.get("Mods").and_then(value_string) {
+        sync_mod_enabled_flags(state, &server.id, &mods).await?;
+    }
     Ok(warnings)
+}
+
+/// Keep `mods.enabled` consistent with a `Mods=` line saved through the
+/// config API or raw INI editor, so later mod operations do not resurrect a
+/// disabled mod.
+async fn sync_mod_enabled_flags(
+    state: &AppState,
+    server_id: &str,
+    mods_value: &str,
+) -> Result<(), AppError> {
+    let active: std::collections::HashSet<&str> = mods_value
+        .split(';')
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .collect();
+    for row in state.mods(server_id).await? {
+        let is_active =
+            active.contains(row.mod_id.as_str()) || active.contains(row.workshop_id.as_str());
+        let wanted = i64::from(is_active);
+        if row.enabled != wanted {
+            sqlx::query(
+                "UPDATE mods SET enabled = ?, updated_at = ? WHERE server_id = ? AND workshop_id = ?",
+            )
+            .bind(wanted)
+            .bind(now_iso())
+            .bind(server_id)
+            .bind(&row.workshop_id)
+            .execute(&state.db)
+            .await?;
+        }
+    }
+    Ok(())
 }
 
 fn value_string(value: &Value) -> Option<String> {
@@ -1558,53 +1597,98 @@ async fn allocate_ports(
     let port = match input.as_ref().and_then(|p| p.port) {
         Some(port) => port,
         None => {
+            // Prefer a consecutive game/UDP pair inside the configured range.
             let mut candidate = udp_min;
-            while used_ports.contains(&candidate) || used_ports.contains(&(candidate + 1)) {
+            let mut paired = None;
+            while candidate < udp_max && candidate <= 65_534 {
+                if !used_ports.contains(&candidate) && !used_ports.contains(&(candidate + 1)) {
+                    paired = Some(candidate);
+                    break;
+                }
                 candidate += 2;
-                if candidate + 1 > udp_max {
-                    return Err(AppError::unavailable(
+            }
+            paired
+                .or_else(|| find_free_port(&used_ports, udp_min, udp_max, None))
+                .ok_or_else(|| {
+                    AppError::unavailable(
                         "NO_PORTS",
                         format!("No free game ports in the {udp_min}-{udp_max} range"),
-                    ));
-                }
-            }
-            candidate
+                    )
+                })?
         }
     };
+    used_ports.insert(port);
     let udp_port = match input.as_ref().and_then(|p| p.udp_port) {
         Some(port) => port,
         None => {
-            let mut candidate = port + 1;
-            while used_ports.contains(&candidate) {
-                candidate += 1;
-            }
-            candidate
+            let preferred = (port >= udp_min && port < udp_max).then_some(port + 1);
+            find_free_port(&used_ports, udp_min, udp_max, preferred).ok_or_else(|| {
+                AppError::unavailable(
+                    "NO_PORTS",
+                    format!("No free UDP ports in the {udp_min}-{udp_max} range"),
+                )
+            })?
         }
     };
+    used_ports.insert(udp_port);
     let (rcon_min, rcon_max) = state.cfg.rcon_port_range;
     let rcon_port = match input.as_ref().and_then(|p| p.rcon_port) {
         Some(port) => port,
-        None => {
-            let mut candidate = rcon_min;
-            while used_ports.contains(&candidate) {
-                candidate += 1;
-                if candidate > rcon_max {
-                    return Err(AppError::unavailable(
-                        "NO_PORTS",
-                        format!("No free RCON ports in the {rcon_min}-{rcon_max} range"),
-                    ));
-                }
-            }
-            candidate
-        }
+        None => find_free_port(&used_ports, rcon_min, rcon_max, None).ok_or_else(|| {
+            AppError::unavailable(
+                "NO_PORTS",
+                format!("No free RCON ports in the {rcon_min}-{rcon_max} range"),
+            )
+        })?,
     };
     Ok((port, udp_port, rcon_port))
+}
+
+fn find_free_port(
+    used: &std::collections::HashSet<i64>,
+    min: i64,
+    max: i64,
+    preferred: Option<i64>,
+) -> Option<i64> {
+    if !(1024..=65_535).contains(&min) || !(1024..=65_535).contains(&max) || min > max {
+        return None;
+    }
+    let span = max - min + 1;
+    let start = preferred
+        .filter(|port| (min..=max).contains(port))
+        .unwrap_or(min);
+    (0..span)
+        .map(|offset| min + ((start - min + offset) % span))
+        .find(|candidate| !used.contains(candidate))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::config::Config;
+
+    #[test]
+    fn find_free_port_wraps_and_respects_bounds() {
+        let mut used = std::collections::HashSet::new();
+        assert_eq!(
+            find_free_port(&used, 16261, 16300, Some(16262)),
+            Some(16262)
+        );
+        used.insert(16262);
+        assert_eq!(
+            find_free_port(&used, 16261, 16300, Some(16262)),
+            Some(16263)
+        );
+        // Preferred out of range falls back to the configured range start.
+        assert_eq!(
+            find_free_port(&used, 16261, 16300, Some(70_000)),
+            Some(16261)
+        );
+        // Full range wraps and returns None when exhausted.
+        let full: std::collections::HashSet<i64> = (27015..=27016).collect();
+        assert_eq!(find_free_port(&full, 27015, 27016, Some(27016)), None);
+        assert_eq!(find_free_port(&used, 0, 1023, None), None);
+    }
 
     #[test]
     fn validates_daily_time() {

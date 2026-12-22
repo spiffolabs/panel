@@ -296,6 +296,17 @@ impl DockerRuntime {
         })
     }
 
+    fn resources_mismatch(host_config: Option<&HostConfig>, server: &ServerRow) -> bool {
+        let Some(host) = host_config else {
+            return true;
+        };
+        let wanted_cpu = (server.cpu_cores * 1_000_000_000.0) as i64;
+        let wanted_mem = server.memory_mb * 1024 * 1024;
+        host.nano_cpus != Some(wanted_cpu)
+            || host.memory != Some(wanted_mem)
+            || host.pids_limit != Some(512)
+    }
+
     fn bounded_log_config() -> HostConfigLogConfig {
         let mut config = HashMap::new();
         config.insert("max-size".to_string(), "10m".to_string());
@@ -488,12 +499,7 @@ impl Runtime for DockerRuntime {
                     .as_ref()
                     .and_then(|c| c.image.as_deref())
                     .is_some_and(|image| image != server.image);
-                let resources_changed = info.host_config.as_ref().is_some_and(|host| {
-                    let wanted_cpu = (server.cpu_cores * 1_000_000_000.0) as i64;
-                    let wanted_mem = server.memory_mb * 1024 * 1024;
-                    host.nano_cpus.is_some_and(|cpu| cpu != wanted_cpu)
-                        || host.memory.is_some_and(|mem| mem != wanted_mem)
-                });
+                let resources_changed = Self::resources_mismatch(info.host_config.as_ref(), server);
                 let desired_env = Self::desired_env(server);
                 let env_changed = Self::env_mismatch(
                     info.config.as_ref().and_then(|config| config.env.as_ref()),
@@ -1173,6 +1179,37 @@ mod tests {
         assert_eq!(config.get("max-size").map(String::as_str), Some("10m"));
         assert_eq!(config.get("max-file").map(String::as_str), Some("3"));
         assert_eq!(host.pids_limit, Some(512));
+    }
+
+    #[test]
+    fn missing_or_mismatched_resource_limits_trigger_recreate() {
+        let server = crate::seed::test_server_row();
+        let wanted_cpu = (server.cpu_cores * 1_000_000_000.0) as i64;
+        let wanted_mem = server.memory_mb * 1024 * 1024;
+        assert!(DockerRuntime::resources_mismatch(None, &server));
+        let missing = HostConfig::default();
+        assert!(DockerRuntime::resources_mismatch(Some(&missing), &server));
+        let zeroed = HostConfig {
+            nano_cpus: Some(0),
+            memory: Some(0),
+            pids_limit: Some(512),
+            ..Default::default()
+        };
+        assert!(DockerRuntime::resources_mismatch(Some(&zeroed), &server));
+        let no_pids = HostConfig {
+            nano_cpus: Some(wanted_cpu),
+            memory: Some(wanted_mem),
+            pids_limit: None,
+            ..Default::default()
+        };
+        assert!(DockerRuntime::resources_mismatch(Some(&no_pids), &server));
+        let matching = HostConfig {
+            nano_cpus: Some(wanted_cpu),
+            memory: Some(wanted_mem),
+            pids_limit: Some(512),
+            ..Default::default()
+        };
+        assert!(!DockerRuntime::resources_mismatch(Some(&matching), &server));
     }
 
     #[test]

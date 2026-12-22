@@ -663,6 +663,9 @@ async function handleRequest(path: string, query: URLSearchParams, method: strin
     addAudit('auth.logout', adminUser.username, 'Signed out');
     return json({ ok: true });
   }
+  if (path === '/auth/sse-ticket' && method === 'POST') {
+    return json({ ticket: MOCK_TOKEN, expiresIn: 60 });
+  }
 
   /* Servers */
   if (path === '/servers' && method === 'GET') {
@@ -1166,6 +1169,28 @@ async function handleRequest(path: string, query: URLSearchParams, method: strin
     }
 
     const modMatch = sub.match(/^\/mods\/([^/]+)$/);
+    if (modMatch && method === 'PATCH') {
+      const workshopId = decodeURIComponent(modMatch[1]);
+      const mods = modsFor(serverId);
+      const mod = mods.find((entry) => entry.workshopId === workshopId);
+      if (!mod) return fail(404, 'MOD_NOT_FOUND', 'That mod is no longer in the load order.');
+      const payload = body as { enabled?: boolean };
+      mod.enabled = Boolean(payload.enabled);
+      syncConfigMods(serverId);
+      state.restartRequired[serverId] = server.status === 'running';
+      deriveServer(server);
+      addAudit(mod.enabled ? 'mods.enable' : 'mods.disable', server.name, mod.name);
+      pushLog(
+        serverId,
+        'system',
+        'panel',
+        `${mod.enabled ? 'Enabled' : 'Disabled'} mod ${mod.name}. Restart required.`,
+      );
+      return json({
+        items: clone(mods.slice().sort((a, b) => a.order - b.order)),
+        restartRequired: Boolean(state.restartRequired[serverId]),
+      });
+    }
     if (modMatch && method === 'DELETE') {
       const workshopId = decodeURIComponent(modMatch[1]);
       const mods = modsFor(serverId);
