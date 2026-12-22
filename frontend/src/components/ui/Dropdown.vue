@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 
 const props = withDefaults(
   defineProps<{
@@ -8,8 +9,10 @@ const props = withDefaults(
     disabled?: boolean;
     label?: string;
   }>(),
-  { align: 'end', width: '13rem', disabled: false, label: 'Menu' },
+  { align: 'end', width: '13rem', disabled: false, label: undefined },
 );
+
+const { t } = useI18n();
 
 const open = ref(false);
 const triggerRef = ref<HTMLElement | null>(null);
@@ -209,7 +212,7 @@ defineExpose({ close });
           :id="menuId"
           ref="contentRef"
           role="menu"
-          :aria-label="label"
+          :aria-label="label ?? t('ui.dropdown.defaultLabel')"
           class="fixed z-[90] overflow-hidden rounded-md border border-linehi bg-panel p-1 shadow-lift"
           :style="{
             top: `${position.top}px`,

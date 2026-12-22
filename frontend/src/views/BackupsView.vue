@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import {
   AlertTriangle,
   Archive,
@@ -49,6 +50,7 @@ const router = useRouter();
 const servers = useServersStore();
 const ui = useUiStore();
 const events = useEventsStore();
+const { t } = useI18n();
 
 const serverId = computed(() => String(route.params.id ?? ''));
 const server = computed(() => servers.current);
@@ -104,15 +106,24 @@ const avgArchiveBytes = computed(() =>
   completed.value.length ? totalSize.value / completed.value.length : 0,
 );
 
-const columns: TableColumn[] = [
-  { key: 'backup', label: 'Archive', width: '28%' },
-  { key: 'created', label: 'Created', width: '15%' },
-  { key: 'size', label: 'Size', width: '10%' },
-  { key: 'compression', label: 'Compression', width: '11%' },
-  { key: 'checksum', label: 'Checksum', width: '15%' },
-  { key: 'status', label: 'Status', width: '10%' },
+const columns = computed<TableColumn[]>(() => [
+  { key: 'backup', label: t('backups.columns.archive'), width: '28%' },
+  { key: 'created', label: t('backups.columns.created'), width: '15%' },
+  { key: 'size', label: t('backups.columns.size'), width: '10%' },
+  { key: 'compression', label: t('backups.columns.compression'), width: '11%' },
+  { key: 'checksum', label: t('backups.columns.checksum'), width: '15%' },
+  { key: 'status', label: t('backups.columns.status'), width: '10%' },
   { key: 'actions', label: '', width: '5%', align: 'right' },
-];
+]);
+
+const description = computed(() =>
+  t('backups.description', {
+    completed: completed.value.length,
+    size: formatBytes(totalSize.value),
+    days: retention.value.days,
+    max: retention.value.maxCount,
+  }),
+);
 
 const completed = computed(() => backups.value.filter((backup) => backup.status === 'completed'));
 const running = computed(() => backups.value.filter((backup) => backup.status === 'running'));
@@ -121,7 +132,9 @@ const storagePercent = computed(() =>
   pct(totalSize.value, (server.value?.resources.diskGb ?? 100) * 1024 ** 3),
 );
 const scheduleLabel = computed(() =>
-  server.value?.autoBackup.enabled ? `Every ${server.value.autoBackup.intervalHours}h` : 'Auto off',
+  server.value?.autoBackup.enabled
+    ? t('backups.scheduleEvery', { hours: server.value.autoBackup.intervalHours })
+    : t('backups.scheduleAutoOff'),
 );
 
 async function loadBackups(quiet = false) {
@@ -141,7 +154,7 @@ async function loadBackups(quiet = false) {
     ensurePolling();
   } catch (err) {
     if (isAbortError(err) || request !== loadGeneration || serverId.value !== id) return;
-    error.value = humanizeError(err, 'Could not load backup archives.');
+    error.value = humanizeError(err, t('backups.loadError'));
   } finally {
     if (request === loadGeneration) {
       loading.value = false;
@@ -181,10 +194,10 @@ async function submitCreate() {
     if (serverId.value !== id) return;
     backups.value = [result.backup, ...backups.value.filter((backup) => backup.id !== result.backup.id)];
     createOpen.value = false;
-    ui.success('Backup started', 'The archive is being written. Progress updates live.');
+    ui.success(t('backups.backupStartedTitle'), t('backups.backupStartedMessage'));
     ensurePolling();
   } catch (err) {
-    createError.value = humanizeError(err, 'Could not start the backup.');
+    createError.value = humanizeError(err, t('backups.createError'));
   } finally {
     creating.value = false;
   }
@@ -194,9 +207,9 @@ async function download(backup: Backup) {
   pendingDownload.value = backup.id;
   try {
     await downloadBackup(backup);
-    ui.success('Download started', backup.fileName);
+    ui.success(t('backups.downloadStarted'), backup.fileName);
   } catch (err) {
-    ui.error('Could not download backup', humanizeError(err));
+    ui.error(t('backups.downloadError'), humanizeError(err));
   } finally {
     pendingDownload.value = null;
   }
@@ -213,11 +226,11 @@ function stopRestorePolling() {
   restorePollTimer = undefined;
 }
 
-function finishRestore(message = 'Restore complete') {
+function finishRestore(message = t('backups.restoreComplete')) {
   const label = restoreJob.value?.label;
   stopRestorePolling();
   restoreJob.value = null;
-  if (label) ui.success(message, `${label} is now the active world.`);
+  if (label) ui.success(message, t('backups.restoreCompleteMessage', { label }));
   void loadBackups(true);
   void servers.loadDetail(serverId.value, true);
 }
@@ -251,7 +264,7 @@ async function pollRestore() {
   if (Date.now() - job.startedAt > 45_000) {
     stopRestorePolling();
     restoreJob.value = null;
-    ui.warning('Restore is taking longer than expected', 'Check the console and refresh the server state.');
+    ui.warning(t('backups.restoreTimeoutTitle'), t('backups.restoreTimeoutMessage'));
   }
 }
 
@@ -267,7 +280,7 @@ async function submitRestore() {
   restoring.value = true;
   try {
     const result = await api.restoreBackup(target.id, restoreSafety.value);
-    ui.success('Restore started', result.message);
+    ui.success(t('backups.restoreStartedTitle'), result.message);
     restoreOpen.value = false;
     restoreJob.value = {
       backupId: target.id,
@@ -282,7 +295,7 @@ async function submitRestore() {
     await servers.loadDetail(serverId.value, true);
     startRestorePolling(restoreJob.value);
   } catch (err) {
-    ui.error('Could not restore backup', humanizeError(err));
+    ui.error(t('backups.restoreError'), humanizeError(err));
   } finally {
     restoring.value = false;
   }
@@ -290,14 +303,13 @@ async function submitRestore() {
 
 async function deleteBackup(backup: Backup) {
   if (backup.status === 'running') {
-    ui.warning('Backup is still running', 'Wait for the archive to finish before deleting it.');
+    ui.warning(t('backups.runningDeleteTitle'), t('backups.runningDeleteMessage'));
     return;
   }
   const confirmed = await ui.confirm({
-    title: `Delete “${backup.label}”?`,
-    consequence:
-      'The archive is removed from disk permanently. There is no recycle bin and this cannot be undone.',
-    confirmLabel: 'Delete archive',
+    title: t('backups.deleteTitle', { label: backup.label }),
+    consequence: t('backups.deleteConsequence'),
+    confirmLabel: t('backups.deleteConfirm'),
     tone: 'danger',
   });
   if (!confirmed) return;
@@ -306,9 +318,9 @@ async function deleteBackup(backup: Backup) {
     await api.deleteBackup(backup.id);
     backups.value = backups.value.filter((entry) => entry.id !== backup.id);
     if (backup.status === 'completed') totalSize.value = Math.max(0, totalSize.value - backup.sizeBytes);
-    ui.success('Backup deleted', backup.fileName);
+    ui.success(t('backups.deletedTitle'), backup.fileName);
   } catch (err) {
-    ui.error('Could not delete backup', humanizeError(err));
+    ui.error(t('backups.deleteError'), humanizeError(err));
   } finally {
     pendingDelete.value = null;
   }
@@ -327,11 +339,11 @@ function openSettings() {
 
 async function saveSettings() {
   if (settingsDays.value < 1 || settingsMax.value < 1) {
-    settingsError.value = 'Retention must keep at least one archive for at least one day.';
+    settingsError.value = t('backups.retentionError');
     return;
   }
   if (settingsAuto.value && (settingsInterval.value < 1 || settingsInterval.value > 168)) {
-    settingsError.value = 'Auto-backup interval must be between 1 and 168 hours.';
+    settingsError.value = t('backups.intervalError');
     return;
   }
   savingSettings.value = true;
@@ -351,9 +363,18 @@ async function saveSettings() {
     const target = servers.items.find((item) => item.id === serverId.value);
     if (target) target.autoBackup = result.autoBackup;
     settingsOpen.value = false;
-    ui.success('Backup policy saved', `${settingsAuto.value ? `Auto every ${settingsInterval.value}h` : 'Auto-backup off'} · keep ${settingsDays.value}d / ${settingsMax.value} archives.`);
+    ui.success(
+      t('backups.policySavedTitle'),
+      t('backups.policySavedMessage', {
+        auto: settingsAuto.value
+          ? t('backups.policyAutoEvery', { hours: settingsInterval.value })
+          : t('backups.policyAutoOff'),
+        days: settingsDays.value,
+        max: settingsMax.value,
+      }),
+    );
   } catch (err) {
-    settingsError.value = humanizeError(err, 'Could not save backup settings.');
+    settingsError.value = humanizeError(err, t('backups.policySaveError'));
   } finally {
     savingSettings.value = false;
   }
@@ -393,22 +414,22 @@ onBeforeUnmount(() => {
 <template>
   <div>
     <PageHeader
-      eyebrow="Recovery vault"
-      title="Backups"
-      :description="`${completed.length} completed archives · ${formatBytes(totalSize)} stored · retention ${retention.days} days / ${retention.maxCount} archives.`"
+      :eyebrow="t('backups.eyebrow')"
+      :title="t('backups.title')"
+      :description="description"
     >
       <template #actions>
         <Button variant="ghost" size="sm" :loading="refreshing" @click="loadBackups(true)">
           <template #icon><RefreshCw :size="13" /></template>
-          Refresh
+          {{ t('backups.refresh') }}
         </Button>
         <Button variant="secondary" size="sm" @click="openSettings">
           <template #icon><Settings2 :size="13" /></template>
-          Policy
+          {{ t('backups.policy') }}
         </Button>
         <Button variant="primary" size="sm" @click="openCreate">
           <template #icon><Archive :size="13" /></template>
-          New backup
+          {{ t('backups.newBackup') }}
         </Button>
       </template>
     </PageHeader>
@@ -424,13 +445,13 @@ onBeforeUnmount(() => {
       </span>
       <div class="min-w-0 flex-1">
         <p class="text-[11.5px] font-medium text-ink">
-          {{ running.length }} archive{{ running.length === 1 ? '' : 's' }} running
+          {{ t('backups.runningCount', { count: running.length }, running.length) }}
         </p>
         <div class="mt-1.5 h-1 overflow-hidden rounded-full bg-amber/10">
           <div class="h-full w-1/3 animate-progress-indeterminate rounded-full bg-amber" />
         </div>
       </div>
-      <span class="font-mono text-[9px] uppercase tracking-wider text-amber">live via SSE</span>
+      <span class="font-mono text-[9px] uppercase tracking-wider text-amber">{{ t('backups.liveViaSse') }}</span>
     </div>
 
     <div
@@ -443,9 +464,9 @@ onBeforeUnmount(() => {
         <span class="relative h-2 w-2 rounded-full bg-cyan" />
       </span>
       <div class="min-w-0 flex-1">
-        <p class="text-[11.5px] font-medium text-ink">Restoring “{{ restoreJob.label }}”</p>
+        <p class="text-[11.5px] font-medium text-ink">{{ t('backups.restoringTitle', { label: restoreJob.label }) }}</p>
         <p class="mt-0.5 text-[10.5px] text-muted">
-          {{ server?.status === 'restarting' || server?.status === 'starting' ? 'Server is restarting with the restored world.' : 'Stopping, creating the safety backup, replacing world data, then restarting if needed.' }}
+          {{ server?.status === 'restarting' || server?.status === 'starting' ? t('backups.restoringRestarting') : t('backups.restoringProgress') }}
         </p>
         <div class="mt-1.5 h-1 overflow-hidden rounded-full bg-cyan/10">
           <div class="h-full w-1/3 animate-progress-indeterminate rounded-full bg-cyan" />
@@ -453,7 +474,7 @@ onBeforeUnmount(() => {
       </div>
       <Button variant="ghost" size="sm" @click="pollRestore">
         <template #icon><RefreshCw :size="12" /></template>
-        Refresh state
+        {{ t('backups.refreshState') }}
       </Button>
     </div>
 
@@ -466,39 +487,39 @@ onBeforeUnmount(() => {
         <AlertTriangle :size="13" />
         {{ error }}
       </p>
-      <Button variant="ghost" size="sm" @click="loadBackups()">Try again</Button>
+      <Button variant="ghost" size="sm" @click="loadBackups()">{{ t('common.tryAgain') }}</Button>
     </div>
 
     <!-- Summary -->
     <div class="mb-4 overflow-hidden rounded-lg border border-line bg-panel shadow-card">
       <div class="grid grid-cols-2 divide-x divide-y divide-line/60 md:grid-cols-4 md:divide-y-0">
         <div class="px-4 py-3.5">
-          <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">Archives</p>
+          <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">{{ t('backups.summaryArchives') }}</p>
           <p class="mt-1.5 flex items-baseline gap-1.5">
             <span class="text-[20px] font-semibold leading-none tracking-tight text-ink">{{ formatNumber(completed.length) }}</span>
-            <span class="font-mono text-[9px] text-faint">completed</span>
+            <span class="font-mono text-[9px] text-faint">{{ t('backups.summaryCompleted') }}</span>
           </p>
-          <p class="mt-1 font-mono text-[9px] text-faint">+{{ running.length }} running</p>
+          <p class="mt-1 font-mono text-[9px] text-faint">{{ t('backups.summaryRunning', { count: running.length }) }}</p>
         </div>
         <div class="px-4 py-3.5">
-          <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">Stored on disk</p>
+          <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">{{ t('backups.summaryStored') }}</p>
           <p class="mt-1.5 flex items-baseline gap-1.5">
             <span class="text-[20px] font-semibold leading-none tracking-tight text-ink">{{ formatBytes(totalSize) }}</span>
           </p>
           <p class="mt-1 font-mono text-[9px] text-faint">
-            avg {{ formatBytes(avgArchiveBytes) }} / archive · {{ formatPercent(storagePercent, 1) }} of volume
+            {{ t('backups.summaryAvg', { avg: formatBytes(avgArchiveBytes), percent: formatPercent(storagePercent, 1) }) }}
           </p>
         </div>
         <div class="px-4 py-3.5">
-          <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">Retention</p>
+          <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">{{ t('backups.summaryRetention') }}</p>
           <p class="mt-1.5 flex items-baseline gap-1.5">
-            <span class="text-[20px] font-semibold leading-none tracking-tight text-ink">{{ retention.days }}d</span>
-            <span class="font-mono text-[9px] text-faint">/ {{ retention.maxCount }} max</span>
+            <span class="text-[20px] font-semibold leading-none tracking-tight text-ink">{{ t('backups.daysShort', { days: retention.days }) }}</span>
+            <span class="font-mono text-[9px] text-faint">{{ t('backups.summaryMax', { max: retention.maxCount }) }}</span>
           </p>
-          <p class="mt-1 font-mono text-[9px] text-faint">oldest pruned after each success</p>
+          <p class="mt-1 font-mono text-[9px] text-faint">{{ t('backups.summaryPruned') }}</p>
         </div>
         <div class="px-4 py-3.5">
-          <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">Auto-backup</p>
+          <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">{{ t('backups.summaryAuto') }}</p>
           <p class="mt-1.5 flex items-baseline gap-1.5">
             <span class="text-[20px] font-semibold leading-none tracking-tight" :class="server?.autoBackup.enabled ? 'text-lime' : 'text-faint'">
               {{ scheduleLabel }}
@@ -506,17 +527,17 @@ onBeforeUnmount(() => {
           </p>
           <p class="mt-1 flex items-center gap-1 font-mono text-[9px] text-faint">
             <History :size="9" />
-            last {{ latest ? formatRelative(latest.createdAt) : 'never' }}
+            {{ t('backups.summaryLast', { time: latest ? formatRelative(latest.createdAt) : t('backups.summaryNever') }) }}
           </p>
         </div>
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line/60 px-4 py-2">
         <span class="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-faint">
           <ShieldCheck :size="10" class="text-lime" />
-          stop, restart and restore always save first
+          {{ t('backups.summarySafety') }}
         </span>
         <span class="font-mono text-[9px] uppercase tracking-wider text-faint">
-          {{ formatPercent(storagePercent, 1) }} of {{ server?.resources.diskGb ?? 100 }} GB volume
+          {{ t('backups.summaryVolume', { percent: formatPercent(storagePercent, 1), size: server?.resources.diskGb ?? 100 }) }}
         </span>
       </div>
     </div>
@@ -530,7 +551,7 @@ onBeforeUnmount(() => {
         :loading="loading"
         :skeleton-rows="5"
         :min-width="'980px'"
-        aria-label="Backup archives"
+        :aria-label="t('backups.tableLabel')"
       >
         <template #cell-backup="{ row }">
           <div class="flex min-w-0 items-start gap-2.5">
@@ -562,7 +583,7 @@ onBeforeUnmount(() => {
         <template #cell-checksum="{ row }">
           <div v-if="row.checksum" class="flex items-center gap-1">
             <span class="font-mono text-[9px] text-faint" :title="row.checksum">{{ row.checksum.slice(0, 10) }}…</span>
-            <CopyButton :value="row.checksum" label="checksum" />
+            <CopyButton :value="row.checksum" :label="t('backups.checksumCopy')" />
           </div>
           <span v-else class="font-mono text-[9px] text-faint">—</span>
         </template>
@@ -578,7 +599,7 @@ onBeforeUnmount(() => {
           <div class="flex justify-end" @click.stop>
             <Dropdown width="12rem">
               <template #trigger="{ toggle, open }">
-                <IconButton label="Backup actions" size="sm" class="!h-10 !w-10" :active="open" @click.stop="toggle"><Settings2 /></IconButton>
+                <IconButton :label="t('backups.backupActions')" size="sm" class="!h-10 !w-10" :active="open" @click.stop="toggle"><Settings2 /></IconButton>
               </template>
               <template #content>
                 <button
@@ -588,7 +609,7 @@ onBeforeUnmount(() => {
                   @click="download(row)"
                 >
                   <Download :size="13" />
-                  {{ pendingDownload === row.id ? 'Downloading…' : 'Download archive' }}
+                  {{ pendingDownload === row.id ? t('backups.downloading') : t('backups.downloadArchive') }}
                 </button>
                 <button
                   type="button"
@@ -597,7 +618,7 @@ onBeforeUnmount(() => {
                   @click="openRestore(row)"
                 >
                   <RotateCcw :size="13" />
-                  Restore world
+                  {{ t('backups.restoreWorld') }}
                 </button>
                 <div class="my-1 h-px bg-line" />
                 <button
@@ -607,7 +628,7 @@ onBeforeUnmount(() => {
                   @click="deleteBackup(row)"
                 >
                   <Trash2 :size="13" />
-                  {{ row.status === 'running' ? 'Delete when finished' : 'Delete archive' }}
+                  {{ row.status === 'running' ? t('backups.deleteWhenFinished') : t('backups.deleteArchive') }}
                 </button>
               </template>
             </Dropdown>
@@ -616,13 +637,13 @@ onBeforeUnmount(() => {
         <template #empty>
           <div class="flex flex-col items-center py-4">
             <Archive :size="24" class="mb-3 text-faint" :stroke-width="1.3" />
-            <p class="text-[13px] font-medium text-ink">No archives yet</p>
+            <p class="text-[13px] font-medium text-ink">{{ t('backups.noArchivesTitle') }}</p>
             <p class="mt-1 max-w-sm text-[11px] leading-relaxed text-muted">
-              Save the world and write the first checksummed archive before your next restart.
+              {{ t('backups.noArchivesDescription') }}
             </p>
             <Button variant="primary" size="sm" class="mt-4" @click="openCreate">
               <template #icon><Archive :size="12" /></template>
-              Create first backup
+              {{ t('backups.createFirstBackup') }}
             </Button>
           </div>
         </template>
@@ -636,9 +657,9 @@ onBeforeUnmount(() => {
       </div>
       <div v-else-if="!backups.length" class="rounded-lg border border-dashed border-line bg-panel/40 px-5 py-10 text-center">
         <Archive :size="22" class="mx-auto mb-3 text-faint" :stroke-width="1.4" />
-        <p class="text-[13px] font-medium text-ink">No archives yet</p>
-        <p class="mt-1 text-[11px] text-muted">Create the first backup before your next restart.</p>
-        <Button variant="primary" size="sm" class="mt-4" @click="openCreate">Create backup</Button>
+        <p class="text-[13px] font-medium text-ink">{{ t('backups.noArchivesTitle') }}</p>
+        <p class="mt-1 text-[11px] text-muted">{{ t('backups.mobileNoArchivesDescription') }}</p>
+        <Button variant="primary" size="sm" class="mt-4" @click="openCreate">{{ t('backups.createBackup') }}</Button>
       </div>
       <template v-else>
         <div
@@ -667,12 +688,12 @@ onBeforeUnmount(() => {
         <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line/60 pt-2.5 font-mono text-[9px] text-faint">
           <span>{{ formatRelative(backup.createdAt) }}</span>
           <span class="text-linehi">·</span>
-          <span>{{ backup.status === 'running' ? 'writing…' : formatBytes(backup.sizeBytes) }}</span>
+          <span>{{ backup.status === 'running' ? t('backups.writing') : formatBytes(backup.sizeBytes) }}</span>
           <span class="text-linehi">·</span>
           <Badge :tone="backup.compression === 'zstd' ? 'cyan' : 'muted'">{{ backup.compression }}</Badge>
           <span v-if="backup.checksum" class="ml-auto flex items-center gap-1">
             {{ backup.checksum.slice(0, 8) }}…
-            <CopyButton :value="backup.checksum" label="checksum" />
+            <CopyButton :value="backup.checksum" :label="t('backups.checksumCopy')" />
           </span>
         </div>
         <div v-if="backup.status === 'running'" class="mt-2 h-0.5 overflow-hidden rounded-full bg-amber/10">
@@ -687,14 +708,14 @@ onBeforeUnmount(() => {
             @click="download(backup)"
           >
             <template #icon><Download :size="12" /></template>
-            Download
+            {{ t('backups.download') }}
           </Button>
           <Button variant="ghost" size="sm" :disabled="backup.status !== 'completed'" @click="openRestore(backup)">
             <template #icon><RotateCcw :size="12" /></template>
-            Restore
+            {{ t('backups.restore') }}
           </Button>
           <IconButton
-            label="Delete backup"
+            :label="t('backups.deleteBackup')"
             size="sm"
             variant="danger"
             class="ml-auto"
@@ -710,48 +731,47 @@ onBeforeUnmount(() => {
 
     <!-- Storage / safety context (keeps the vault useful at wide viewports) -->
     <div class="mt-4 grid gap-4 md:grid-cols-3">
-      <Panel title="Retention rules" eyebrow="Automatic cleanup" :icon="Archive">
+      <Panel :title="t('backups.retentionRules')" :eyebrow="t('backups.retentionEyebrow')" :icon="Archive">
         <div class="space-y-2 font-mono text-[10px]">
           <div class="flex items-center justify-between">
-            <span class="text-faint">KEEP FOR</span>
-            <span class="text-ink">{{ retention.days }} days</span>
+            <span class="text-faint">{{ t('backups.keepFor') }}</span>
+            <span class="text-ink">{{ t('backups.daysUnit', { days: retention.days }) }}</span>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-faint">MAX ARCHIVES</span>
+            <span class="text-faint">{{ t('backups.maxArchives') }}</span>
             <span class="text-ink">{{ retention.maxCount }}</span>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-faint">AUTO-BACKUP</span>
+            <span class="text-faint">{{ t('backups.autoBackup') }}</span>
             <span :class="server?.autoBackup.enabled ? 'text-lime' : 'text-faint'">{{ scheduleLabel }}</span>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-faint">COMPRESSION</span>
+            <span class="text-faint">{{ t('backups.compressionLabel') }}</span>
             <span class="uppercase text-ink">{{ server?.autoBackup.compression ?? 'zstd' }}</span>
           </div>
         </div>
         <Button variant="ghost" size="sm" class="mt-3" @click="openSettings">
           <template #icon><Settings2 :size="12" /></template>
-          Edit policy
+          {{ t('backups.editPolicy') }}
         </Button>
       </Panel>
 
-      <Panel title="Restore safety" eyebrow="The recovery contract" :icon="ShieldCheck">
+      <Panel :title="t('backups.restoreSafety')" :eyebrow="t('backups.restoreEyebrow')" :icon="ShieldCheck">
         <ol class="space-y-2 text-[10.5px] leading-relaxed text-muted">
-          <li class="flex gap-2"><span class="font-mono text-cyan">01</span> Server stops and can no longer accept players.</li>
-          <li class="flex gap-2"><span class="font-mono text-cyan">02</span> A safety archive captures the current world.</li>
-          <li class="flex gap-2"><span class="font-mono text-cyan">03</span> World files are replaced from the chosen archive.</li>
-          <li class="flex gap-2"><span class="font-mono text-cyan">04</span> The server restarts if it was running before.</li>
+          <li class="flex gap-2"><span class="font-mono text-cyan">01</span> {{ t('backups.restoreStep1') }}</li>
+          <li class="flex gap-2"><span class="font-mono text-cyan">02</span> {{ t('backups.restoreStep2') }}</li>
+          <li class="flex gap-2"><span class="font-mono text-cyan">03</span> {{ t('backups.restoreStep3') }}</li>
+          <li class="flex gap-2"><span class="font-mono text-cyan">04</span> {{ t('backups.restoreStep4') }}</li>
         </ol>
       </Panel>
 
-      <Panel title="Downloads" eyebrow="Authenticated transfer" :icon="Download">
+      <Panel :title="t('backups.downloads')" :eyebrow="t('backups.downloadsEyebrow')" :icon="Download">
         <p class="text-[10.5px] leading-relaxed text-muted">
-          Archive downloads require your bearer session, so the browser buffers the response
-          before saving. Multi-GB archives can take a moment before the save dialog appears.
+          {{ t('backups.downloadsDescription') }}
         </p>
         <div class="mt-3 flex items-center justify-between border-t border-line/60 pt-2.5 font-mono text-[9px]">
-          <span class="text-faint">{{ completed.length }} archives · {{ formatBytes(totalSize) }}</span>
-          <span class="text-faint">no signed URL endpoint</span>
+          <span class="text-faint">{{ t('backups.archivesSummary', { count: completed.length, size: formatBytes(totalSize) }) }}</span>
+          <span class="text-faint">{{ t('backups.noSignedUrl') }}</span>
         </div>
       </Panel>
     </div>
@@ -759,38 +779,38 @@ onBeforeUnmount(() => {
     <!-- Create modal -->
     <Modal
       :open="createOpen"
-      title="Create backup"
-      description="Archives are checksummed, compressed and written asynchronously."
+      :title="t('backups.createModalTitle')"
+      :description="t('backups.createModalDescription')"
       size="md"
       @close="createOpen = false"
     >
       <div class="space-y-4">
         <Input
           v-model="createLabel"
-          label="Label"
-          placeholder="e.g. Before the Louisville run"
-          hint="Optional. Helps you find the archive later."
+          :label="t('backups.labelField')"
+          :placeholder="t('backups.labelPlaceholder')"
+          :hint="t('backups.labelHint')"
           data-autofocus
           :error="createError"
         />
         <div class="rounded border border-line bg-elev p-3">
           <Toggle
             v-model="createSaveFirst"
-            label="Save the world first"
-            description="Issues SAVE over RCON before archiving, so the snapshot matches the running world."
+            :label="t('backups.saveFirst')"
+            :description="t('backups.saveFirstDescription')"
             :disabled="server?.status !== 'running'"
           />
           <p v-if="server?.status !== 'running'" class="mt-2 font-mono text-[9px] uppercase tracking-wider text-amber">
-            Server is stopped — no live save will be issued
+            {{ t('backups.serverStoppedNoSave') }}
           </p>
         </div>
         <div>
-          <label class="mb-1.5 block text-[12px] font-medium text-muted">Compression</label>
+          <label class="mb-1.5 block text-[12px] font-medium text-muted">{{ t('backups.compressionField') }}</label>
           <div class="grid grid-cols-2 gap-2">
             <button
               v-for="option in [
-                { value: 'zstd' as const, label: 'zstd', description: 'Faster, smaller, recommended' },
-                { value: 'gzip' as const, label: 'gzip', description: 'Maximum compatibility' },
+                { value: 'zstd' as const, label: 'zstd', description: t('backups.zstdDescription') },
+                { value: 'gzip' as const, label: 'gzip', description: t('backups.gzipDescription') },
               ]"
               :key="option.value"
               type="button"
@@ -806,15 +826,15 @@ onBeforeUnmount(() => {
         <div class="flex items-start gap-2 rounded border border-line bg-elev px-3 py-2.5">
           <Database :size="13" class="mt-0.5 shrink-0 text-cyan" />
           <p class="text-[10.5px] leading-relaxed text-muted">
-            The archive includes world data, saves and server configuration. Retention prunes old archives after success.
+            {{ t('backups.archiveContents') }}
           </p>
         </div>
       </div>
       <template #footer>
-        <Button variant="ghost" :disabled="creating" @click="createOpen = false">Cancel</Button>
+        <Button variant="ghost" :disabled="creating" @click="createOpen = false">{{ t('common.cancel') }}</Button>
         <Button variant="primary" :loading="creating" @click="submitCreate">
           <template #icon><Archive :size="13" /></template>
-          Start backup
+          {{ t('backups.startBackup') }}
         </Button>
       </template>
     </Modal>
@@ -822,8 +842,8 @@ onBeforeUnmount(() => {
     <!-- Settings modal -->
     <Modal
       :open="settingsOpen"
-      title="Backup policy"
-      description="Retention runs after each successful archive. Auto-backup uses the scheduler and always saves first."
+      :title="t('backups.policyTitle')"
+      :description="t('backups.policyDescription')"
       size="md"
       @close="settingsOpen = false"
     >
@@ -831,36 +851,35 @@ onBeforeUnmount(() => {
         <div class="rounded border border-line bg-elev p-3">
           <Toggle
             v-model="settingsAuto"
-            label="Automatic backups"
-            description="Run on a fixed interval while the server is running."
+            :label="t('backups.automaticBackups')"
+            :description="t('backups.automaticBackupsDescription')"
           />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <Input
             v-model="settingsInterval"
-            label="Interval"
+            :label="t('backups.interval')"
             type="number"
             :min="1"
             :max="168"
-            suffix="hours"
+            :suffix="t('backups.hoursSuffix')"
             :disabled="!settingsAuto"
           />
-          <Input v-model="settingsDays" label="Retention" type="number" :min="1" :max="365" suffix="days" />
+          <Input v-model="settingsDays" :label="t('backups.retention')" type="number" :min="1" :max="365" :suffix="t('backups.daysSuffix')" />
         </div>
         <div class="grid grid-cols-2 gap-3">
-          <Input v-model="settingsMax" label="Max archives" type="number" :min="1" :max="200" suffix="count" />
+          <Input v-model="settingsMax" :label="t('backups.maxArchivesField')" type="number" :min="1" :max="200" :suffix="t('backups.countSuffix')" />
           <Select
             v-model="settingsCompression"
-            label="Compression"
+            :label="t('backups.compressionField')"
             :options="[
-              { value: 'zstd', label: 'zstd · recommended' },
-              { value: 'gzip', label: 'gzip · compatible' },
+              { value: 'zstd', label: t('backups.compressionZstdRecommended') },
+              { value: 'gzip', label: t('backups.compressionGzipCompatible') },
             ]"
           />
         </div>
         <div class="rounded border border-line bg-panel/60 px-3 py-2.5 font-mono text-[9px] uppercase leading-relaxed tracking-wider text-faint">
-          Current store: {{ formatBytes(totalSize) }} · {{ completed.length }} archives · disk
-          {{ formatPercent(storagePercent, 1) }} of volume
+          {{ t('backups.currentStore', { size: formatBytes(totalSize), count: completed.length, percent: formatPercent(storagePercent, 1) }) }}
         </div>
         <p v-if="settingsError" class="flex items-start gap-1.5 text-[11px] text-red">
           <AlertTriangle :size="12" class="mt-0.5 shrink-0" />
@@ -868,10 +887,10 @@ onBeforeUnmount(() => {
         </p>
       </div>
       <template #footer>
-        <Button variant="ghost" :disabled="savingSettings" @click="settingsOpen = false">Cancel</Button>
+        <Button variant="ghost" :disabled="savingSettings" @click="settingsOpen = false">{{ t('common.cancel') }}</Button>
         <Button variant="primary" :loading="savingSettings" @click="saveSettings">
           <template #icon><Settings2 :size="13" /></template>
-          Save policy
+          {{ t('backups.savePolicy') }}
         </Button>
       </template>
     </Modal>
@@ -879,7 +898,7 @@ onBeforeUnmount(() => {
     <!-- Restore modal -->
     <Modal
       :open="restoreOpen"
-      title="Restore world from archive"
+      :title="t('backups.restoreModalTitle')"
       :description="restoreTarget?.fileName ?? ''"
       size="md"
       @close="restoreOpen = false"
@@ -889,48 +908,47 @@ onBeforeUnmount(() => {
           <div class="flex items-start gap-2.5">
             <AlertTriangle :size="15" class="mt-0.5 shrink-0 text-red" />
             <div class="text-[11px] leading-relaxed text-ink/90">
-              <p class="font-medium">This replaces the current world.</p>
+              <p class="font-medium">{{ t('backups.restoreWarningTitle') }}</p>
               <p class="mt-1 text-muted">
-                The server stops, a safety backup is created, world data is replaced, then the server
-                restarts if it was running. Anything built or looted after this archive is lost.
+                {{ t('backups.restoreWarningDescription') }}
               </p>
             </div>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div class="rounded border border-line bg-elev px-3 py-2">
-            <p class="font-mono text-[8px] uppercase tracking-wider text-faint">Archive</p>
+            <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('backups.archiveLabel') }}</p>
             <p class="mt-1 truncate text-[11px] text-ink">{{ restoreTarget.label }}</p>
           </div>
           <div class="rounded border border-line bg-elev px-3 py-2">
-            <p class="font-mono text-[8px] uppercase tracking-wider text-faint">Captured</p>
+            <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('backups.captured') }}</p>
             <p class="mt-1 font-mono text-[10px] text-ink">{{ formatDate(restoreTarget.createdAt) }}</p>
           </div>
           <div class="rounded border border-line bg-elev px-3 py-2">
-            <p class="font-mono text-[8px] uppercase tracking-wider text-faint">Size</p>
+            <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('backups.size') }}</p>
             <p class="mt-1 font-mono text-[10px] text-ink">{{ formatBytes(restoreTarget.sizeBytes) }}</p>
           </div>
           <div class="rounded border border-line bg-elev px-3 py-2">
-            <p class="font-mono text-[8px] uppercase tracking-wider text-faint">Checksum</p>
+            <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('backups.checksum') }}</p>
             <p class="mt-1 flex items-center gap-1 font-mono text-[9px] text-ink">
               {{ restoreTarget.checksum?.slice(0, 12) ?? '—' }}…
-              <CopyButton v-if="restoreTarget.checksum" :value="restoreTarget.checksum" label="checksum" />
+              <CopyButton v-if="restoreTarget.checksum" :value="restoreTarget.checksum" :label="t('backups.checksumCopy')" />
             </p>
           </div>
         </div>
         <div class="rounded border border-lime/20 bg-lime/[0.04] p-3">
           <Toggle
             v-model="restoreSafety"
-            label="Create a safety backup first"
-            description="Recommended. Captures the current world before it is replaced, so a restore can be undone."
+            :label="t('backups.safetyBackupLabel')"
+            :description="t('backups.safetyBackupDescription')"
           />
         </div>
       </div>
       <template #footer>
-        <Button variant="ghost" :disabled="restoring" @click="restoreOpen = false">Cancel</Button>
+        <Button variant="ghost" :disabled="restoring" @click="restoreOpen = false">{{ t('common.cancel') }}</Button>
         <Button variant="danger" :loading="restoring" @click="submitRestore">
           <template #icon><RotateCcw :size="13" /></template>
-          Restore archive
+          {{ t('backups.restoreArchive') }}
         </Button>
       </template>
     </Modal>

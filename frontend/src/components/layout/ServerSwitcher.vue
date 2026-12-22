@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import {
   Check,
   ChevronDown,
@@ -20,6 +21,7 @@ const servers = useServersStore();
 const ui = useUiStore();
 const router = useRouter();
 const route = useRoute();
+const { t } = useI18n();
 
 const switching = ref<string | null>(null);
 const createOpen = ref(false);
@@ -36,14 +38,19 @@ const statusDot: Record<string, string> = {
   stopped: 'bg-faint',
 };
 
-const statusLabel: Record<string, string> = {
-  running: 'Online',
-  starting: 'Starting',
-  stopping: 'Stopping',
-  restarting: 'Restarting',
-  error: 'Error',
-  stopped: 'Stopped',
+const statusLabelKeys: Record<string, string> = {
+  running: 'serverSwitcher.status.running',
+  starting: 'serverSwitcher.status.starting',
+  stopping: 'serverSwitcher.status.stopping',
+  restarting: 'serverSwitcher.status.restarting',
+  error: 'serverSwitcher.status.error',
+  stopped: 'serverSwitcher.status.stopped',
 };
+
+function statusLabel(status: string): string {
+  const key = statusLabelKeys[status];
+  return key ? t(key as never) : status;
+}
 
 async function switchTo(target: Server) {
   if (target.id === servers.currentId) return;
@@ -54,7 +61,7 @@ async function switchTo(target: Server) {
     const targetSection = route.name === 'system' || route.name === 'welcome' ? 'dashboard' : section.value;
     await router.push(`/servers/${target.id}/${targetSection}`);
   } catch (error) {
-    ui.error('Could not switch server', humanizeError(error));
+    ui.error(t('serverSwitcher.couldNotSwitch'), humanizeError(error));
   } finally {
     switching.value = null;
   }
@@ -95,7 +102,7 @@ async function onServerCreated(server: Server) {
         </span>
         <span class="min-w-0 flex-1">
           <span class="block truncate text-[12px] font-medium leading-4 text-ink">
-            {{ current?.name ?? 'No server' }}
+            {{ current?.name ?? t('serverSwitcher.noServer') }}
           </span>
           <span class="mt-0.5 flex items-center gap-1.5">
             <span
@@ -104,7 +111,7 @@ async function onServerCreated(server: Server) {
               :class="statusDot[current.status]"
             />
             <span class="font-mono text-[9px] uppercase tracking-[0.1em] text-faint">
-              {{ current ? statusLabel[current.status] : 'Create one to begin' }}
+              {{ current ? statusLabel(current.status) : t('serverSwitcher.createOneToBegin') }}
             </span>
             <span v-if="current" class="text-faint">·</span>
             <span v-if="current" class="font-mono text-[9px] text-faint">
@@ -117,7 +124,7 @@ async function onServerCreated(server: Server) {
     </template>
     <template #content>
       <p class="px-2 pb-1.5 pt-1 font-mono text-[9px] uppercase tracking-[0.16em] text-faint">
-        Servers · {{ servers.items.length }}
+        {{ t('serverSwitcher.serverCount', { count: servers.items.length }) }}
       </p>
       <button
         v-for="server in servers.items"
@@ -132,7 +139,7 @@ async function onServerCreated(server: Server) {
           <span class="block truncate text-[12px] font-medium text-ink">{{ server.name }}</span>
           <span class="mt-0.5 flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wide text-faint">
             <Users :size="9" />
-            {{ server.game.playersOnline }} online
+            {{ t('serverSwitcher.online', { count: server.game.playersOnline }) }}
             <span>·</span>
             {{ server.game.mapName.split(',')[0] }}
           </span>
@@ -150,7 +157,7 @@ async function onServerCreated(server: Server) {
         @click="openCreate"
       >
         <Plus :size="13" class="text-orange" />
-        New server
+        {{ t('serverSwitcher.newServer') }}
       </button>
     </template>
   </Dropdown>

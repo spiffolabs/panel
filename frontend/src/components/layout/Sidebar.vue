@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import {
   Archive,
   ChevronRight,
@@ -27,6 +28,7 @@ const servers = useServersStore();
 const auth = useAuthStore();
 const ui = useUiStore();
 const route = useRoute();
+const { t } = useI18n();
 const closeButton = ref<HTMLButtonElement | null>(null);
 const isDesktop = ref(true);
 let navWasOpen = false;
@@ -95,27 +97,27 @@ interface NavItem {
   global?: boolean;
 }
 
-const navGroups: Array<{ label: string; items: NavItem[] }> = [
+const navGroups = computed<Array<{ label: string; items: NavItem[] }>>(() => [
   {
-    label: 'Operate',
+    label: t('nav.groupOperate'),
     items: [
-      { section: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { section: 'console', label: 'Console', icon: Terminal },
-      { section: 'players', label: 'Players', icon: Users },
-      { section: 'mods', label: 'Mods', icon: Puzzle },
-      { section: 'config', label: 'Configuration', icon: SlidersHorizontal },
-      { section: 'backups', label: 'Backups', icon: Archive },
+      { section: 'dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
+      { section: 'console', label: t('nav.console'), icon: Terminal },
+      { section: 'players', label: t('nav.players'), icon: Users },
+      { section: 'mods', label: t('nav.mods'), icon: Puzzle },
+      { section: 'config', label: t('nav.config'), icon: SlidersHorizontal },
+      { section: 'backups', label: t('nav.backups'), icon: Archive },
     ],
   },
   {
-    label: 'Server',
-    items: [{ section: 'settings', label: 'Server settings', icon: Settings2 }],
+    label: t('nav.groupServer'),
+    items: [{ section: 'settings', label: t('nav.settings'), icon: Settings2 }],
   },
   {
-    label: 'Panel',
-    items: [{ section: 'system', label: 'System', icon: Cpu, global: true }],
+    label: t('nav.groupPanel'),
+    items: [{ section: 'system', label: t('nav.system'), icon: Cpu, global: true }],
   },
-];
+]);
 
 const activeSection = computed(() => {
   if (route.name === 'system') return 'system';
@@ -166,7 +168,7 @@ function closeNav() {
       :class="ui.mobileNavOpen ? 'translate-x-0' : '-translate-x-full'"
       :inert="navInert ? true : undefined"
       :aria-hidden="navInert ? 'true' : undefined"
-      aria-label="Primary navigation"
+      :aria-label="t('nav.primaryNavigation')"
       @keydown="onNavKeydown"
     >
       <div class="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-orange/[0.035] to-transparent" />
@@ -175,7 +177,7 @@ function closeNav() {
         <RouterLink
           :to="sectionPath('dashboard')"
           class="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange"
-          aria-label="Spiffo Panel home"
+          :aria-label="t('nav.home')"
           @click="closeNav"
         >
           <SpiffoWordmark size="sm" :name="auth.panelName" />
@@ -184,7 +186,7 @@ function closeNav() {
           ref="closeButton"
           type="button"
           class="flex h-10 w-10 items-center justify-center rounded text-faint hover:bg-panel2 hover:text-ink lg:hidden"
-          aria-label="Close navigation"
+          :aria-label="t('nav.closeNavigation')"
           @click="closeNav"
         >
           <X :size="16" />
@@ -243,14 +245,14 @@ function closeNav() {
           <div class="mb-2 flex items-center justify-between">
             <span class="flex items-center gap-1.5">
               <Gauge :size="11" class="text-cyan" />
-              <span class="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">Live resources</span>
+              <span class="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">{{ t('nav.liveResources') }}</span>
             </span>
             <span class="flex items-center gap-1">
               <span class="relative flex h-1 w-1">
                 <span class="absolute inset-0 animate-pulse-ring rounded-full bg-cyan" />
                 <span class="relative h-1 w-1 rounded-full bg-cyan" />
               </span>
-              <span class="font-mono text-[8px] tracking-widest text-cyan/80">LIVE</span>
+              <span class="font-mono text-[8px] tracking-widest text-cyan/80">{{ t('nav.live') }}</span>
             </span>
           </div>
 
@@ -286,10 +288,10 @@ function closeNav() {
             <div class="flex items-center justify-between border-t border-line/60 pt-1.5 font-mono text-[9px]">
               <span class="flex items-center gap-1 text-faint">
                 <HardDrive :size="9" />
-                DISK {{ formatPercent(diskPercent) }}
+                {{ t('nav.disk') }} {{ formatPercent(diskPercent) }}
               </span>
               <span class="text-faint">
-                <span class="text-lime">{{ servers.current?.game.playersOnline ?? 0 }}</span> players
+                <span class="text-lime">{{ servers.current?.game.playersOnline ?? 0 }}</span> {{ t('nav.playersShort', { count: servers.current?.game.playersOnline ?? 0 }).replace(/^Игроков: /, '') }}
               </span>
             </div>
           </div>

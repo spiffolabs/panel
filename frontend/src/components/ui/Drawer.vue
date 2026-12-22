@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { X } from 'lucide-vue-next';
 import IconButton from './IconButton.vue';
 
@@ -15,6 +16,7 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{ close: [] }>();
+const { t } = useI18n();
 const panelRef = ref<HTMLElement | null>(null);
 let previousFocus: HTMLElement | null = null;
 let wasOpen = false;
@@ -117,7 +119,7 @@ onBeforeUnmount(() => {
               <h2 class="text-[17px] font-semibold tracking-[-0.01em] text-ink">{{ title }}</h2>
               <p v-if="description" class="mt-1 text-[12px] leading-relaxed text-muted">{{ description }}</p>
             </div>
-            <IconButton label="Close panel" size="sm" @click="$emit('close')"><X /></IconButton>
+            <IconButton :label="t('ui.drawer.closePanel')" size="sm" @click="$emit('close')"><X /></IconButton>
           </header>
           <div class="flex-1 overflow-y-auto px-5 py-5">
             <slot />

@@ -4,6 +4,9 @@ import { api, ApiError, humanizeError } from '@/lib/api';
 import { getToken, setToken } from '@/lib/session';
 import { isValidTimezone, setDisplayTimezone } from '@/lib/timezone';
 import type { Health, SetupPayload, User } from '@/types/api';
+import { i18n } from '@/i18n';
+
+const t = i18n.global.t;
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null);
@@ -117,8 +120,10 @@ export const useAuthStore = defineStore('auth', () => {
       setSession(result.token, result.user);
       needsSetup.value = false;
     } catch (err) {
-      error.value = humanizeError(err, 'Could not sign in. Check your credentials.');
-      if (err instanceof ApiError) retryAfter.value = err.retryAfter;
+      error.value = humanizeError(err, t('stores.auth.loginFallback'));
+      if (err instanceof ApiError) {
+        retryAfter.value = err.code === 'RATE_LIMITED' ? (err.retryAfter ?? 30) : err.retryAfter;
+      }
       throw err;
     } finally {
       loading.value = false;
@@ -134,7 +139,7 @@ export const useAuthStore = defineStore('auth', () => {
       setPanelIdentity(payload.panelName || 'Spiffo Panel');
       needsSetup.value = false;
     } catch (err) {
-      error.value = humanizeError(err, 'Could not create the panel.');
+      error.value = humanizeError(err, t('stores.auth.setupFallback'));
       throw err;
     } finally {
       loading.value = false;

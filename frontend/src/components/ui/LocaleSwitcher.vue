@@ -1,0 +1,41 @@
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n';
+import { setLocale, type AppLocale } from '@/i18n';
+
+const { t, locale } = useI18n();
+
+const options: Array<{ code: AppLocale; labelKey: 'locale.ru' | 'locale.en'; ariaKey: 'locale.switchToRussian' | 'locale.switchToEnglish' }> = [
+  { code: 'ru', labelKey: 'locale.ru', ariaKey: 'locale.switchToRussian' },
+  { code: 'en', labelKey: 'locale.en', ariaKey: 'locale.switchToEnglish' },
+];
+
+function choose(code: AppLocale) {
+  if (locale.value !== code) setLocale(code);
+}
+</script>
+
+<template>
+  <div
+    role="group"
+    :aria-label="t('locale.label')"
+    class="inline-flex shrink-0 items-center rounded border border-line bg-panel p-0.5 font-mono text-[9px] font-medium uppercase tracking-wider"
+  >
+    <button
+      v-for="option in options"
+      :key="option.code"
+      type="button"
+      class="rounded px-1.5 py-0.5 transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-orange"
+      :class="
+        locale === option.code
+          ? 'bg-orange/15 text-orange-hi'
+          : 'text-faint hover:text-ink'
+      "
+      :aria-pressed="locale === option.code"
+      :aria-label="t(option.ariaKey)"
+      :title="t(option.ariaKey)"
+      @click="choose(option.code)"
+    >
+      {{ t(option.labelKey) }}
+    </button>
+  </div>
+</template>

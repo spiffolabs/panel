@@ -3,6 +3,9 @@ import { ref } from 'vue';
 import type { AuditEvent, Backup, GlobalEventType } from '@/types/api';
 import type { StreamStatus } from '@/composables/useEventStream';
 import { useUiStore } from '@/stores/ui';
+import { i18n } from '@/i18n';
+
+const t = i18n.global.t;
 
 export interface ActivityEntry {
   id: string;
@@ -18,36 +21,40 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+const KNOWN_ACTIONS = new Set([
+  'server.start',
+  'server.stop',
+  'server.restart',
+  'server.save',
+  'server.create',
+  'server.delete',
+  'server.update',
+  'backup.create',
+  'backup.restore',
+  'backup.delete',
+  'config.update',
+  'mods.add',
+  'mods.remove',
+  'mods.reorder',
+  'player.ban',
+  'player.unban',
+  'player.kick',
+  'player.whitelist_add',
+  'player.whitelist_remove',
+  'player.make_admin',
+  'player.remove_admin',
+  'auth.login',
+  'auth.logout',
+  'settings.update',
+  'broadcast.send',
+  'console.command',
+]);
+
 function humanizeAction(action: string): string {
-  const map: Record<string, string> = {
-    'server.start': 'Server started',
-    'server.stop': 'Server stopped',
-    'server.restart': 'Server restarted',
-    'server.save': 'World saved',
-    'server.create': 'Server created',
-    'server.delete': 'Server deleted',
-    'server.update': 'Server settings updated',
-    'backup.create': 'Backup created',
-    'backup.restore': 'Backup restored',
-    'backup.delete': 'Backup deleted',
-    'config.update': 'Configuration saved',
-    'mods.add': 'Mods added',
-    'mods.remove': 'Mod removed',
-    'mods.reorder': 'Mod order updated',
-    'player.ban': 'Player banned',
-    'player.unban': 'Player unbanned',
-    'player.kick': 'Player kicked',
-    'player.whitelist_add': 'Player whitelisted',
-    'player.whitelist_remove': 'Whitelist entry removed',
-    'player.make_admin': 'Admin access granted',
-    'player.remove_admin': 'Admin access removed',
-    'auth.login': 'Admin signed in',
-    'auth.logout': 'Admin signed out',
-    'settings.update': 'Panel settings updated',
-    'broadcast.send': 'Broadcast sent',
-    'console.command': 'Console command',
-  };
-  return map[action] ?? action.replaceAll('.', ' ').replace(/^\w/, (c) => c.toUpperCase());
+  if (KNOWN_ACTIONS.has(action)) {
+    return t(`stores.events.actions.${action}` as never);
+  }
+  return action.replaceAll('.', ' ').replace(/^\w/, (c) => c.toUpperCase());
 }
 
 export const useEventsStore = defineStore('events', () => {
@@ -89,12 +96,12 @@ export const useEventsStore = defineStore('events', () => {
     lastEventAt.value = new Date().toISOString();
     if (type === 'server.updated') {
       serverRevision.value += 1;
-      const name = isRecord(payload) && typeof payload.name === 'string' ? payload.name : 'Server';
+      const name = isRecord(payload) && typeof payload.name === 'string' ? payload.name : t('common.server');
       pushActivity({
         id: `srv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         ts: new Date().toISOString(),
-        title: 'Server state changed',
-        detail: `${name} reported a new status.`,
+        title: t('stores.events.serverStateChanged'),
+        detail: t('stores.events.serverStateDetail', { name }),
         kind: 'server',
         severity: 'info',
         serverId: isRecord(payload) && typeof payload.id === 'string' ? payload.id : undefined,
@@ -109,24 +116,24 @@ export const useEventsStore = defineStore('events', () => {
         pushActivity({
           id: `bak-${backup.id}`,
           ts: backup.completedAt ?? new Date().toISOString(),
-          title: 'Backup completed',
+          title: t('stores.events.backupCompleted'),
           detail: `${backup.label} · ${backup.fileName}`,
           kind: 'backup',
           severity: 'info',
           serverId: backup.serverId,
         });
-        ui.success('Backup complete', `${backup.label} is ready to download.`);
+        ui.success(t('stores.events.backupCompleteToast'), t('stores.events.backupReadyMessage', { label: backup.label }));
       } else if (backup?.status === 'failed') {
         pushActivity({
           id: `bak-fail-${backup.id}`,
           ts: new Date().toISOString(),
-          title: 'Backup failed',
+          title: t('stores.events.backupFailed'),
           detail: backup.error ?? backup.label,
           kind: 'backup',
           severity: 'critical',
           serverId: backup.serverId,
         });
-        ui.error('Backup failed', backup.error || 'The archive could not be written.');
+        ui.error(t('stores.events.backupFailed'), backup.error || t('stores.events.backupFailedMessage'));
       }
       return;
     }
@@ -138,13 +145,13 @@ export const useEventsStore = defineStore('events', () => {
       pushActivity({
         id: `alert-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         ts: new Date().toISOString(),
-        title: alert?.title || 'New alert',
-        detail: alert?.message || 'The panel reported a new alert.',
+        title: alert?.title || t('stores.events.newAlert'),
+        detail: alert?.message || t('stores.events.newAlertDetail'),
         kind: 'alert',
         severity,
         serverId: alert?.serverId,
       });
-      if (severity === 'critical') ui.warning(alert?.title || 'Critical alert', alert?.message);
+      if (severity === 'critical') ui.warning(alert?.title || t('stores.events.criticalAlert'), alert?.message);
       return;
     }
     if (type === 'event') {
@@ -153,12 +160,12 @@ export const useEventsStore = defineStore('events', () => {
         (typeof record.message === 'string' && record.message) ||
         (typeof record.title === 'string' && record.title) ||
         (typeof record.action === 'string' && humanizeAction(record.action)) ||
-        'Panel activity';
+        t('stores.events.panelActivity');
       const detail =
         (typeof record.actor === 'string' && typeof record.target === 'string'
           ? `${record.actor} → ${record.target}`
           : undefined) ||
-        (typeof record.details === 'string' ? record.details : 'Live event received.');
+        (typeof record.details === 'string' ? record.details : t('stores.events.liveEventReceived'));
       pushActivity({
         id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         ts: new Date().toISOString(),

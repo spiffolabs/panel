@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-vue-next';
 import type { Toast } from '@/stores/ui';
 
 const props = defineProps<{ toast: Toast }>();
 const emit = defineEmits<{ dismiss: [id: number] }>();
+const { t } = useI18n();
 
 let timer: number | undefined;
 
@@ -47,7 +49,7 @@ onBeforeUnmount(() => {
     <button
       type="button"
       class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded text-faint transition-colors hover:bg-panel2 hover:text-ink"
-      aria-label="Dismiss notification"
+      :aria-label="t('common.dismiss')"
       @click="emit('dismiss', toast.id)"
     >
       <X :size="12" />

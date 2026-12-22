@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import {
   AlertCircle,
   ArrowRight,
@@ -14,12 +15,14 @@ import SpiffoMark from '@/components/brand/SpiffoMark.vue';
 import SpiffoWordmark from '@/components/brand/SpiffoWordmark.vue';
 import Input from '@/components/ui/Input.vue';
 import Button from '@/components/ui/Button.vue';
+import LocaleSwitcher from '@/components/ui/LocaleSwitcher.vue';
 import { useAuthStore } from '@/stores/auth';
 import { formatUptime } from '@/lib/format';
 
 const auth = useAuthStore();
 const router = useRouter();
 const route = useRoute();
+const { t } = useI18n();
 
 const username = ref('');
 const password = ref('');
@@ -31,7 +34,7 @@ const errorMessage = computed(() => auth.error);
 const runtime = computed(() => auth.health?.runtime?.toUpperCase() ?? '—');
 const version = computed(() => auth.health?.version ?? '—');
 const uptime = computed(() =>
-  auth.health ? formatUptime(auth.health.uptimeSec) : 'offline',
+  auth.health ? formatUptime(auth.health.uptimeSec) : t('login.offline'),
 );
 
 function startCooldown(seconds: number) {
@@ -53,9 +56,6 @@ async function submit() {
     await router.replace(redirect);
   } catch {
     if (auth.retryAfter) startCooldown(auth.retryAfter);
-    else if (auth.retryAfter === null && errorMessage.value.toLowerCase().includes('too many')) {
-      startCooldown(30);
-    }
   }
 }
 
@@ -97,8 +97,9 @@ onBeforeUnmount(() => {
               />
               <span class="relative h-1.5 w-1.5 rounded-full" :class="apiOnline ? 'bg-lime' : 'bg-red'" />
             </span>
-            {{ apiOnline ? 'API online' : 'API unreachable' }}
+            {{ apiOnline ? t('login.apiOnline') : t('login.apiUnreachable') }}
           </span>
+          <LocaleSwitcher />
           <span class="h-4 w-px bg-line" />
           <span class="font-mono text-[9px] uppercase tracking-[0.14em] text-faint">
             v{{ version }}
@@ -110,39 +111,38 @@ onBeforeUnmount(() => {
         <section class="relative order-2 lg:order-1">
           <div class="mb-5 flex items-center gap-2.5">
             <span class="h-px w-7 bg-orange" />
-            <p class="eyebrow text-orange/90">Project Zomboid control plane</p>
+            <p class="eyebrow text-orange/90">{{ t('login.eyebrow') }}</p>
           </div>
 
           <h1 class="max-w-xl text-[clamp(2.7rem,5.4vw,4.75rem)] font-semibold leading-[0.94] tracking-[-0.045em] text-ink">
-            Your server.<br />
-            Your rules.<br />
+            {{ t('login.heroLine1') }}<br />
+            {{ t('login.heroLine2') }}<br />
             <span class="relative inline-block text-orange">
-              No surprises.
+              {{ t('login.heroLine3') }}
               <span class="absolute -bottom-1 left-0 h-[3px] w-[min(100%,300px)] stripe-accent opacity-60" />
             </span>
           </h1>
 
           <p class="mt-6 max-w-md text-[13.5px] leading-relaxed text-muted">
-            A self-hosted control room for Project Zomboid. RCON, archives, configs and the
-            whole unruly horde — in one place, on your hardware.
+            {{ t('login.description') }}
           </p>
 
           <ul class="mt-7 grid max-w-md grid-cols-1 gap-2.5 text-[12px] text-muted sm:grid-cols-2">
             <li class="flex items-center gap-2">
               <Check :size="12" class="text-lime" />
-              RCON-native actions
+              {{ t('login.featureRcon') }}
             </li>
             <li class="flex items-center gap-2">
               <Check :size="12" class="text-lime" />
-              Checksummed archives
+              {{ t('login.featureArchives') }}
             </li>
             <li class="flex items-center gap-2">
               <Check :size="12" class="text-lime" />
-              Every INI key, editable
+              {{ t('login.featureIni') }}
             </li>
             <li class="flex items-center gap-2">
               <Check :size="12" class="text-lime" />
-              No cloud in the loop
+              {{ t('login.featureCloud') }}
             </li>
           </ul>
 
@@ -150,31 +150,31 @@ onBeforeUnmount(() => {
             <div class="flex items-center justify-between border-b border-line/70 px-3 py-2">
               <span class="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.15em] text-faint">
                 <Signal :size="10" class="text-cyan" />
-                Panel status ribbon
+                {{ t('login.ribbonTitle') }}
               </span>
               <span class="font-mono text-[8px] uppercase tracking-widest text-faint">/api/v1/health</span>
             </div>
             <dl class="grid grid-cols-2 divide-x divide-y divide-line/60 sm:grid-cols-4 sm:divide-y-0">
               <div class="px-3 py-2.5">
-                <dt class="font-mono text-[8px] uppercase tracking-widest text-faint">API</dt>
+                <dt class="font-mono text-[8px] uppercase tracking-widest text-faint">{{ t('login.statusApi') }}</dt>
                 <dd
                   class="mt-1 flex items-center gap-1.5 font-mono text-[11px]"
                   :class="apiOnline ? 'text-lime' : 'text-red'"
                 >
                   <span class="h-1 w-1 rounded-full" :class="apiOnline ? 'bg-lime' : 'bg-red'" />
-                  {{ apiOnline ? 'OK' : 'DOWN' }}
+                  {{ apiOnline ? t('login.statusOk') : t('login.statusDown') }}
                 </dd>
               </div>
               <div class="px-3 py-2.5">
-                <dt class="font-mono text-[8px] uppercase tracking-widest text-faint">Runtime</dt>
+                <dt class="font-mono text-[8px] uppercase tracking-widest text-faint">{{ t('login.statusRuntime') }}</dt>
                 <dd class="mt-1 font-mono text-[11px] text-ink">{{ runtime }}</dd>
               </div>
               <div class="px-3 py-2.5">
-                <dt class="font-mono text-[8px] uppercase tracking-widest text-faint">Build</dt>
+                <dt class="font-mono text-[8px] uppercase tracking-widest text-faint">{{ t('login.statusBuild') }}</dt>
                 <dd class="mt-1 font-mono text-[11px] text-ink">{{ version }}</dd>
               </div>
               <div class="px-3 py-2.5">
-                <dt class="font-mono text-[8px] uppercase tracking-widest text-faint">Uptime</dt>
+                <dt class="font-mono text-[8px] uppercase tracking-widest text-faint">{{ t('login.statusUptime') }}</dt>
                 <dd class="mt-1 flex items-center gap-1 font-mono text-[11px] text-ink">
                   <Clock :size="9" class="text-faint" />
                   {{ uptime }}
@@ -184,7 +184,7 @@ onBeforeUnmount(() => {
           </div>
 
           <p class="mt-5 font-mono text-[9px] uppercase tracking-[0.16em] text-faint">
-            Spiffo is rummaging through your save files. Politely.
+            {{ t('login.tagline') }}
           </p>
         </section>
 
@@ -194,16 +194,16 @@ onBeforeUnmount(() => {
             <div class="h-px bg-gradient-to-r from-transparent via-orange/70 to-transparent" />
             <div class="p-6 sm:p-7">
               <div class="flex items-center justify-between">
-                <p class="eyebrow text-orange/90">Admin access</p>
+                <p class="eyebrow text-orange/90">{{ t('login.adminAccess') }}</p>
                 <span class="flex h-7 w-7 items-center justify-center rounded border border-line bg-elev text-faint">
                   <LockKeyhole :size="13" />
                 </span>
               </div>
               <h2 class="mt-2 text-[24px] font-semibold tracking-[-0.025em] text-ink">
-                Back in the control room.
+                {{ t('login.heading') }}
               </h2>
               <p class="mt-1.5 text-[12px] leading-relaxed text-muted">
-                Sign in with the administrator credentials created during setup.
+                {{ t('login.signInDescription') }}
               </p>
 
               <div
@@ -218,15 +218,15 @@ onBeforeUnmount(() => {
               <form class="mt-6 space-y-4" @submit.prevent="submit">
                 <Input
                   v-model="username"
-                  label="Username"
-                  placeholder="admin"
+                  :label="t('login.username')"
+                  :placeholder="t('login.usernamePlaceholder')"
                   autocomplete="username"
                   data-autofocus
                   required
                 />
                 <Input
                   v-model="password"
-                  label="Password"
+                  :label="t('login.password')"
                   type="password"
                   placeholder="••••••••••••"
                   autocomplete="current-password"
@@ -241,11 +241,11 @@ onBeforeUnmount(() => {
                     role="status"
                   >
                     <Clock :size="11" />
-                    Retry in {{ cooldown }}s
+                    {{ t('login.retryIn', { s: cooldown }) }}
                   </span>
                   <span v-else class="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-faint">
                     <ShieldCheck :size="11" />
-                    Rate-limited · single admin
+                    {{ t('login.rateLimited') }}
                   </span>
                   <span class="font-mono text-[9px] uppercase tracking-wider text-faint">JWT / HS256</span>
                 </div>
@@ -258,7 +258,7 @@ onBeforeUnmount(() => {
                   :loading="auth.loading"
                   :disabled="cooldown > 0"
                 >
-                  {{ cooldown > 0 ? 'Locked for a moment' : 'Open panel' }}
+                  {{ cooldown > 0 ? t('login.lockedForMoment') : t('login.openPanel') }}
                   <template #trailing>
                     <ArrowRight :size="15" />
                   </template>
@@ -267,7 +267,7 @@ onBeforeUnmount(() => {
 
               <div class="mt-6 flex items-center justify-between border-t border-line/70 pt-4">
                 <span class="font-mono text-[9px] uppercase tracking-wider text-faint">
-                  Self-hosted · no telemetry
+                  {{ t('login.selfHosted') }}
                 </span>
                 <span class="font-mono text-[9px] uppercase tracking-wider text-faint">
                   v{{ version }}
@@ -277,8 +277,7 @@ onBeforeUnmount(() => {
           </div>
 
           <p class="mt-4 px-1 text-[10px] leading-relaxed text-faint">
-            First run? The setup wizard opens automatically when no administrator exists.
-            Credentials never leave this machine.
+            {{ t('login.firstRunHint') }}
           </p>
         </section>
       </div>

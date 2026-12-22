@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, type Component } from 'vue';
 import { onBeforeRouteLeave, useRoute } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import {
   AlertTriangle,
   Boxes,
@@ -53,6 +54,7 @@ const route = useRoute();
 const servers = useServersStore();
 const ui = useUiStore();
 const events = useEventsStore();
+const { t } = useI18n();
 
 const serverId = computed(() => String(route.params.id ?? ''));
 const server = computed(() => servers.current);
@@ -91,9 +93,9 @@ let validationToken = 0;
 let applyingConfig = false;
 
 const configTabs = computed<TabItem[]>(() => [
-  { value: 'ini', label: 'Server INI', count: iniFields.value.length, icon: FileCode2 },
-  { value: 'sandbox', label: 'SandboxVars', count: sandboxFields.value.length, icon: FlaskConical },
-  { value: 'raw', label: 'Raw editor', icon: Code2 },
+  { value: 'ini', label: t('config.tabIni'), count: iniFields.value.length, icon: FileCode2 },
+  { value: 'sandbox', label: t('config.tabSandbox'), count: sandboxFields.value.length, icon: FlaskConical },
+  { value: 'raw', label: t('config.tabRaw'), icon: Code2 },
 ]);
 
 const currentFields = computed(() =>
@@ -125,22 +127,36 @@ const hasChanges = computed(() => changeCount.value > 0);
 const activeDirtyKeys = computed(() => new Set(Object.keys(diff(currentFields.value, currentInitial.value))));
 const errorCount = computed(() => Object.keys(errors.value).length);
 
-const categoryMeta: Record<string, { icon: Component; description: string }> = {
-  Network: { icon: Wifi, description: 'Ports, public identity and network behaviour.' },
-  RCON: { icon: Terminal, description: 'Remote console access used by Spiffo.' },
-  Players: { icon: Users, description: 'Capacity and player-state behaviour.' },
-  PvP: { icon: Crosshair, description: 'Player-versus-player rules.' },
-  Chat: { icon: MessageSquare, description: 'Chat channels and global visibility.' },
-  Safety: { icon: Shield, description: 'Safety toggles and combat intent.' },
-  Zombies: { icon: Skull, description: 'Population, speed and toughness.' },
-  Loot: { icon: Package, description: 'Container and category spawn rates.' },
-  Time: { icon: Clock, description: 'Day length and start date.' },
-  Weather: { icon: CloudRain, description: 'Temperature, rain and fog.' },
-  Farming: { icon: Sprout, description: 'Crop speed and resilience.' },
-  Combat: { icon: Crosshair, description: 'Damage multipliers and fire.' },
-  Vehicles: { icon: Car, description: 'Vehicle use, fuel and spawns.' },
-  Other: { icon: Boxes, description: 'Uncatalogued and advanced keys from the file.' },
+const categoryMeta: Record<string, { icon: Component }> = {
+  Network: { icon: Wifi },
+  RCON: { icon: Terminal },
+  Players: { icon: Users },
+  PvP: { icon: Crosshair },
+  Chat: { icon: MessageSquare },
+  Safety: { icon: Shield },
+  Zombies: { icon: Skull },
+  Loot: { icon: Package },
+  Time: { icon: Clock },
+  Weather: { icon: CloudRain },
+  Farming: { icon: Sprout },
+  Combat: { icon: Crosshair },
+  Vehicles: { icon: Car },
+  Other: { icon: Boxes },
 };
+
+function categoryLabel(name: string): string {
+  return categoryMeta[name] ? t(`config.categories.${name}.label` as never) : name;
+}
+
+function categoryDescription(name: string): string {
+  return categoryMeta[name]
+    ? t(`config.categories.${name}.description` as never)
+    : t('config.discoveredCategoryDescription');
+}
+
+const configDescription = computed(() =>
+  t('config.description', { preset: preset.value ? t('config.presetPrefix', { preset: preset.value }) : '' }),
+);
 
 const categoryOrder = [
   'Network',
@@ -192,9 +208,10 @@ const categories = computed(() => {
   return [...map.entries()]
     .map(([name, count]) => ({
       name,
+      label: categoryLabel(name),
       count,
       icon: categoryMeta[name]?.icon ?? Layers,
-      description: categoryMeta[name]?.description ?? 'Discovered configuration keys.',
+      description: categoryDescription(name),
     }))
     .sort((a, b) => categoryRank(a.name) - categoryRank(b.name) || a.name.localeCompare(b.name));
 });
@@ -215,9 +232,10 @@ const groupedFields = computed(() => {
   return [...map.entries()]
     .map(([name, fields]) => ({
       name,
+      label: categoryLabel(name),
       fields,
       icon: categoryMeta[name]?.icon ?? Layers,
-      description: categoryMeta[name]?.description ?? 'Discovered configuration keys.',
+      description: categoryDescription(name),
     }))
     .sort((a, b) => categoryRank(a.name) - categoryRank(b.name) || a.name.localeCompare(b.name));
 });
@@ -228,7 +246,7 @@ const hiddenAdvancedCount = computed(
 );
 
 const selectedCategoryLabel = computed(() =>
-  selectedCategory.value === 'all' ? 'All visible fields' : selectedCategory.value,
+  selectedCategory.value === 'all' ? t('config.selectedAll') : categoryLabel(selectedCategory.value),
 );
 
 const iniFileName = computed(() => `${server.value?.game.serverName || 'servertest'}.ini`);
@@ -264,7 +282,7 @@ function ensureFields(file: ConfigFile): ConfigField[] {
               : 'string',
       value,
       category: 'Other',
-      description: 'Discovered in the configuration file. Edit it here or in the raw editor.',
+      description: t('config.discoveredDescription'),
       advanced: true,
     });
   }
@@ -296,7 +314,7 @@ async function loadConfig(quiet = false) {
     const config = await api.config(serverId.value);
     applyConfig(config);
   } catch (err) {
-    error.value = humanizeError(err, 'Could not load the configuration files.');
+    error.value = humanizeError(err, t('config.loadError'));
   } finally {
     loading.value = false;
     reloading.value = false;
@@ -327,11 +345,11 @@ async function validateNow(notify = false): Promise<boolean> {
     if (token !== validationToken) return true;
     errors.value = Object.fromEntries(result.errors.map((entry) => [entry.field, entry.message]));
     if (!result.valid && notify) {
-      ui.warning('Check the configuration', `${result.errors.length} field${result.errors.length === 1 ? '' : 's'} need attention before saving.`);
+      ui.warning(t('config.checkConfigTitle'), t('config.checkConfigMessage', { count: result.errors.length }, result.errors.length));
     }
     return result.valid;
   } catch (err) {
-    if (notify) ui.error('Could not validate config', humanizeError(err));
+    if (notify) ui.error(t('config.validateError'), humanizeError(err));
     return false;
   } finally {
     if (token === validationToken) validating.value = false;
@@ -369,9 +387,9 @@ watch(activeTab, async (tab, previous) => {
   if (tab === 'raw') {
     if (hasChanges.value) {
       const confirmed = await ui.confirm({
-        title: 'Open the raw editor?',
-        consequence: `You have ${changeCount.value} unsaved curated field change${changeCount.value === 1 ? '' : 's'}. Raw saves write directly to disk and reload curated fields, so those edits must be discarded first.`,
-        confirmLabel: 'Discard & open raw',
+        title: t('config.confirmOpenRawTitle'),
+        consequence: t('config.confirmOpenRawConsequence', { count: changeCount.value }, changeCount.value),
+        confirmLabel: t('config.confirmDiscardOpenRaw'),
         tone: 'warning',
       });
       if (!confirmed) {
@@ -391,9 +409,9 @@ watch(activeTab, async (tab, previous) => {
   if (previous === 'raw' && rawDirty.value) {
     const fileLabel = rawFile.value === 'ini' ? iniFileName.value : sandboxFileName.value;
     const confirmed = await ui.confirm({
-      title: 'Leave the raw editor?',
-      consequence: `Raw changes in ${fileLabel} are not saved. Keep one source of truth at a time: discarding the raw draft prevents it from silently overwriting a later curated save.`,
-      confirmLabel: 'Discard raw draft',
+      title: t('config.confirmLeaveRawTitle'),
+      consequence: t('config.confirmLeaveRawConsequence', { file: fileLabel }),
+      confirmLabel: t('config.confirmDiscardRaw'),
       tone: 'warning',
     });
     if (!confirmed) {
@@ -441,7 +459,7 @@ async function focusFirstError() {
 async function saveConfig(restart: boolean) {
   if (savingMode.value || !hasChanges.value) return;
   if (restart && !serverRunning.value) {
-    ui.warning('Server must be running', 'Start the server before using save & restart.');
+    ui.warning(t('config.serverMustRunTitle'), t('config.serverMustRunMessage'));
     return;
   }
   const valid = await validateNow(true);
@@ -451,10 +469,9 @@ async function saveConfig(restart: boolean) {
   }
   if (restart) {
     const confirmed = await ui.confirm({
-      title: `Save and restart ${server.value?.name ?? 'server'}?`,
-      consequence:
-        'The configuration is written, the world is saved, and the server restarts. Everyone online is disconnected for a short boot cycle.',
-      confirmLabel: 'Save & restart',
+      title: t('config.saveRestartTitle', { name: server.value?.name ?? t('common.server') }),
+      consequence: t('config.saveRestartConsequence'),
+      confirmLabel: t('config.saveAndRestartConfirm'),
       tone: 'warning',
     });
     if (!confirmed) return;
@@ -476,20 +493,15 @@ async function saveConfig(restart: boolean) {
       restartRequired: result.restartRequired,
       preset: preset.value,
     });
-    const labels: Record<string, string> = {
-      ini: 'Server INI',
-      sandbox: 'SandboxVars',
-    };
-    void labels;
     ui.success(
-      restart ? 'Saved · restart requested' : 'Configuration saved',
-      restart ? 'The server is applying the new configuration.' : 'Changes are on disk. Restart required to apply gameplay values.',
+      restart ? t('config.savedRestartTitle') : t('config.savedTitle'),
+      restart ? t('config.savedRestartMessage') : t('config.savedMessage'),
     );
     if (result.warnings?.length) {
-      ui.info('Save warnings', result.warnings.join(' '));
+      ui.info(t('config.saveWarningsTitle'), result.warnings.join(' '));
     }
   } catch (err) {
-    ui.error('Could not save configuration', humanizeError(err));
+    ui.error(t('config.saveFailed'), humanizeError(err));
   } finally {
     savingMode.value = null;
   }
@@ -498,51 +510,51 @@ async function saveConfig(restart: boolean) {
 async function discardChanges() {
   if (!hasChanges.value) return;
   const confirmed = await ui.confirm({
-    title: 'Discard unsaved changes?',
-    consequence: 'Fields return to the values last loaded from disk. Raw file edits are kept separately.',
-    confirmLabel: 'Discard changes',
+    title: t('config.discardTitle'),
+    consequence: t('config.discardConsequence'),
+    confirmLabel: t('config.discardConfirm'),
     tone: 'warning',
   });
   if (!confirmed) return;
   resetFriendlyDrafts();
-  ui.info('Changes discarded');
+  ui.info(t('config.discardedTitle'));
 }
 
 async function reloadConfig() {
   if (hasChanges.value) {
     const confirmed = await ui.confirm({
-      title: 'Reload from disk?',
-      consequence: 'Unsaved field edits are discarded and the friendly editor is refreshed from the server.',
-      confirmLabel: 'Reload config',
+      title: t('config.reloadTitle'),
+      consequence: t('config.reloadConsequence'),
+      confirmLabel: t('config.reloadConfirm'),
       tone: 'warning',
     });
     if (!confirmed) return;
   }
   await loadConfig(true);
-  ui.success('Configuration reloaded');
+  ui.success(t('config.reloadedTitle'));
 }
 
 async function applyRestartRequired() {
   if (!server.value) return;
   const running = serverRunning.value;
   const confirmed = await ui.confirm({
-    title: running ? `Restart ${server.value.name}?` : `Start ${server.value.name}?`,
-    consequence: running
-      ? 'The world is saved, then the server restarts. Everyone online is disconnected briefly.'
-      : 'Pending configuration changes only apply when the server boots. Start it now?',
-    confirmLabel: running ? 'Restart server' : 'Start server',
+    title: running
+      ? t('config.restartConfirmTitle', { name: server.value.name })
+      : t('config.startConfirmTitle', { name: server.value.name }),
+    consequence: running ? t('config.restartConfirmConsequence') : t('config.startConfirmConsequence'),
+    confirmLabel: running ? t('config.restartNow') : t('config.startServer'),
     tone: 'warning',
   });
   if (!confirmed) return;
   restartingNow.value = true;
   try {
     const result = await servers.act(running ? 'restart' : 'start');
-    ui.success(running ? 'Restart requested' : 'Start requested', result.message);
+    ui.success(running ? t('config.restartRequested') : t('config.startRequested'), result.message);
     if (running) {
       window.setTimeout(() => void loadConfig(true), 5000);
     }
   } catch (err) {
-    ui.error('Could not apply changes', humanizeError(err));
+    ui.error(t('config.applyFailed'), humanizeError(err));
   } finally {
     restartingNow.value = false;
   }
@@ -554,9 +566,9 @@ async function loadRaw(file: 'ini' | 'sandbox', force = false) {
   if (draft.loaded && !force) return;
   if (force && draft.content !== draft.initial) {
     const confirmed = await ui.confirm({
-      title: 'Reload raw file?',
-      consequence: 'The unsaved text in this editor is replaced with the file currently on disk.',
-      confirmLabel: 'Reload file',
+      title: t('config.reloadRawTitle'),
+      consequence: t('config.reloadRawConsequence'),
+      confirmLabel: t('config.reloadFileConfirm'),
       tone: 'warning',
     });
     if (!confirmed) return;
@@ -569,7 +581,7 @@ async function loadRaw(file: 'ini' | 'sandbox', force = false) {
     draft.initial = result.content;
     draft.loaded = true;
   } catch (err) {
-    draft.error = humanizeError(err, 'Could not load the raw file.');
+    draft.error = humanizeError(err, t('config.rawLoadFailed'));
   } finally {
     draft.loading = false;
   }
@@ -578,15 +590,14 @@ async function loadRaw(file: 'ini' | 'sandbox', force = false) {
 async function saveRaw(restart: boolean) {
   if (!rawDirty.value || savingRaw.value) return;
   if (restart && !serverRunning.value) {
-    ui.warning('Server must be running', 'Start the server before using save & restart.');
+    ui.warning(t('config.serverMustRunTitle'), t('config.serverMustRunMessage'));
     return;
   }
   if (restart) {
     const confirmed = await ui.confirm({
-      title: `Save raw ${rawFile.value} and restart?`,
-      consequence:
-        'The file is written verbatim, the world is saved, and the server restarts. A syntax error can stop the server from booting.',
-      confirmLabel: 'Save & restart',
+      title: t('config.rawRestartTitle', { file: rawFile.value }),
+      consequence: t('config.rawRestartConsequence'),
+      confirmLabel: t('config.saveAndRestartConfirm'),
       tone: 'warning',
     });
     if (!confirmed) return;
@@ -599,20 +610,20 @@ async function saveRaw(restart: boolean) {
     restartRequired.value = result.restartRequired;
     if (!hasChanges.value) await loadConfig(true);
     ui.success(
-      restart ? 'Raw file saved · restarting' : 'Raw file saved',
-      restart ? 'The server is applying the raw configuration.' : 'Restart required to apply the change.',
+      restart ? t('config.rawSavedRestartTitle') : t('config.rawSavedTitle'),
+      restart ? t('config.rawSavedRestartMessage') : t('config.rawSavedMessage'),
     );
     if (restart) {
       try {
         const response = await servers.act('restart');
-        ui.success('Restart requested', response.message);
+        ui.success(t('config.restartRequested'), response.message);
       } catch (err) {
-        ui.error('Saved, but restart failed', humanizeError(err));
+        ui.error(t('config.restartFailed'), humanizeError(err));
       }
     }
   } catch (err) {
-    rawDraft.value.error = humanizeError(err, 'Could not save the raw file.');
-    ui.error('Raw save failed', rawDraft.value.error);
+    rawDraft.value.error = humanizeError(err, t('config.rawSaveFailedMessage'));
+    ui.error(t('config.rawSaveFailed'), rawDraft.value.error);
   } finally {
     savingRaw.value = false;
   }
@@ -666,12 +677,12 @@ watch(
 onBeforeRouteLeave(async (to) => {
   if (!browserDirty.value || to.name === 'login') return true;
   const message = hasChanges.value
-    ? `${changeCount.value} curated field change${changeCount.value === 1 ? '' : 's'} are not saved.`
-    : `Raw edits in ${rawFileName.value} are not saved.`;
+    ? t('config.leaveCurated', { count: changeCount.value }, changeCount.value)
+    : t('config.leaveRaw', { file: rawFileName.value });
   return await ui.confirm({
-    title: 'Leave configuration?',
-    consequence: `${message} Leaving now discards them.`,
-    confirmLabel: 'Discard & leave',
+    title: t('config.leaveTitle'),
+    consequence: t('config.leaveConsequence', { message }),
+    confirmLabel: t('config.discardLeave'),
     tone: 'warning',
   });
 });
@@ -686,18 +697,18 @@ onBeforeUnmount(() => {
 <template>
   <div :class="hasChanges || rawDirty ? 'pb-24' : ''">
     <PageHeader
-      eyebrow="Configuration matrix"
-      title="Configuration"
-      :description="`Friendly fields for every INI and SandboxVars key. ${preset ? `Preset: ${preset}. ` : ''}Restart-required changes are flagged before you save.`"
+      :eyebrow="t('config.eyebrow')"
+      :title="t('config.title')"
+      :description="configDescription"
     >
       <template #actions>
         <Button variant="ghost" size="sm" :loading="reloading" @click="reloadConfig">
           <template #icon><RefreshCw :size="13" /></template>
-          Reload
+          {{ t('config.reload') }}
         </Button>
         <Button variant="secondary" size="sm" @click="activeTab = 'raw'">
           <template #icon><Code2 :size="13" /></template>
-          Raw editor
+          {{ t('config.rawEditor') }}
         </Button>
       </template>
     </PageHeader>
@@ -711,15 +722,15 @@ onBeforeUnmount(() => {
       <div class="flex items-start gap-2.5">
         <RotateCw :size="15" class="mt-0.5 shrink-0 text-amber" />
         <div>
-          <p class="text-[12px] font-semibold text-ink">Restart required to apply changes</p>
+          <p class="text-[12px] font-semibold text-ink">{{ t('config.restartTitle') }}</p>
           <p class="mt-0.5 text-[11px] text-muted">
-            Values are written to disk. The running server keeps its old configuration until it boots again.
+            {{ t('config.restartDescription') }}
           </p>
         </div>
       </div>
       <Button variant="primary" size="sm" :loading="restartingNow" @click="applyRestartRequired">
         <template #icon><RotateCw :size="12" /></template>
-        {{ serverRunning ? 'Restart now' : 'Start server' }}
+        {{ serverRunning ? t('config.restartNow') : t('config.startServer') }}
       </Button>
     </div>
 
@@ -732,10 +743,10 @@ onBeforeUnmount(() => {
         <AlertTriangle :size="13" />
         {{ error }}
       </p>
-      <Button variant="ghost" size="sm" @click="loadConfig()">Try again</Button>
+      <Button variant="ghost" size="sm" @click="loadConfig()">{{ t('common.tryAgain') }}</Button>
     </div>
 
-    <Tabs v-model="activeTab" :tabs="configTabs" aria-label="Configuration files" />
+    <Tabs v-model="activeTab" :tabs="configTabs" :aria-label="t('config.tabsLabel')" />
 
     <!-- Friendly editor -->
     <div v-if="activeTab !== 'raw'" class="mt-4">
@@ -743,9 +754,9 @@ onBeforeUnmount(() => {
         <div class="flex min-w-0 items-center gap-2 font-mono text-[9px] uppercase tracking-wider text-faint">
           <FileCode2 :size="11" class="text-orange" />
           <span class="truncate normal-case tracking-normal">{{ currentFile.path }}</span>
-          <CopyButton :value="currentFile.path" label="config path" />
+          <CopyButton :value="currentFile.path" :label="t('config.configPath')" />
           <span class="hidden h-3 w-px bg-line sm:block" />
-          <span class="hidden sm:inline">{{ visibleFields.length }} / {{ currentFields.length }} fields</span>
+          <span class="hidden sm:inline">{{ t('config.fieldsCount', { visible: visibleFields.length, total: currentFields.length }) }}</span>
           <span v-if="preset" class="hidden rounded border border-violet/20 bg-violet/[0.06] px-1 py-0.5 text-[8px] text-violet sm:inline">
             {{ preset }}
           </span>
@@ -757,22 +768,22 @@ onBeforeUnmount(() => {
               v-model="searchTerm"
               type="text"
               data-search-input
-              placeholder="Search keys, labels, help…"
-              aria-label="Search configuration fields"
+              :placeholder="t('config.searchPlaceholder')"
+              :aria-label="t('config.searchLabel')"
               class="h-8 w-full rounded border border-line bg-panel pl-8 pr-7 text-[11.5px] text-ink outline-none placeholder:text-faint focus:border-linehi focus:ring-1 focus:ring-orange/30"
             />
             <button
               v-if="searchTerm"
               type="button"
               class="absolute right-1.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-faint hover:text-ink"
-              aria-label="Clear config search"
+              :aria-label="t('config.clearSearch')"
               @click="searchTerm = ''"
             >
               <X :size="11" />
             </button>
           </div>
           <div class="flex items-center gap-2 rounded border border-line bg-panel px-2.5 py-1">
-            <Toggle v-model="showAdvanced" label="Advanced" aria-label="Show advanced fields" />
+            <Toggle v-model="showAdvanced" :label="t('config.advanced')" :aria-label="t('config.showAdvanced')" />
             <span v-if="!showAdvanced && hiddenAdvancedCount" class="font-mono text-[9px] text-faint">
               +{{ hiddenAdvancedCount }}
             </span>
@@ -788,7 +799,7 @@ onBeforeUnmount(() => {
           :class="selectedCategory === 'all' ? 'border-orange/35 bg-orange/[0.08] text-orange' : 'border-line bg-panel text-faint'"
           @click="selectedCategory = 'all'"
         >
-          All · {{ visibleBaseFields.length }}/{{ currentFields.length }}
+          {{ t('config.allWithCount', { visible: visibleBaseFields.length, total: currentFields.length }) }}
         </button>
         <button
           v-for="category in categories"
@@ -799,7 +810,7 @@ onBeforeUnmount(() => {
           @click="selectedCategory = category.name"
         >
           <component :is="category.icon" :size="10" />
-          {{ category.name }}
+          {{ category.label }}
           <span>{{ category.count }}</span>
         </button>
       </div>
@@ -810,8 +821,8 @@ onBeforeUnmount(() => {
           <div class="sticky top-[72px] space-y-3">
             <div class="overflow-hidden rounded-lg border border-line bg-panel shadow-card">
               <div class="flex items-center justify-between border-b border-line px-3 py-2.5">
-                <p class="font-mono text-[9px] uppercase tracking-[0.15em] text-faint">Visible categories</p>
-                <span class="font-mono text-[9px] text-faint">{{ currentFields.length }} keys</span>
+                <p class="font-mono text-[9px] uppercase tracking-[0.15em] text-faint">{{ t('config.visibleCategories') }}</p>
+                <span class="font-mono text-[9px] text-faint">{{ t('config.keysCount', { count: currentFields.length }) }}</span>
               </div>
               <div class="p-1.5">
                 <button
@@ -821,7 +832,7 @@ onBeforeUnmount(() => {
                   @click="selectedCategory = 'all'"
                 >
                   <Layers :size="12" class="shrink-0" />
-                  <span class="flex-1">All visible</span>
+                  <span class="flex-1">{{ t('config.allVisible') }}</span>
                   <span class="font-mono text-[9px] text-faint">{{ visibleBaseFields.length }} / {{ currentFields.length }}</span>
                 </button>
                 <button
@@ -833,27 +844,26 @@ onBeforeUnmount(() => {
                   @click="selectedCategory = category.name"
                 >
                   <component :is="category.icon" :size="12" class="shrink-0" />
-                  <span class="flex-1 truncate">{{ category.name }}</span>
+                  <span class="flex-1 truncate">{{ category.label }}</span>
                   <span class="font-mono text-[9px] text-faint">{{ category.count }}</span>
                 </button>
               </div>
             </div>
 
             <div class="rounded-lg border border-line bg-panel/70 p-3">
-              <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">File on disk</p>
+              <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">{{ t('config.fileOnDisk') }}</p>
               <p class="mt-1.5 break-all font-mono text-[9px] leading-relaxed text-muted">{{ currentFile.path }}</p>
               <div class="mt-2.5 flex items-center justify-between border-t border-line/60 pt-2">
-                <span class="font-mono text-[8px] uppercase tracking-wider text-faint">Key coverage</span>
+                <span class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('config.keyCoverage') }}</span>
                 <span class="font-mono text-[9px]" :class="errorCount ? 'text-red' : 'text-lime'">
-                  {{ errorCount ? `${errorCount} error${errorCount === 1 ? '' : 's'}` : 'all editable' }}
+                  {{ errorCount ? t('common.errors', { count: errorCount }, errorCount) : t('config.allEditable') }}
                 </span>
               </div>
             </div>
 
             <div v-if="!showAdvanced && hiddenAdvancedCount" class="rounded border border-line bg-panel/50 p-3">
               <p class="text-[10px] leading-relaxed text-faint">
-                {{ hiddenAdvancedCount }} advanced field{{ hiddenAdvancedCount === 1 ? '' : 's' }} hidden.
-                They stay editable — flip the Advanced toggle above.
+                {{ t('config.hiddenAdvanced', { count: hiddenAdvancedCount }, hiddenAdvancedCount) }}
               </p>
             </div>
           </div>
@@ -867,16 +877,16 @@ onBeforeUnmount(() => {
 
           <div v-else-if="!visibleFields.length" class="rounded-lg border border-dashed border-line bg-panel/40">
             <EmptyState
-              title="No fields match"
+              :title="t('config.noFieldsTitle')"
               :description="
                 term
-                  ? 'Try a different key, label or category. Advanced fields are included in search.'
-                  : 'No fields are available in this category with the current filters.'
+                  ? t('config.noFieldsSearchDescription')
+                  : t('config.noFieldsCategoryDescription')
               "
               :icon="Search"
             >
               <Button variant="ghost" size="sm" @click="searchTerm = ''; selectedCategory = 'all'">
-                Reset filters
+                {{ t('config.resetFilters') }}
               </Button>
             </EmptyState>
           </div>
@@ -886,12 +896,12 @@ onBeforeUnmount(() => {
               <p class="font-mono text-[9px] uppercase tracking-[0.15em] text-faint">
                 {{ selectedCategoryLabel }}
                 <span class="text-linehi">/</span>
-                {{ visibleFields.length }} of {{ currentFields.length }} fields
-                <span v-if="term" class="ml-1 text-orange">· search active</span>
+                {{ t('config.fieldsShown', { visible: visibleFields.length, total: currentFields.length }) }}
+                <span v-if="term" class="ml-1 text-orange">{{ t('config.searchActive') }}</span>
               </p>
               <span class="hidden items-center gap-1 font-mono text-[9px] text-faint sm:flex">
                 <span class="h-1.5 w-1.5 rounded-full bg-orange" />
-                changes marked orange
+                {{ t('config.changesOrange') }}
               </span>
             </div>
 
@@ -899,13 +909,13 @@ onBeforeUnmount(() => {
               v-for="group in groupedFields"
               :key="group.name"
               flush
-              :title="group.name"
+              :title="group.label"
               :description="group.description"
               :icon="group.icon"
             >
               <template #actions>
                 <span class="font-mono text-[9px] uppercase tracking-wider text-faint">
-                  {{ group.fields.length }} field{{ group.fields.length === 1 ? '' : 's' }}
+                  {{ t('config.fieldCount', { count: group.fields.length }, group.fields.length) }}
                 </span>
               </template>
               <div class="divide-y divide-line/50">
@@ -922,7 +932,7 @@ onBeforeUnmount(() => {
             </Panel>
 
             <p class="px-1 font-mono text-[9px] uppercase leading-relaxed tracking-wider text-faint">
-              Every key in the file is represented. Unknown keys live under Other and are marked advanced.
+              {{ t('config.everyKeyNote') }}
             </p>
           </div>
         </div>
@@ -948,26 +958,26 @@ onBeforeUnmount(() => {
           </div>
           <div class="flex items-center gap-2">
             <span class="font-mono text-[9px] uppercase tracking-wider" :class="rawDirty ? 'text-amber' : 'text-faint'">
-              {{ rawDirty ? 'unsaved' : 'saved' }}
+              {{ rawDirty ? t('config.unsaved') : t('config.saved') }}
             </span>
-            <span class="font-mono text-[9px] text-faint">{{ rawDraft.content.split('\n').length }} lines</span>
-            <IconButton label="Reload raw file" size="sm" variant="outline" :disabled="rawDraft.loading" @click="loadRaw(rawFile, true)">
+            <span class="font-mono text-[9px] text-faint">{{ t('config.linesCount', { count: rawDraft.content.split('\n').length }) }}</span>
+            <IconButton :label="t('config.reloadRawFile')" size="sm" variant="outline" :disabled="rawDraft.loading" @click="loadRaw(rawFile, true)">
               <RefreshCw />
             </IconButton>
             <Button variant="secondary" size="sm" :loading="savingRaw" :disabled="!rawDirty" @click="saveRaw(false)">
               <template #icon><Save :size="12" /></template>
-              Save raw
+              {{ t('config.saveRaw') }}
             </Button>
             <Button
               variant="primary"
               size="sm"
               :loading="savingRaw"
               :disabled="!rawDirty || !serverRunning"
-              :title="!serverRunning ? 'Start the server to use save & restart' : undefined"
+              :title="!serverRunning ? t('config.serverMustRunMessage') : undefined"
               @click="saveRaw(true)"
             >
               <template #icon><RotateCw :size="12" /></template>
-              Save & restart
+              {{ t('config.saveAndRestart') }}
             </Button>
           </div>
         </div>
@@ -976,9 +986,9 @@ onBeforeUnmount(() => {
           <span class="flex min-w-0 items-center gap-1.5">
             <FileCode2 :size="10" />
             <span class="truncate normal-case tracking-normal">{{ rawFile === 'ini' ? iniPath : sandboxPath }}</span>
-            <CopyButton :value="rawFile === 'ini' ? iniPath : sandboxPath" label="raw file path" />
+            <CopyButton :value="rawFile === 'ini' ? iniPath : sandboxPath" :label="t('config.rawFilePath')" />
           </span>
-          <span>verbatim write · comments preserved by the backend</span>
+          <span>{{ t('config.verbatimWrite') }}</span>
         </div>
 
         <div v-if="rawDraft.error" class="flex items-center gap-2 border-b border-red/20 bg-red/[0.05] px-3 py-2 text-[11px] text-red">
@@ -993,7 +1003,7 @@ onBeforeUnmount(() => {
           <CodeEditor
             v-else
             v-model="rawContent"
-            :aria-label="`Raw ${rawFile === 'ini' ? 'INI' : 'SandboxVars'} file`"
+            :aria-label="rawFile === 'ini' ? t('config.rawEditorAriaIni') : t('config.rawEditorAriaSandbox')"
           />
         </div>
       </div>
@@ -1001,9 +1011,7 @@ onBeforeUnmount(() => {
       <div class="mt-3 flex flex-wrap items-start gap-2 rounded-md border border-amber/15 bg-amber/[0.035] px-3 py-2.5">
         <AlertTriangle :size="12" class="mt-0.5 shrink-0 text-amber/70" />
         <p class="max-w-3xl text-[10.5px] leading-relaxed text-muted">
-          Raw saves write exactly what you see. The friendly editor and raw editor are separate
-          workflows: after a raw save, reload the configuration to sync curated fields. A malformed
-          file can prevent the server from booting.
+          {{ t('config.rawWarning') }}
         </p>
       </div>
     </div>
@@ -1026,22 +1034,22 @@ onBeforeUnmount(() => {
           <div class="min-w-0 flex-1">
             <p class="text-[11.5px] font-medium text-ink">
               <template v-if="activeTab === 'raw'">
-                Unsaved raw edits · {{ rawFileName }}
+                {{ t('config.unsavedRawEdits', { file: rawFileName }) }}
               </template>
               <template v-else>
-                {{ changeCount }} unsaved change{{ changeCount === 1 ? '' : 's' }}
+                {{ t('config.unsavedChangesCount', { count: changeCount }, changeCount) }}
               </template>
             </p>
             <p class="mt-0.5 font-mono text-[9px] uppercase tracking-wider" :class="errorCount ? 'text-red' : 'text-faint'">
-              <template v-if="activeTab === 'raw'">saving reloads curated fields if no field edits are pending</template>
-              <template v-else-if="errorCount">{{ errorCount }} validation error{{ errorCount === 1 ? '' : 's' }} · fix before saving</template>
-              <template v-else>restart required to apply gameplay values</template>
+              <template v-if="activeTab === 'raw'">{{ t('config.rawSaveNote') }}</template>
+              <template v-else-if="errorCount">{{ t('config.validationErrors', { count: errorCount }, errorCount) }}</template>
+              <template v-else>{{ t('config.restartRequiredNote') }}</template>
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <template v-if="activeTab === 'raw'">
-              <Button variant="ghost" size="sm" :disabled="savingRaw" @click="loadRaw(rawFile, true)">Discard</Button>
-              <Button variant="secondary" size="sm" :loading="savingRaw" @click="saveRaw(false)">Save raw</Button>
+              <Button variant="ghost" size="sm" :disabled="savingRaw" @click="loadRaw(rawFile, true)">{{ t('common.discard') }}</Button>
+              <Button variant="secondary" size="sm" :loading="savingRaw" @click="saveRaw(false)">{{ t('config.saveRaw') }}</Button>
               <Button
                 variant="primary"
                 size="sm"
@@ -1050,25 +1058,25 @@ onBeforeUnmount(() => {
                 @click="saveRaw(true)"
               >
                 <template #icon><RotateCw :size="12" /></template>
-                Save & restart
+                {{ t('config.saveAndRestart') }}
               </Button>
             </template>
             <template v-else>
-              <Button variant="ghost" size="sm" :disabled="savingMode !== null" @click="discardChanges">Discard</Button>
+              <Button variant="ghost" size="sm" :disabled="savingMode !== null" @click="discardChanges">{{ t('common.discard') }}</Button>
               <Button variant="secondary" size="sm" :loading="savingMode === 'save'" :disabled="savingMode !== null" @click="saveConfig(false)">
                 <template #icon><Save :size="12" /></template>
-                Save
+                {{ t('common.save') }}
               </Button>
               <Button
                 variant="primary"
                 size="sm"
                 :loading="savingMode === 'restart'"
                 :disabled="savingMode !== null || !serverRunning"
-                :title="!serverRunning ? 'Start the server to use save & restart' : undefined"
+                :title="!serverRunning ? t('config.serverMustRunMessage') : undefined"
                 @click="saveConfig(true)"
               >
                 <template #icon><RotateCw :size="12" /></template>
-                Save & restart
+                {{ t('config.saveAndRestart') }}
               </Button>
             </template>
           </div>

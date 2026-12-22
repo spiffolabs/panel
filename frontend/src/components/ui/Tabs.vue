@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import type { TabItem } from './types';
 
 const props = withDefaults(
@@ -8,8 +9,10 @@ const props = withDefaults(
     tabs: TabItem[];
     ariaLabel?: string;
   }>(),
-  { ariaLabel: 'Tabs' },
+  { ariaLabel: undefined },
 );
+
+const { t } = useI18n();
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
 const tabRefs = ref<HTMLButtonElement[]>([]);
@@ -44,7 +47,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
 </script>
 
 <template>
-  <div class="flex min-w-0 items-center gap-1 overflow-x-auto border-b border-line" role="tablist" :aria-label="ariaLabel">
+  <div class="flex min-w-0 items-center gap-1 overflow-x-auto border-b border-line" role="tablist" :aria-label="ariaLabel ?? t('ui.tabs.defaultLabel')">
     <button
       v-for="(tab, index) in tabs"
       :key="tab.value"

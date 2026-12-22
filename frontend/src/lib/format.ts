@@ -1,6 +1,12 @@
 import { getDisplayTimezone } from '@/lib/timezone';
+import { getLocale, i18n } from '@/i18n';
 
-const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
+const t = i18n.global.t;
+const BYTE_UNIT_KEYS = ['units.byte', 'units.kb', 'units.mb', 'units.gb', 'units.tb'] as const;
+
+function intlLocale(): string {
+  return getLocale() === 'ru' ? 'ru-RU' : 'en-US';
+}
 
 function timeZoneOption(): { timeZone?: string } {
   const timeZone = getDisplayTimezone();
@@ -9,21 +15,21 @@ function timeZoneOption(): { timeZone?: string } {
 
 export function formatBytes(bytes: number | null | undefined, digits = 1): string {
   if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return '—';
-  if (bytes <= 0) return '0 B';
-  const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), BYTE_UNITS.length - 1);
+  if (bytes <= 0) return `0 ${t('units.byte')}`;
+  const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), BYTE_UNIT_KEYS.length - 1);
   const value = bytes / 1024 ** exponent;
   const decimals = value >= 100 || exponent === 0 ? 0 : digits;
-  return `${value.toFixed(decimals)} ${BYTE_UNITS[exponent]}`;
+  return `${value.toFixed(decimals)} ${t(BYTE_UNIT_KEYS[exponent])}`;
 }
 
 export function formatNumber(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '—';
-  return new Intl.NumberFormat('en-US').format(value);
+  return new Intl.NumberFormat(intlLocale()).format(value);
 }
 
 export function formatCompact(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '—';
-  return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+  return new Intl.NumberFormat(intlLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(value);
 }
 
 export function formatPercent(value: number | null | undefined, digits = 0): string {
@@ -33,13 +39,13 @@ export function formatPercent(value: number | null | undefined, digits = 0): str
 
 export function formatDuration(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds < 0) return '—';
-  if (seconds < 60) return `${Math.round(seconds)}s`;
+  if (seconds < 60) return t('time.secondsShort', { n: Math.round(seconds) });
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  if (days > 0) return `${days}d ${hours}h`;
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  return `${minutes}m`;
+  if (days > 0) return t('time.daysHours', { d: days, h: hours });
+  if (hours > 0) return t('time.hoursMinutes', { h: hours, m: minutes });
+  return t('time.minutesOnly', { m: minutes });
 }
 
 export function formatUptime(seconds: number | null | undefined): string {
@@ -47,43 +53,46 @@ export function formatUptime(seconds: number | null | undefined): string {
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  if (days > 0) return `${days}d ${String(hours).padStart(2, '0')}h`;
-  return `${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m`;
+  if (days > 0) return t('time.daysHoursPadded', { d: days, h: String(hours).padStart(2, '0') });
+  return t('time.hoursMinutesPadded', {
+    h: String(hours).padStart(2, '0'),
+    m: String(minutes).padStart(2, '0'),
+  });
 }
 
 export function formatPlaytime(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds <= 0) return '—';
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  if (hours >= 100) return `${formatNumber(hours)}h`;
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  return `${minutes}m`;
+  if (hours >= 100) return t('time.hoursOnly', { h: formatNumber(hours) });
+  if (hours > 0) return t('time.hoursMinutes', { h: hours, m: minutes });
+  return t('time.minutesOnly', { m: minutes });
 }
 
 export function formatRelative(input: string | Date | null | undefined): string {
-  if (!input) return 'Never';
+  if (!input) return t('common.never');
   const date = input instanceof Date ? input : new Date(input);
-  if (Number.isNaN(date.getTime())) return 'Unknown';
+  if (Number.isNaN(date.getTime())) return t('common.unknown');
   const diff = Math.round((Date.now() - date.getTime()) / 1000);
   if (diff < 0) {
     const future = Math.abs(diff);
-    if (future < 90) return 'in a moment';
-    if (future < 3600) return `in ${Math.round(future / 60)}m`;
-    if (future < 86400) return `in ${Math.round(future / 3600)}h`;
-    return `in ${Math.round(future / 86400)}d`;
+    if (future < 90) return t('time.inAMoment');
+    if (future < 3600) return t('time.inMinutes', { n: Math.round(future / 60) });
+    if (future < 86400) return t('time.inHours', { n: Math.round(future / 3600) });
+    return t('time.inDays', { n: Math.round(future / 86400) });
   }
-  if (diff < 45) return 'just now';
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  if (diff < 86400 * 7) return `${Math.floor(diff / 86400)}d ago`;
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', ...timeZoneOption() }).format(date);
+  if (diff < 45) return t('time.justNow');
+  if (diff < 3600) return t('time.minutesAgo', { n: Math.floor(diff / 60) });
+  if (diff < 86400) return t('time.hoursAgo', { n: Math.floor(diff / 3600) });
+  if (diff < 86400 * 7) return t('time.daysAgo', { n: Math.floor(diff / 86400) });
+  return new Intl.DateTimeFormat(intlLocale(), { month: 'short', day: 'numeric', ...timeZoneOption() }).format(date);
 }
 
 export function formatDate(input: string | Date | null | undefined): string {
   if (!input) return '—';
   const date = input instanceof Date ? input : new Date(input);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(intlLocale(), {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
@@ -97,7 +106,7 @@ export function formatDateFull(input: string | Date | null | undefined): string 
   if (!input) return '—';
   const date = input instanceof Date ? input : new Date(input);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(intlLocale(), {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -113,7 +122,7 @@ export function formatClock(input: string | Date | null | undefined): string {
   if (!input) return '--:--:--';
   const date = input instanceof Date ? input : new Date(input);
   if (Number.isNaN(date.getTime())) return '--:--:--';
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(intlLocale(), {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -124,7 +133,7 @@ export function formatClock(input: string | Date | null | undefined): string {
 
 export function formatSchedule(dailyAt: string | null | undefined): string {
   if (!dailyAt) return '—';
-  return `${dailyAt} UTC`;
+  return t('time.utcSuffix', { time: dailyAt });
 }
 
 export function capitalize(value: string): string {

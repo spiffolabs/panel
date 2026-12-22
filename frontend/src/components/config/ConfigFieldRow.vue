@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { AlertCircle, Plus, X } from 'lucide-vue-next';
 import Input from '@/components/ui/Input.vue';
 import Select from '@/components/ui/Select.vue';
@@ -18,6 +19,7 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{ update: [value: ConfigValue] }>();
+const { t } = useI18n();
 
 const listInput = ref('');
 
@@ -90,9 +92,9 @@ const enumOptions = computed(() =>
           {{ field.label }}
         </p>
         <span v-if="field.advanced" class="rounded border border-line px-1 font-mono text-[8px] uppercase tracking-wider text-faint">
-          advanced
+          {{ t('config.advancedBadge') }}
         </span>
-        <span v-if="dirty" class="h-1.5 w-1.5 rounded-full bg-orange shadow-[0_0_5px_rgba(255,107,44,0.7)]" title="Unsaved change" />
+        <span v-if="dirty" class="h-1.5 w-1.5 rounded-full bg-orange shadow-[0_0_5px_rgba(255,107,44,0.7)]" :title="t('config.unsavedChangeTitle')" />
       </div>
       <p v-if="field.description" class="mt-1 max-w-xl text-[11px] leading-relaxed text-muted">
         {{ field.description }}
@@ -115,7 +117,7 @@ const enumOptions = computed(() =>
           @update:model-value="(value) => emit('update', value)"
         />
         <span class="ml-2 font-mono text-[10px] uppercase tracking-wider" :class="field.value ? 'text-lime' : 'text-faint'">
-          {{ field.value ? 'enabled' : 'disabled' }}
+          {{ field.value ? t('config.enabledLabel') : t('config.disabledLabel') }}
         </span>
       </div>
 
@@ -148,7 +150,7 @@ const enumOptions = computed(() =>
           :step="numberStep"
           :disabled="disabled"
           class="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-line accent-orange disabled:cursor-not-allowed disabled:opacity-50"
-          :aria-label="`${field.label} slider`"
+          :aria-label="t('config.sliderAria', { label: field.label })"
           @input="setNumber(($event.target as HTMLInputElement).value)"
         />
       </div>
@@ -175,7 +177,7 @@ const enumOptions = computed(() =>
             <button
               type="button"
               class="shrink-0 text-faint transition-colors hover:text-red"
-              :aria-label="`Remove ${item}`"
+              :aria-label="t('config.removeItemAria', { item })"
               @click="removeListItem(index)"
             >
               <X :size="10" />
@@ -187,9 +189,9 @@ const enumOptions = computed(() =>
             v-model="listInput"
             type="text"
             :disabled="disabled"
-            placeholder="Add value and press Enter"
+            :placeholder="t('config.addValuePlaceholder')"
             class="h-7 min-w-0 flex-1 rounded border border-line bg-panel px-2 font-mono text-[10.5px] text-ink outline-none placeholder:text-faint focus:border-linehi"
-            :aria-label="`Add value to ${field.label}`"
+            :aria-label="t('config.addValueAria', { label: field.label })"
             @keydown.enter.prevent="addListItem"
             @keydown="(event) => { if (event.key === ',' || event.key === ';') { event.preventDefault(); addListItem(); } }"
           />
@@ -197,14 +199,14 @@ const enumOptions = computed(() =>
             type="button"
             class="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-line bg-panel text-muted transition-colors hover:text-orange disabled:opacity-40"
             :disabled="disabled || !listInput.trim()"
-            aria-label="Add list value"
+            :aria-label="t('config.addListValue')"
             @click="addListItem"
           >
             <Plus :size="12" />
           </button>
         </div>
         <p class="mt-1.5 font-mono text-[8px] uppercase tracking-wider text-faint">
-          Delimiter: {{ listDelimiter === ';' ? 'semicolon' : 'comma' }} · {{ listItems.length }} values
+          {{ t('config.listDelimiter', { delimiter: listDelimiter === ';' ? t('config.delimiterSemicolon') : t('config.delimiterComma'), count: listItems.length }) }}
         </p>
       </div>
 

@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { api, humanizeError, isAbortError } from '@/lib/api';
 import { getStoredServerId, setStoredServerId } from '@/lib/session';
+import { i18n } from '@/i18n';
 import type {
   ActionResponse,
   CreateServer,
@@ -11,6 +12,8 @@ import type {
   Stats,
   UpdateServer,
 } from '@/types/api';
+
+const t = i18n.global.t;
 
 export const useServersStore = defineStore('servers', () => {
   const items = ref<Server[]>([]);
@@ -69,7 +72,7 @@ export const useServersStore = defineStore('servers', () => {
       return items.value;
     } catch (err) {
       if (isAbortError(err)) return items.value;
-      if (request === listGeneration) error.value = humanizeError(err, 'Could not load servers.');
+      if (request === listGeneration) error.value = humanizeError(err, t('stores.servers.loadServers'));
       throw err;
     } finally {
       if (request === listGeneration) loading.value = false;
@@ -93,7 +96,7 @@ export const useServersStore = defineStore('servers', () => {
       if (isAbortError(err)) return;
       if (request !== detailGeneration || currentId.value !== id) return;
       if (!quiet) {
-        error.value = humanizeError(err, 'Could not load the server.');
+        error.value = humanizeError(err, t('stores.servers.loadServer'));
         throw err;
       }
     } finally {
@@ -125,7 +128,7 @@ export const useServersStore = defineStore('servers', () => {
 
   async function act(action: ServerAction): Promise<ActionResponse> {
     const id = currentId.value;
-    if (!id) throw new Error('No server selected.');
+    if (!id) throw new Error(t('stores.servers.noServerSelected'));
     actionLoading.value = action;
     error.value = '';
     try {
@@ -134,7 +137,7 @@ export const useServersStore = defineStore('servers', () => {
       if (currentId.value === id) await loadDetail(id, true);
       return response;
     } catch (err) {
-      error.value = humanizeError(err, `Could not ${action} the server.`);
+      error.value = humanizeError(err, t('stores.servers.actionFallback', { action: t(`stores.servers.actionNames.${action}` as never) }));
       throw err;
     } finally {
       actionLoading.value = null;

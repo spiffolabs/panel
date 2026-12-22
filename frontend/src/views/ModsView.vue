@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import {
   AlertTriangle,
   ArrowDown,
@@ -42,6 +43,7 @@ const router = useRouter();
 const servers = useServersStore();
 const ui = useUiStore();
 const events = useEventsStore();
+const { t } = useI18n();
 
 const serverId = computed(() => String(route.params.id ?? ''));
 const server = computed(() => servers.current);
@@ -78,10 +80,10 @@ const serverRunning = computed(() => server.value?.status === 'running');
 const totalSize = computed(() => mods.value.reduce((sum, mod) => sum + (mod.sizeBytes ?? 0), 0));
 const installedIds = computed(() => new Set(mods.value.map((mod) => mod.workshopId)));
 
-const addTabs: TabItem[] = [
-  { value: 'ids', label: 'Workshop IDs', icon: Plus },
-  { value: 'search', label: 'Search Steam', icon: Search, count: searchTotal.value || undefined },
-];
+const addTabs = computed<TabItem[]>(() => [
+  { value: 'ids', label: t('mods.tabIds'), icon: Plus },
+  { value: 'search', label: t('mods.tabSearch'), icon: Search, count: searchTotal.value || undefined },
+]);
 
 async function loadMods(quiet = false) {
   if (quiet) refreshing.value = true;
@@ -93,7 +95,7 @@ async function loadMods(quiet = false) {
     restartRequired.value = result.restartRequired;
     steamConfigured.value = result.steamConfigured;
   } catch (err) {
-    error.value = humanizeError(err, 'Could not load the mod list.');
+    error.value = humanizeError(err, t('mods.loadError'));
   } finally {
     loading.value = false;
     refreshing.value = false;
@@ -116,9 +118,9 @@ async function refreshMetadata() {
     const result = await api.refreshMods(serverId.value);
     mods.value = result.items.slice().sort((a, b) => a.order - b.order);
     modWarnings.value = result.warnings ?? [];
-    ui.success('Workshop metadata refreshed', `${result.updated} mod${result.updated === 1 ? '' : 's'} updated.`);
+    ui.success(t('mods.metadataRefreshed'), t('mods.metadataRefreshedMessage', { count: result.updated }, result.updated));
   } catch (err) {
-    ui.error('Could not refresh metadata', humanizeError(err));
+    ui.error(t('mods.refreshFailed'), humanizeError(err));
   } finally {
     refreshing.value = false;
   }
@@ -141,10 +143,10 @@ async function moveMod(index: number, delta: number) {
     );
     mods.value = result.items.slice().sort((a, b) => a.order - b.order);
     restartRequired.value = result.restartRequired;
-    ui.success('Load order saved', 'Restart the server to apply the new order.');
+    ui.success(t('mods.orderSaved'), t('mods.orderSavedMessage'));
   } catch (err) {
     mods.value = previous;
-    ui.error('Could not reorder mods', humanizeError(err));
+    ui.error(t('mods.reorderFailed'), humanizeError(err));
   } finally {
     reordering.value = false;
   }
@@ -164,11 +166,13 @@ async function toggleEnabled(mod: Mod, enabled: boolean) {
     mod.enabled = enabled;
     restartRequired.value = result.restartRequired || true;
     ui.success(
-      enabled ? 'Mod enabled' : 'Mod disabled',
-      `${mod.name} ${enabled ? 'added to' : 'removed from'} the active load order. Restart required.`,
+      enabled ? t('mods.modEnabled') : t('mods.modDisabled'),
+      enabled
+        ? t('mods.modEnabledMessage', { name: mod.name })
+        : t('mods.modDisabledMessage', { name: mod.name }),
     );
   } catch (err) {
-    ui.error('Could not change mod state', humanizeError(err));
+    ui.error(t('mods.toggleFailed'), humanizeError(err));
   } finally {
     pendingEnable.value = null;
   }
@@ -176,10 +180,9 @@ async function toggleEnabled(mod: Mod, enabled: boolean) {
 
 async function removeMod(mod: Mod) {
   const confirmed = await ui.confirm({
-    title: `Remove ${mod.name}?`,
-    consequence:
-      'The workshop subscription and active mod entry are removed from the server configuration. The world may fail to load if the mod added items or buildings. A restart is required.',
-    confirmLabel: 'Remove mod',
+    title: t('mods.removeTitle', { name: mod.name }),
+    consequence: t('mods.removeConsequence'),
+    confirmLabel: t('mods.removeConfirm'),
     tone: 'danger',
   });
   if (!confirmed) return;
@@ -188,9 +191,9 @@ async function removeMod(mod: Mod) {
     const result = await api.removeMod(serverId.value, mod.workshopId);
     mods.value = result.items.slice().sort((a, b) => a.order - b.order);
     restartRequired.value = result.restartRequired;
-    ui.success('Mod removed', `${mod.name} is no longer subscribed. Restart required.`);
+    ui.success(t('mods.removedTitle'), t('mods.removedMessage', { name: mod.name }));
   } catch (err) {
-    ui.error('Could not remove mod', humanizeError(err));
+    ui.error(t('mods.removeFailed'), humanizeError(err));
   } finally {
     removing.value = null;
   }
@@ -200,20 +203,20 @@ async function restartServer() {
   if (restarting.value) return;
   const running = serverRunning.value;
   const confirmed = await ui.confirm({
-    title: running ? `Restart ${server.value?.name ?? 'server'}?` : `Start ${server.value?.name ?? 'server'}?`,
-    consequence: running
-      ? 'The world is saved, then the server restarts to apply mod and configuration changes. Everyone online is disconnected and reconnects automatically.'
-      : 'The server is stopped. Starting it loads the new mod configuration on boot.',
-    confirmLabel: running ? 'Restart server' : 'Start server',
+    title: running
+      ? t('mods.restartTitleConfirm', { name: server.value?.name ?? t('common.server') })
+      : t('mods.startTitleConfirm', { name: server.value?.name ?? t('common.server') }),
+    consequence: running ? t('mods.restartConsequence') : t('mods.startConsequence'),
+    confirmLabel: running ? t('mods.confirmRestart') : t('mods.confirmStart'),
     tone: 'warning',
   });
   if (!confirmed) return;
   restarting.value = true;
   try {
     const result = await servers.act(running ? 'restart' : 'start');
-    ui.success(running ? 'Restart requested' : 'Start requested', result.message);
+    ui.success(running ? t('mods.restartRequested') : t('mods.startRequested'), result.message);
   } catch (err) {
-    ui.error('Could not apply the mod changes', humanizeError(err));
+    ui.error(t('mods.applyFailed'), humanizeError(err));
   } finally {
     restarting.value = false;
   }
@@ -245,31 +248,31 @@ async function submitAdd(ids?: string[]) {
   const list = ids ?? parseIds();
   addError.value = '';
   if (!list.length) {
-    addError.value = 'Add at least one workshop ID.';
+    addError.value = t('mods.addAtLeastOne');
     return;
   }
   const invalid = list.filter((id) => !/^\d+$/.test(id));
   if (invalid.length) {
-    addError.value = `Workshop IDs are numeric. Check: ${invalid.join(', ')}`;
+    addError.value = t('mods.invalidIds', { ids: invalid.join(', ') });
     return;
   }
   adding.value = true;
   try {
     const result = await api.addMods(serverId.value, list);
     if (result.added === 0) {
-      addError.value = 'Those workshop IDs are already installed.';
+      addError.value = t('mods.alreadyInstalled');
       return;
     }
     await loadMods(true);
     restartRequired.value = result.restartRequired;
     modWarnings.value = result.warnings ?? [];
     ui.success(
-      'Mods added',
-      `${result.added} workshop entr${result.added === 1 ? 'y' : 'ies'} added. Restart required.`,
+      t('mods.modsAdded'),
+      t('mods.modsAddedMessage', { count: result.added }, result.added),
     );
     addOpen.value = false;
   } catch (err) {
-    addError.value = humanizeError(err, 'Could not add those workshop items.');
+    addError.value = humanizeError(err, t('mods.addFailed'));
   } finally {
     adding.value = false;
   }
@@ -290,7 +293,7 @@ async function runSearch() {
     searchTotal.value = result.total;
   } catch (err) {
     if (isAbortError(err)) return;
-    searchError.value = humanizeError(err, 'Steam search failed.');
+    searchError.value = humanizeError(err, t('mods.steamSearchFailed'));
   } finally {
     if (currentController === searchController) searching.value = false;
   }
@@ -342,18 +345,18 @@ onBeforeUnmount(() => {
 <template>
   <div>
     <PageHeader
-      eyebrow="Workshop load order"
-      title="Mods"
-      :description="`${mods.length} workshop mods installed · ${enabledMods.length} active · ${formatBytes(totalSize)} on disk · changes require a restart.`"
+      :eyebrow="t('mods.eyebrow')"
+      :title="t('mods.title')"
+      :description="t('mods.description', { count: mods.length, active: enabledMods.length, size: formatBytes(totalSize) })"
     >
       <template #actions>
         <Button variant="ghost" size="sm" :loading="refreshing" @click="refreshMetadata">
           <template #icon><RefreshCw :size="13" /></template>
-          Refresh metadata
+          {{ t('mods.refreshMetadata') }}
         </Button>
         <Button variant="primary" size="sm" @click="openAdd">
           <template #icon><Plus :size="13" /></template>
-          Add mods
+          {{ t('mods.addMods') }}
         </Button>
       </template>
     </PageHeader>
@@ -367,15 +370,15 @@ onBeforeUnmount(() => {
       <div class="flex items-start gap-2.5">
         <RotateCw :size="15" class="mt-0.5 shrink-0 text-amber" />
         <div>
-          <p class="text-[12px] font-semibold text-ink">Restart required to apply changes</p>
+          <p class="text-[12px] font-semibold text-ink">{{ t('mods.restartTitle') }}</p>
           <p class="mt-0.5 text-[11px] text-muted">
-            The load order was updated on disk. Project Zomboid only reads WorkshopItems and Mods at boot.
+            {{ t('mods.restartDescription') }}
           </p>
         </div>
       </div>
       <Button variant="primary" size="sm" :loading="restarting" @click="restartServer">
         <template #icon><RotateCw :size="12" /></template>
-        {{ serverRunning ? 'Restart server' : 'Start server' }}
+        {{ serverRunning ? t('mods.restartServer') : t('mods.startServer') }}
       </Button>
     </div>
 
@@ -388,9 +391,9 @@ onBeforeUnmount(() => {
       <div class="flex items-start gap-2.5">
         <AlertTriangle :size="14" class="mt-0.5 shrink-0 text-amber" />
         <div class="min-w-0 flex-1">
-          <p class="text-[11.5px] font-medium text-ink">Mod metadata warning{{ modWarnings.length === 1 ? '' : 's' }}</p>
+          <p class="text-[11.5px] font-medium text-ink">{{ t('mods.warningTitle', { count: modWarnings.length }, modWarnings.length) }}</p>
           <p class="mt-0.5 text-[10.5px] leading-relaxed text-muted">
-            The change succeeded, but some workshop IDs could not be resolved. Fallback entries are still installed.
+            {{ t('mods.warningDescription') }}
           </p>
           <ul class="mt-1.5 space-y-0.5">
             <li v-for="warning in modWarnings" :key="warning" class="font-mono text-[9.5px] leading-relaxed text-amber/90">
@@ -401,7 +404,7 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="flex h-8 w-8 shrink-0 items-center justify-center rounded text-faint hover:bg-panel2 hover:text-ink"
-          aria-label="Dismiss mod warnings"
+          :aria-label="t('mods.dismissWarnings')"
           @click="modWarnings = []"
         >
           <X :size="12" />
@@ -418,14 +421,13 @@ onBeforeUnmount(() => {
           <Wrench :size="13" />
         </div>
         <div>
-          <p class="text-[12px] font-medium text-ink">Steam metadata is offline</p>
+          <p class="text-[12px] font-medium text-ink">{{ t('mods.steamOfflineTitle') }}</p>
           <p class="mt-0.5 max-w-2xl text-[11px] leading-relaxed text-muted">
-            Add a Steam Web API key in System to fetch titles, previews and search results. Adding mods
-            by workshop ID still works — entries fall back to the ID as their name.
+            {{ t('mods.steamOfflineDescription') }}
           </p>
         </div>
       </div>
-      <Button variant="secondary" size="sm" @click="router.push('/system')">Open System</Button>
+      <Button variant="secondary" size="sm" @click="router.push('/system')">{{ t('mods.openSystem') }}</Button>
     </div>
 
     <div
@@ -437,31 +439,31 @@ onBeforeUnmount(() => {
         <AlertTriangle :size="13" />
         {{ error }}
       </p>
-      <Button variant="ghost" size="sm" @click="loadMods()">Try again</Button>
+      <Button variant="ghost" size="sm" @click="loadMods()">{{ t('common.tryAgain') }}</Button>
     </div>
 
     <!-- Summary strip -->
     <div class="mb-4 grid grid-cols-2 divide-x divide-line overflow-hidden rounded-lg border border-line bg-panel shadow-card lg:grid-cols-4">
       <div class="px-4 py-3">
-        <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">Installed</p>
+        <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">{{ t('mods.summaryInstalled') }}</p>
         <p class="mt-1 text-[15px] font-semibold text-ink">{{ formatNumber(mods.length) }}</p>
       </div>
       <div class="px-4 py-3">
-        <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">Active in load order</p>
+        <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">{{ t('mods.summaryActive') }}</p>
         <p class="mt-1 flex items-baseline gap-1 text-[15px] font-semibold text-lime">
           {{ enabledMods.length }}
           <span class="font-mono text-[9px] font-normal text-faint">/ {{ mods.length }}</span>
         </p>
       </div>
       <div class="px-4 py-3">
-        <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">Workshop size</p>
+        <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">{{ t('mods.summarySize') }}</p>
         <p class="mt-1 text-[15px] font-semibold text-ink">{{ formatBytes(totalSize) }}</p>
       </div>
       <div class="px-4 py-3">
-        <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">Steam metadata</p>
+        <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">{{ t('mods.summarySteam') }}</p>
         <p class="mt-1 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider" :class="steamConfigured ? 'text-lime' : 'text-amber'">
           <span class="h-1.5 w-1.5 rounded-full" :class="steamConfigured ? 'bg-lime' : 'bg-amber'" />
-          {{ steamConfigured ? 'connected' : 'key missing' }}
+          {{ steamConfigured ? t('mods.connected') : t('mods.keyMissing') }}
         </p>
       </div>
     </div>
@@ -481,7 +483,7 @@ onBeforeUnmount(() => {
           <img
             v-if="previewFor(mod)"
             :src="previewFor(mod) ?? ''"
-            :alt="`${mod.name} preview`"
+            :alt="mod.name"
             loading="lazy"
             class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
             @error="markPreviewFailed(mod.workshopId)"
@@ -493,7 +495,7 @@ onBeforeUnmount(() => {
               <SpiffoMark :size="42" class="opacity-60" />
               <span class="flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider">
                 <ImageOff :size="10" />
-                no steam preview
+                {{ t('mods.noPreview') }}
               </span>
             </div>
           </div>
@@ -504,7 +506,7 @@ onBeforeUnmount(() => {
               class="rounded border px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.12em] backdrop-blur"
               :class="mod.enabled ? 'border-lime/30 bg-[#0b110e]/80 text-lime' : 'border-line bg-[#0b110e]/80 text-faint'"
             >
-              {{ mod.enabled ? 'enabled' : 'disabled' }}
+              {{ mod.enabled ? t('mods.enabled') : t('mods.disabled') }}
             </span>
             <span class="rounded border border-line bg-[#0b110e]/80 px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-wider text-muted backdrop-blur">
               v{{ mod.version }}
@@ -512,7 +514,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="absolute right-3 top-3 flex items-center gap-1">
             <IconButton
-              label="Move up in load order"
+              :label="t('mods.moveUp')"
               size="sm"
               variant="outline"
               class="!h-6 !w-6 !border-linehi/70 !bg-[#0b110e]/80"
@@ -522,7 +524,7 @@ onBeforeUnmount(() => {
               <ArrowUp :size="11" />
             </IconButton>
             <IconButton
-              label="Move down in load order"
+              :label="t('mods.moveDown')"
               size="sm"
               variant="outline"
               class="!h-6 !w-6 !border-linehi/70 !bg-[#0b110e]/80"
@@ -543,7 +545,7 @@ onBeforeUnmount(() => {
             rel="noopener noreferrer"
             @click.stop
           >
-            Workshop
+            {{ t('mods.workshop') }}
             <ExternalLink :size="9" />
           </a>
         </div>
@@ -558,16 +560,16 @@ onBeforeUnmount(() => {
             </div>
             <Dropdown width="12rem">
               <template #trigger="{ toggle, open }">
-                <IconButton label="Mod actions" size="sm" class="!h-10 !w-10" :active="open" @click.stop="toggle">
+                <IconButton :label="t('mods.modActions')" size="sm" class="!h-10 !w-10" :active="open" @click.stop="toggle">
                   <span class="flex gap-0.5"><span class="h-0.5 w-0.5 rounded-full bg-current" /><span class="h-0.5 w-0.5 rounded-full bg-current" /><span class="h-0.5 w-0.5 rounded-full bg-current" /></span>
                 </IconButton>
               </template>
               <template #content>
                 <button type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-panel2 hover:text-ink" @click="refreshMetadata">
-                  <RefreshCw :size="12" /> Refresh metadata
+                  <RefreshCw :size="12" /> {{ t('mods.refreshMetadata') }}
                 </button>
                 <button type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-red hover:bg-red/10" @click="removeMod(mod)">
-                  <Trash2 :size="12" /> Remove mod
+                  <Trash2 :size="12" /> {{ t('mods.removeMod') }}
                 </button>
               </template>
             </Dropdown>
@@ -578,20 +580,20 @@ onBeforeUnmount(() => {
           <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line/60 pt-2.5 font-mono text-[9px] uppercase tracking-wider text-faint">
             <span>{{ formatBytes(mod.sizeBytes) }}</span>
             <span class="text-linehi">·</span>
-            <span>Updated {{ formatRelative(mod.updatedAt) }}</span>
+            <span>{{ t('mods.updated', { time: formatRelative(mod.updatedAt) }) }}</span>
             <span v-if="removing === mod.workshopId" class="ml-auto flex items-center gap-1 text-amber">
-              <span class="h-1 w-1 animate-pulse rounded-full bg-amber" /> removing
+              <span class="h-1 w-1 animate-pulse rounded-full bg-amber" /> {{ t('mods.removing') }}
             </span>
             <span v-else-if="pendingEnable === mod.workshopId" class="ml-auto flex items-center gap-1 text-amber">
-              <span class="h-1 w-1 animate-pulse rounded-full bg-amber" /> saving
+              <span class="h-1 w-1 animate-pulse rounded-full bg-amber" /> {{ t('mods.saving') }}
             </span>
-            <span v-else-if="!mod.enabled" class="ml-auto text-amber/80">not loaded</span>
-            <span v-else class="ml-auto text-lime/70">in load order</span>
+            <span v-else-if="!mod.enabled" class="ml-auto text-amber/80">{{ t('mods.notLoaded') }}</span>
+            <span v-else class="ml-auto text-lime/70">{{ t('mods.inLoadOrder') }}</span>
           </div>
           <div class="mt-3">
             <Toggle
               :model-value="mod.enabled"
-              :label="mod.enabled ? 'Enabled in load order' : 'Disabled — kept locally'"
+              :label="mod.enabled ? t('mods.toggleEnabledLabel') : t('mods.toggleDisabledLabel')"
               :disabled="pendingEnable !== null"
               @update:model-value="(value) => toggleEnabled(mod, value)"
             />
@@ -612,15 +614,15 @@ onBeforeUnmount(() => {
           </span>
         </span>
         <span>
-          <span class="block text-[14px] font-semibold text-ink">Add workshop mods</span>
+          <span class="block text-[14px] font-semibold text-ink">{{ t('mods.addTileTitle') }}</span>
           <span class="mx-auto mt-1.5 block max-w-xs text-[11px] leading-relaxed text-muted">
-            Paste one or more Steam Workshop IDs, or search the workshop when a Steam key is configured.
+            {{ t('mods.addTileDescription') }}
           </span>
         </span>
         <span class="flex flex-wrap items-center justify-center gap-2">
-          <Badge tone="orange">workshop id</Badge>
-          <Badge v-if="steamConfigured" tone="cyan">steam search</Badge>
-          <Badge v-else tone="muted">search offline</Badge>
+          <Badge tone="orange">{{ t('mods.tagWorkshopId') }}</Badge>
+          <Badge v-if="steamConfigured" tone="cyan">{{ t('mods.tagSteamSearch') }}</Badge>
+          <Badge v-else tone="muted">{{ t('mods.tagSearchOffline') }}</Badge>
         </span>
       </button>
     </div>
@@ -628,11 +630,11 @@ onBeforeUnmount(() => {
     <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-panel/50 px-4 py-2.5">
       <p class="flex items-center gap-2 font-mono text-[9px] uppercase tracking-wider text-faint">
         <RefreshCw :size="10" />
-        Metadata refresh is non-fatal · failures keep the workshop ID as a fallback name
+        {{ t('mods.footerNote') }}
       </p>
       <div class="flex items-center gap-3">
         <span class="font-mono text-[9px] uppercase tracking-wider text-faint">
-          {{ enabledMods.length }} active · {{ formatBytes(totalSize) }}
+          {{ t('mods.activeSize', { active: enabledMods.length, size: formatBytes(totalSize) }) }}
         </span>
         <span class="h-2.5 w-px bg-line" />
         <span class="font-mono text-[9px] uppercase tracking-wider text-faint">v{{ server?.game.version }}</span>
@@ -642,19 +644,19 @@ onBeforeUnmount(() => {
     <!-- Add mods modal -->
     <Modal
       :open="addOpen"
-      title="Add workshop mods"
-      description="Subscriptions are written to WorkshopItems and loaded through Mods in the server INI."
+      :title="t('mods.addModalTitle')"
+      :description="t('mods.addModalDescription')"
       size="lg"
       @close="addOpen = false"
     >
-      <Tabs v-model="addTab" :tabs="addTabs" aria-label="Add mod method" class="mb-4" />
+      <Tabs v-model="addTab" :tabs="addTabs" :aria-label="t('mods.tabsLabel')" class="mb-4" />
 
       <div v-if="addTab === 'ids'" class="space-y-4">
         <Textarea
           v-model="addIdsText"
-          label="Workshop IDs"
-          placeholder="2169435993&#10;2616986064&#10;2897447222"
-          hint="One per line, or comma separated. Duplicate and invalid entries are rejected."
+          :label="t('mods.idsLabel')"
+          :placeholder="t('mods.idsPlaceholder')"
+          :hint="t('mods.idsHint')"
           :rows="6"
           mono
           data-autofocus
@@ -664,8 +666,7 @@ onBeforeUnmount(() => {
           <p class="flex items-start gap-2 text-[10.5px] leading-relaxed text-muted">
             <Blocks :size="13" class="mt-0.5 shrink-0 text-cyan" />
             <span>
-              Steam metadata can fail without breaking the add. The mod will keep the workshop ID
-              as its display name until a metadata refresh succeeds.
+              {{ t('mods.steamNote') }}
             </span>
           </p>
         </div>
@@ -674,12 +675,12 @@ onBeforeUnmount(() => {
       <div v-else class="space-y-3">
         <div v-if="!steamConfigured" class="rounded border border-amber/25 bg-amber/[0.06] px-4 py-6 text-center">
           <Wrench :size="20" class="mx-auto mb-2 text-amber" />
-          <p class="text-[12.5px] font-medium text-ink">Steam search needs a Web API key</p>
+          <p class="text-[12.5px] font-medium text-ink">{{ t('mods.searchNeedsKeyTitle') }}</p>
           <p class="mx-auto mt-1 max-w-sm text-[11px] leading-relaxed text-muted">
-            Add <code class="font-mono text-ink">SPIFFO_STEAM_API_KEY</code> through System, or keep using workshop IDs.
+            {{ t('mods.searchNeedsKeyDescription') }}
           </p>
           <Button variant="secondary" size="sm" class="mt-3" @click="addOpen = false; router.push('/system')">
-            Open System settings
+            {{ t('mods.openSystemSettings') }}
           </Button>
         </div>
         <template v-else>
@@ -688,15 +689,15 @@ onBeforeUnmount(() => {
             <input
               v-model="searchQuery"
               type="text"
-              placeholder="Search Project Zomboid workshop…"
-              aria-label="Search Steam Workshop"
+              :placeholder="t('mods.searchPlaceholder')"
+              :aria-label="t('mods.searchLabel')"
               class="h-9 w-full rounded border border-line bg-elev pl-9 pr-9 text-[12px] text-ink outline-none placeholder:text-faint focus:border-linehi focus:ring-1 focus:ring-orange/30"
             />
             <button
               v-if="searchQuery"
               type="button"
               class="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-faint hover:text-ink"
-              aria-label="Clear workshop search"
+              :aria-label="t('mods.clearSearch')"
               @click="searchQuery = ''"
             >
               <X :size="12" />
@@ -708,7 +709,7 @@ onBeforeUnmount(() => {
           </div>
           <div v-else-if="!searchResults.length" class="rounded border border-dashed border-line bg-elev/40 px-4 py-8 text-center">
             <Search :size="18" class="mx-auto mb-2 text-faint" />
-            <p class="text-[12px] text-muted">{{ searchQuery ? 'No workshop items matched.' : 'Search the workshop for mods.' }}</p>
+            <p class="text-[12px] text-muted">{{ searchQuery ? t('mods.noWorkshopResults') : t('mods.searchWorkshopPrompt') }}</p>
           </div>
           <div v-else class="max-h-[300px] space-y-1.5 overflow-y-auto pr-1 scroll-thin">
             <div
@@ -725,10 +726,10 @@ onBeforeUnmount(() => {
               <div class="min-w-0 flex-1">
                 <p class="truncate text-[12px] font-medium text-ink">{{ item.title }}</p>
                 <p class="mt-0.5 truncate font-mono text-[9px] text-faint">
-                  {{ item.creator }} · {{ formatNumber(item.subscriptions) }} subs · {{ formatBytes(item.fileSize) }}
+                  {{ item.creator }} · {{ t('mods.subscriptions', { count: formatNumber(item.subscriptions) }) }} · {{ formatBytes(item.fileSize) }}
                 </p>
               </div>
-              <Badge v-if="installedIds.has(item.id)" tone="muted">installed</Badge>
+              <Badge v-if="installedIds.has(item.id)" tone="muted">{{ t('mods.installed') }}</Badge>
               <Button
                 v-else
                 variant="secondary"
@@ -737,19 +738,19 @@ onBeforeUnmount(() => {
                 @click="submitAdd([item.id])"
               >
                 <template #icon><Plus :size="11" /></template>
-                Add
+                {{ t('common.add') }}
               </Button>
             </div>
           </div>
           <p class="flex items-center justify-between font-mono text-[9px] uppercase tracking-wider text-faint">
-            <span>{{ searchTotal }} results · page 1</span>
-            <span>steam web api</span>
+            <span>{{ t('mods.resultsPage', { count: searchTotal }) }}</span>
+            <span>{{ t('mods.steamWebApi') }}</span>
           </p>
         </template>
       </div>
 
       <template #footer>
-        <Button variant="ghost" :disabled="adding" @click="addOpen = false">Cancel</Button>
+        <Button variant="ghost" :disabled="adding" @click="addOpen = false">{{ t('common.cancel') }}</Button>
         <Button
           v-if="addTab === 'ids'"
           variant="primary"
@@ -758,7 +759,7 @@ onBeforeUnmount(() => {
           @click="submitAdd()"
         >
           <template #icon><Plus :size="13" /></template>
-          Add to server
+          {{ t('mods.addToServer') }}
         </Button>
       </template>
     </Modal>

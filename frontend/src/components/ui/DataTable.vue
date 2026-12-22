@@ -1,4 +1,5 @@
 <script setup lang="ts" generic="T">
+import { useI18n } from 'vue-i18n';
 import { Inbox } from 'lucide-vue-next';
 import Skeleton from './Skeleton.vue';
 import type { TableColumn } from './types';
@@ -23,11 +24,10 @@ withDefaults(
     minWidth: '640px',
     stickyFirst: true,
     clickable: false,
-    ariaLabel: 'Data table',
-    emptyTitle: 'Nothing here yet',
-    emptyDescription: 'Items will appear here once the server reports them.',
   },
 );
+
+const { t } = useI18n();
 
 const emit = defineEmits<{ rowClick: [row: T] }>();
 
@@ -49,7 +49,7 @@ function hideClass(hide?: TableColumn['hideBelow']) {
 <template>
   <div class="relative">
     <div class="overflow-x-auto scroll-thin">
-      <table class="w-full border-collapse text-[12px]" :style="{ minWidth }" :aria-label="ariaLabel">
+      <table class="w-full border-collapse text-[12px]" :style="{ minWidth }" :aria-label="ariaLabel ?? t('ui.table.defaultLabel')">
         <thead>
           <tr class="border-b border-line bg-elev/60">
             <th
@@ -121,8 +121,8 @@ function hideClass(hide?: TableColumn['hideBelow']) {
     <div v-if="!loading && !rows.length" class="border-t border-line/60 bg-elev/20 px-6 py-12 text-center">
       <slot name="empty">
         <Inbox :size="22" class="mx-auto mb-3 text-faint" :stroke-width="1.4" />
-        <p class="text-[13px] font-medium text-ink">{{ emptyTitle }}</p>
-        <p class="mx-auto mt-1 max-w-sm text-[11px] text-muted">{{ emptyDescription }}</p>
+        <p class="text-[13px] font-medium text-ink">{{ emptyTitle ?? t('ui.table.emptyTitle') }}</p>
+        <p class="mx-auto mt-1 max-w-sm text-[11px] text-muted">{{ emptyDescription ?? t('ui.table.emptyDescription') }}</p>
         <div v-if="$slots.emptyAction" class="mt-4">
           <slot name="emptyAction" />
         </div>

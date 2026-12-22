@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n';
 import { useUiStore } from '@/stores/ui';
 import ToastCard from './ToastCard.vue';
 
 const ui = useUiStore();
+const { t } = useI18n();
 </script>
 
 <template>
@@ -11,7 +13,7 @@ const ui = useUiStore();
       class="pointer-events-none fixed inset-x-3 z-[110] flex flex-col gap-2 transition-[bottom] duration-200 sm:inset-x-auto sm:right-5 sm:w-[368px]"
       :class="ui.bottomActionBar ? 'bottom-36 sm:bottom-28' : 'bottom-3 sm:bottom-5'"
       aria-live="polite"
-      aria-label="Notifications"
+      :aria-label="t('ui.toastHost.label')"
     >
       <TransitionGroup
         enter-active-class="transition duration-200 ease-out"

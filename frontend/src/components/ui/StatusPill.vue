@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 
 const props = withDefaults(
   defineProps<{
@@ -45,38 +46,42 @@ const toneMap: Record<string, 'lime' | 'amber' | 'red' | 'muted' | 'cyan' | 'vio
   admin: 'violet',
 };
 
-const labels: Record<string, string> = {
-  running: 'Running',
-  healthy: 'Healthy',
-  pass: 'Pass',
-  online: 'Online',
-  completed: 'Completed',
-  success: 'Success',
-  live: 'Live',
-  starting: 'Starting',
-  stopping: 'Stopping',
-  restarting: 'Restarting',
-  degraded: 'Degraded',
-  warn: 'Warn',
-  warning: 'Warning',
-  paused: 'Paused',
-  connecting: 'Connecting',
-  reconnecting: 'Reconnecting',
-  error: 'Error',
-  failed: 'Failed',
-  failure: 'Failed',
-  fail: 'Fail',
-  unhealthy: 'Unhealthy',
-  critical: 'Critical',
-  offline: 'Offline',
-  stopped: 'Stopped',
-  unknown: 'Unknown',
-  disconnected: 'Disconnected',
-  info: 'Info',
+const labelKeys: Record<string, string> = {
+  running: 'status.running',
+  healthy: 'status.healthy',
+  pass: 'status.pass',
+  online: 'status.online',
+  completed: 'status.completed',
+  success: 'status.success',
+  live: 'status.live',
+  starting: 'status.starting',
+  stopping: 'status.stopping',
+  restarting: 'status.restarting',
+  degraded: 'status.degraded',
+  warn: 'status.warn',
+  warning: 'status.warning',
+  paused: 'status.paused',
+  connecting: 'status.connecting',
+  reconnecting: 'status.reconnecting',
+  error: 'status.error',
+  failed: 'status.failed',
+  failure: 'status.failure',
+  fail: 'status.fail',
+  unhealthy: 'status.unhealthy',
+  critical: 'status.critical',
+  offline: 'status.offline',
+  stopped: 'status.stopped',
+  unknown: 'status.unknown',
+  disconnected: 'status.disconnected',
+  info: 'status.info',
 };
 
+const { t } = useI18n();
 const tone = computed(() => toneMap[normalized.value] ?? 'muted');
-const text = computed(() => props.label ?? labels[normalized.value] ?? props.status);
+const text = computed(() => {
+  const key = labelKeys[normalized.value];
+  return props.label ?? (key ? t(key as never) : props.status);
+});
 const shouldPulse = computed(
   () => props.pulse || normalized.value === 'live' || normalized.value === 'connecting',
 );

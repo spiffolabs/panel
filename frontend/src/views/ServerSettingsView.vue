@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import {
   AlertTriangle,
   Archive,
@@ -46,6 +47,7 @@ const router = useRouter();
 const servers = useServersStore();
 const ui = useUiStore();
 const events = useEventsStore();
+const { t } = useI18n();
 
 const serverId = computed(() => String(route.params.id ?? ''));
 const server = computed(() => servers.current);
@@ -125,29 +127,29 @@ const restartNeeded = computed(() => {
 
 function validate(): boolean {
   const next: Record<string, string> = {};
-  if (form.name.trim().length < 3) next.name = 'Server name must be at least 3 characters.';
-  if (!form.publicName.trim()) next.publicName = 'Give the public server browser a name.';
-  if (!form.image.trim()) next.image = 'Container image is required.';
+  if (form.name.trim().length < 3) next.name = t('serverSettings.validation.name');
+  if (!form.publicName.trim()) next.publicName = t('serverSettings.validation.publicName');
+  if (!form.image.trim()) next.image = t('serverSettings.validation.image');
   if (!Number.isFinite(form.cpuCores) || form.cpuCores < 1 || form.cpuCores > 64) {
-    next.cpuCores = 'Between 1 and 64 cores.';
+    next.cpuCores = t('serverSettings.validation.cpuCores');
   }
   if (!Number.isFinite(form.memoryMb) || form.memoryMb < 512 || form.memoryMb > 131072) {
-    next.memoryMb = 'Between 512 and 131072 MB.';
+    next.memoryMb = t('serverSettings.validation.memoryMb');
   }
   if (!Number.isFinite(form.diskGb) || form.diskGb < 5 || form.diskGb > 10000) {
-    next.diskGb = 'Between 5 and 10000 GB.';
+    next.diskGb = t('serverSettings.validation.diskGb');
   }
   if (form.autoBackupInterval < 1 || form.autoBackupInterval > 168) {
-    next.autoBackupInterval = 'Between 1 and 168 hours.';
+    next.autoBackupInterval = t('serverSettings.validation.autoBackupInterval');
   }
   if (form.autoBackupRetention < 1 || form.autoBackupRetention > 365) {
-    next.autoBackupRetention = 'Between 1 and 365 days.';
+    next.autoBackupRetention = t('serverSettings.validation.autoBackupRetention');
   }
   if (form.autoBackupMaxCount < 1 || form.autoBackupMaxCount > 200) {
-    next.autoBackupMaxCount = 'Between 1 and 200 archives.';
+    next.autoBackupMaxCount = t('serverSettings.validation.autoBackupMaxCount');
   }
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(form.autoRestartAt)) {
-    next.autoRestartAt = 'Use a 24-hour time, e.g. 04:30.';
+    next.autoRestartAt = t('serverSettings.validation.autoRestartAt');
   }
   errors.value = next;
   return Object.keys(next).length === 0;
@@ -205,15 +207,14 @@ async function save(restart: boolean) {
   if (savingMode.value || !dirty.value) return;
   if (!validate()) return;
   if (restart && !serverRunning.value) {
-    ui.warning('Server must be running', 'Start the server before using save & restart.');
+    ui.warning(t('serverSettings.serverMustRunTitle'), t('serverSettings.serverMustRunMessage'));
     return;
   }
   if (restart) {
     const confirmed = await ui.confirm({
-      title: `Save and restart ${server.value?.name ?? 'server'}?`,
-      consequence:
-        'Server metadata and container limits are written, then the world is saved and the server restarts. Everyone online is briefly disconnected.',
-      confirmLabel: 'Save & restart',
+      title: t('serverSettings.saveRestartTitle', { name: server.value?.name ?? t('common.server') }),
+      consequence: t('serverSettings.saveRestartConsequence'),
+      confirmLabel: t('serverSettings.saveAndRestartConfirm'),
       tone: 'warning',
     });
     if (!confirmed) return;
@@ -222,17 +223,20 @@ async function save(restart: boolean) {
   try {
     const updated = await servers.update(serverId.value, buildPayload());
     resetForm(updated);
-    ui.success(restart ? 'Saved · restart requested' : 'Server settings saved', restart ? 'The container is restarting with the new limits.' : 'Changes are applied to the panel record.');
+    ui.success(
+      restart ? t('serverSettings.savedRestartTitle') : t('serverSettings.savedTitle'),
+      restart ? t('serverSettings.savedRestartMessage') : t('serverSettings.savedMessage'),
+    );
     if (restart) {
       try {
         const response = await servers.act('restart');
-        ui.success('Restart requested', response.message);
+        ui.success(t('serverSettings.restartRequested'), response.message);
       } catch (err) {
-        ui.error('Saved, but restart failed', humanizeError(err));
+        ui.error(t('serverSettings.restartFailed'), humanizeError(err));
       }
     }
   } catch (err) {
-    ui.error('Could not save server settings', humanizeError(err));
+    ui.error(t('serverSettings.saveFailed'), humanizeError(err));
   } finally {
     savingMode.value = null;
   }
@@ -259,7 +263,7 @@ async function loadRcon() {
       config.ini.fields.find((entry) => entry.key.toLowerCase().includes('rcon'));
     rconSecret.value = field ? String(field.value) : null;
   } catch {
-    rconError.value = 'RCON secret could not be read from the server config.';
+    rconError.value = t('serverSettings.rconReadError');
     rconSecret.value = null;
   } finally {
     rconLoading.value = false;
@@ -270,35 +274,36 @@ async function act(action: ServerAction) {
   if (actionBusy.value) return;
   if (action === 'stop' || action === 'restart') {
     const confirmed = await ui.confirm({
-      title: `${action === 'stop' ? 'Stop' : 'Restart'} ${server.value?.name}?`,
+      title: action === 'stop'
+        ? t('serverSettings.confirmStopTitle', { name: server.value?.name ?? t('common.server') })
+        : t('serverSettings.confirmRestartTitle', { name: server.value?.name ?? t('common.server') }),
       consequence:
         action === 'stop'
-          ? 'The world is saved, then the container stops. Everyone online is disconnected.'
-          : 'The world is saved, then the server restarts. RCON reconnects automatically.',
-      confirmLabel: action === 'stop' ? 'Stop server' : 'Restart server',
+          ? t('serverSettings.confirmStopConsequence')
+          : t('serverSettings.confirmRestartConsequence'),
+      confirmLabel: action === 'stop' ? t('serverSettings.confirmStopLabel') : t('serverSettings.confirmRestartLabel'),
       tone: 'warning',
     });
     if (!confirmed) return;
   }
   try {
     const response = await servers.act(action);
-    ui.success(`${action === 'save' ? 'World saved' : action === 'start' ? 'Start requested' : action === 'stop' ? 'Stop requested' : 'Restart requested'}`, response.message);
+    ui.success(t(`serverSettings.actionRequested.${action}` as never), response.message);
     if (server.value && !dirty.value) resetForm(server.value);
   } catch (err) {
-    ui.error(`Could not ${action} the server`, humanizeError(err));
+    ui.error(t('serverSettings.couldNotAct', { action: t(`stores.servers.actionNames.${action}` as never) }), humanizeError(err));
   }
 }
 
 async function deleteServer() {
   if (!server.value || serverRunning.value) return;
   const confirmed = await ui.confirm({
-    title: `Delete “${server.value.name}”?`,
-    consequence:
-      'The server record, container and panel-side configuration are removed. Backups and world volumes are not automatically kept. This cannot be undone.',
-    confirmLabel: 'Delete server',
+    title: t('serverSettings.deleteTitle', { name: server.value.name }),
+    consequence: t('serverSettings.deleteConsequence'),
+    confirmLabel: t('serverSettings.deleteConfirm'),
     tone: 'danger',
     requireText: server.value.name,
-    requireLabel: `Type “${server.value.name}” to confirm`,
+    requireLabel: t('serverSettings.typeToConfirm', { name: server.value.name }),
   });
   if (!confirmed) return;
   deleting.value = true;
@@ -306,12 +311,12 @@ async function deleteServer() {
     const name = server.value.name;
     allowLeave = true;
     await servers.remove(serverId.value);
-    ui.success('Server deleted', `${name} is gone.`);
+    ui.success(t('serverSettings.deletedTitle'), t('serverSettings.deletedMessage', { name }));
     const remaining = servers.currentId;
     if (remaining) await router.replace(`/servers/${remaining}/dashboard`);
     else await router.replace('/welcome');
   } catch (err) {
-    ui.error('Could not delete server', humanizeError(err));
+    ui.error(t('serverSettings.deleteError'), humanizeError(err));
   } finally {
     deleting.value = false;
   }
@@ -365,9 +370,9 @@ watch(
 onBeforeRouteLeave(async (to) => {
   if (allowLeave || !dirty.value || to.name === 'login') return true;
   return await ui.confirm({
-    title: 'Leave server settings?',
-    consequence: 'Identity, limits and schedule edits are not saved. Leaving now discards them.',
-    confirmLabel: 'Discard & leave',
+    title: t('serverSettings.leaveTitle'),
+    consequence: t('serverSettings.leaveConsequence'),
+    confirmLabel: t('serverSettings.discardLeave'),
     tone: 'warning',
   });
 });
@@ -381,22 +386,22 @@ onBeforeUnmount(() => {
 <template>
   <div :class="dirty ? 'pb-24' : ''">
     <PageHeader
-      eyebrow="Server control"
-      title="Server settings"
-      :description="`Identity, container limits and schedules for ${server?.name ?? 'this server'}. Network ports are fixed at provisioning.`"
+      :eyebrow="t('serverSettings.eyebrow')"
+      :title="t('serverSettings.title')"
+      :description="t('serverSettings.description', { name: server?.name ?? t('common.thisServer') })"
     >
       <template #actions>
         <Button variant="ghost" size="sm" :loading="refreshing" @click="refresh">
           <template #icon><RefreshCw :size="13" /></template>
-          Refresh
+          {{ t('serverSettings.refresh') }}
         </Button>
         <Button variant="secondary" size="sm" @click="router.push(`/servers/${serverId}/config`)">
           <template #icon><Settings2 :size="13" /></template>
-          Game config
+          {{ t('serverSettings.gameConfig') }}
         </Button>
         <Button variant="secondary" size="sm" @click="router.push(`/servers/${serverId}/console`)">
           <template #icon><Terminal :size="13" /></template>
-          Console
+          {{ t('serverSettings.console') }}
         </Button>
       </template>
     </PageHeader>
@@ -411,7 +416,7 @@ onBeforeUnmount(() => {
         </span>
         <span class="hidden h-3 w-px bg-line sm:block" />
         <span class="font-mono text-[9px] uppercase tracking-wider text-faint">
-          uptime {{ servers.stats ? formatUptime(servers.stats.uptimeSec) : '—' }}
+          {{ t('serverSettings.uptime', { time: servers.stats ? formatUptime(servers.stats.uptimeSec) : '—' }) }}
         </span>
       </div>
       <div class="flex flex-wrap items-center gap-1.5">
@@ -424,7 +429,7 @@ onBeforeUnmount(() => {
           @click="act('start')"
         >
           <template #icon><Play :size="12" /></template>
-          Start
+          {{ t('serverSettings.start') }}
         </Button>
         <Button
           variant="danger-outline"
@@ -434,7 +439,7 @@ onBeforeUnmount(() => {
           @click="act('stop')"
         >
           <template #icon><Square :size="11" /></template>
-          Stop
+          {{ t('serverSettings.stop') }}
         </Button>
         <Button
           variant="secondary"
@@ -444,7 +449,7 @@ onBeforeUnmount(() => {
           @click="act('restart')"
         >
           <template #icon><RotateCw :size="12" /></template>
-          Restart
+          {{ t('serverSettings.restart') }}
         </Button>
         <Button
           variant="ghost"
@@ -454,7 +459,7 @@ onBeforeUnmount(() => {
           @click="act('save')"
         >
           <template #icon><Save :size="12" /></template>
-          Save world
+          {{ t('serverSettings.saveWorld') }}
         </Button>
       </div>
     </div>
@@ -462,146 +467,145 @@ onBeforeUnmount(() => {
     <div class="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
       <div class="min-w-0 space-y-4">
         <!-- Identity -->
-        <Panel title="Identity" eyebrow="Public-facing metadata" :icon="ServerCog">
+        <Panel :title="t('serverSettings.identity')" :eyebrow="t('serverSettings.identityEyebrow')" :icon="ServerCog">
           <div class="space-y-4">
             <div class="grid gap-3 sm:grid-cols-2">
-              <Input v-model="form.name" label="Panel server name" required :error="errors.name" />
+              <Input v-model="form.name" :label="t('serverSettings.panelServerName')" required :error="errors.name" />
               <Input
                 v-model="form.publicName"
-                label="Public server name"
-                hint="Shown in the PZ server browser."
+                :label="t('serverSettings.publicServerName')"
+                :hint="t('serverSettings.publicServerNameHint')"
                 required
                 :error="errors.publicName"
               />
             </div>
             <Textarea
               v-model="form.description"
-              label="Description"
+              :label="t('serverSettings.descriptionLabel')"
               :rows="3"
-              hint="Internal notes for your panel. Not shown to players."
+              :hint="t('serverSettings.descriptionHint')"
             />
             <div>
               <Input
                 v-model="form.image"
-                label="Container image"
+                :label="t('serverSettings.containerImage')"
                 mono
                 :error="errors.image"
-                hint="Changing the image pulls the new tag on the next restart."
+                :hint="t('serverSettings.containerImageHint')"
               />
               <p v-if="form.image !== server?.image" class="mt-1.5 flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-amber">
                 <RotateCw :size="10" />
-                image change requires a restart
+                {{ t('serverSettings.imageRestartRequired') }}
               </p>
             </div>
           </div>
         </Panel>
 
         <!-- Resources -->
-        <Panel title="Resource limits" eyebrow="Container envelope" :icon="Cpu">
+        <Panel :title="t('serverSettings.resourceLimits')" :eyebrow="t('serverSettings.resourceLimitsEyebrow')" :icon="Cpu">
           <div class="space-y-4">
             <div class="grid gap-3 sm:grid-cols-3">
               <div>
                 <Input
                   v-model="form.cpuCores"
-                  label="CPU cores"
+                  :label="t('serverSettings.cpuCores')"
                   type="number"
                   :min="1"
                   :max="64"
-                  suffix="cores"
+                  :suffix="t('units.cores')"
                   mono
                   :error="errors.cpuCores"
                 />
                 <div class="mt-1.5 flex items-center gap-1 font-mono text-[8px] uppercase tracking-wider text-faint">
                   <Cpu :size="9" />
-                  hard cgroup limit
+                  {{ t('serverSettings.hardCgroupLimit') }}
                 </div>
               </div>
               <div>
                 <Input
                   v-model="form.memoryMb"
-                  label="Memory"
+                  :label="t('serverSettings.memory')"
                   type="number"
                   :min="512"
                   :max="131072"
-                  suffix="MB"
+                  :suffix="t('units.mb')"
                   mono
                   :error="errors.memoryMb"
                 />
                 <div class="mt-1.5 flex items-center gap-1 font-mono text-[8px] uppercase tracking-wider text-faint">
                   <MemoryStick :size="9" />
-                  {{ (form.memoryMb / 1024).toFixed(0) }} GB
+                  {{ (form.memoryMb / 1024).toFixed(0) }} {{ t('units.gb') }}
                 </div>
               </div>
               <div>
                 <Input
                   v-model="form.diskGb"
-                  label="World disk"
+                  :label="t('serverSettings.worldDisk')"
                   type="number"
                   :min="5"
                   :max="10000"
-                  suffix="GB"
+                  :suffix="t('units.gb')"
                   mono
                   :error="errors.diskGb"
                 />
                 <div class="mt-1.5 flex items-center gap-1 font-mono text-[8px] uppercase tracking-wider text-faint">
                   <HardDrive :size="9" />
-                  volume quota
+                  {{ t('serverSettings.volumeQuota') }}
                 </div>
               </div>
             </div>
             <div class="flex items-start gap-2 rounded border border-amber/15 bg-amber/[0.035] px-3 py-2.5">
               <AlertTriangle :size="12" class="mt-0.5 shrink-0 text-amber/70" />
               <p class="text-[10.5px] leading-relaxed text-muted">
-                CPU, memory and disk limits apply when the container is recreated on the next
-                restart. Save & restart to apply them immediately.
+                {{ t('serverSettings.resourceNote') }}
               </p>
             </div>
           </div>
         </Panel>
 
         <!-- Automation -->
-        <Panel title="Automation" eyebrow="Backups & restarts" :icon="Archive">
+        <Panel :title="t('serverSettings.automation')" :eyebrow="t('serverSettings.automationEyebrow')" :icon="Archive">
           <div class="space-y-5">
             <div class="rounded border border-line bg-elev/60 p-3">
               <Toggle
                 v-model="form.autoBackupEnabled"
-                label="Automatic backups"
-                description="Scheduled archives run through the panel scheduler and always save first."
+                :label="t('serverSettings.automaticBackups')"
+                :description="t('serverSettings.automaticBackupsDescription')"
               />
               <div class="mt-3 grid grid-cols-2 gap-2.5 border-t border-line/60 pt-3 sm:grid-cols-4">
                 <Input
                   v-model="form.autoBackupInterval"
-                  label="Every"
+                  :label="t('serverSettings.every')"
                   type="number"
                   :min="1"
                   :max="168"
-                  suffix="h"
+                  :suffix="t('units.shortHours')"
                   :disabled="!form.autoBackupEnabled"
                   :error="errors.autoBackupInterval"
                 />
                 <Input
                   v-model="form.autoBackupRetention"
-                  label="Keep"
+                  :label="t('serverSettings.keep')"
                   type="number"
                   :min="1"
                   :max="365"
-                  suffix="d"
+                  :suffix="t('units.shortDays')"
                   :disabled="!form.autoBackupEnabled"
                   :error="errors.autoBackupRetention"
                 />
                 <Input
                   v-model="form.autoBackupMaxCount"
-                  label="Max count"
+                  :label="t('serverSettings.maxCount')"
                   type="number"
                   :min="1"
                   :max="200"
-                  suffix="arch"
+                  :suffix="t('units.shortArchives')"
                   :disabled="!form.autoBackupEnabled"
                   :error="errors.autoBackupMaxCount"
                 />
                 <Select
                   v-model="form.autoBackupCompression"
-                  label="Compression"
+                  :label="t('serverSettings.compression')"
                   :options="[
                     { value: 'zstd', label: 'zstd' },
                     { value: 'gzip', label: 'gzip' },
@@ -614,13 +618,13 @@ onBeforeUnmount(() => {
             <div class="rounded border border-line bg-elev/60 p-3">
               <Toggle
                 v-model="form.autoRestartEnabled"
-                label="Daily restart"
-                description="One scheduled restart per day. The scheduler saves the world first."
+                :label="t('serverSettings.dailyRestart')"
+                :description="t('serverSettings.dailyRestartDescription')"
               />
               <div class="mt-3 grid gap-2.5 border-t border-line/60 pt-3 sm:grid-cols-2">
                 <Input
                   v-model="form.autoRestartAt"
-                  label="Restart at (UTC)"
+                  :label="t('serverSettings.restartAt')"
                   type="time"
                   :disabled="!form.autoRestartEnabled"
                   :error="errors.autoRestartAt"
@@ -628,8 +632,8 @@ onBeforeUnmount(() => {
                 <div class="flex items-end pb-1">
                   <Toggle
                     v-model="form.autoRestartSaveFirst"
-                    label="Save before restart"
-                    description="Additional save even if the world was just flushed."
+                    :label="t('serverSettings.saveBeforeRestart')"
+                    :description="t('serverSettings.saveBeforeRestartDescription')"
                     :disabled="!form.autoRestartEnabled"
                   />
                 </div>
@@ -638,7 +642,7 @@ onBeforeUnmount(() => {
 
             <p class="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-faint">
               <Archive :size="10" />
-              schedule changes apply immediately · no restart required
+              {{ t('serverSettings.scheduleNote') }}
             </p>
           </div>
         </Panel>
@@ -646,34 +650,34 @@ onBeforeUnmount(() => {
 
       <div class="min-w-0 space-y-4">
         <!-- Network & RCON -->
-        <Panel title="Network & RCON" eyebrow="Allocated at provisioning" :icon="Wifi">
+        <Panel :title="t('serverSettings.networkRcon')" :eyebrow="t('serverSettings.networkRconEyebrow')" :icon="Wifi">
           <div class="space-y-3">
             <div class="grid grid-cols-2 gap-2">
               <div class="rounded border border-line bg-elev px-2.5 py-2">
-                <p class="font-mono text-[8px] uppercase tracking-wider text-faint">Game port</p>
+                <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('serverSettings.gamePort') }}</p>
                 <p class="mt-1 flex items-center gap-1 font-mono text-[11px] text-ink">
                   {{ server?.game.port ?? '—' }}
-                  <CopyButton v-if="server" :value="String(server.game.port)" label="game port" />
+                  <CopyButton v-if="server" :value="String(server.game.port)" :label="t('serverSettings.copyGamePort')" />
                 </p>
               </div>
               <div class="rounded border border-line bg-elev px-2.5 py-2">
-                <p class="font-mono text-[8px] uppercase tracking-wider text-faint">UDP query</p>
+                <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('serverSettings.udpQuery') }}</p>
                 <p class="mt-1 flex items-center gap-1 font-mono text-[11px] text-ink">
                   {{ server?.game.udpPort ?? '—' }}
-                  <CopyButton v-if="server" :value="String(server.game.udpPort)" label="UDP port" />
+                  <CopyButton v-if="server" :value="String(server.game.udpPort)" :label="t('serverSettings.copyUdpPort')" />
                 </p>
               </div>
               <div class="rounded border border-line bg-elev px-2.5 py-2">
-                <p class="font-mono text-[8px] uppercase tracking-wider text-faint">RCON port</p>
+                <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('serverSettings.rconPort') }}</p>
                 <p class="mt-1 flex items-center gap-1 font-mono text-[11px] text-ink">
                   {{ server?.game.rconPort ?? '—' }}
-                  <CopyButton v-if="server" :value="String(server.game.rconPort)" label="RCON port" />
+                  <CopyButton v-if="server" :value="String(server.game.rconPort)" :label="t('serverSettings.copyRconPort')" />
                 </p>
               </div>
               <div class="rounded border border-line bg-elev px-2.5 py-2">
-                <p class="font-mono text-[8px] uppercase tracking-wider text-faint">Access</p>
+                <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('serverSettings.access') }}</p>
                 <p class="mt-1 font-mono text-[10px] uppercase" :class="server?.game.passwordProtected ? 'text-amber' : 'text-lime'">
-                  {{ server?.game.passwordProtected ? 'password' : 'open' }}
+                  {{ server?.game.passwordProtected ? t('serverSettings.password') : t('serverSettings.open') }}
                 </p>
               </div>
             </div>
@@ -682,99 +686,97 @@ onBeforeUnmount(() => {
               <div class="flex items-center justify-between gap-2">
                 <p class="flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-wider text-faint">
                   <KeyRound :size="10" />
-                  RCON secret
+                  {{ t('serverSettings.rconSecret') }}
                 </p>
                 <div class="flex items-center gap-1">
                   <button
                     type="button"
                     class="flex h-5 w-5 items-center justify-center rounded text-faint transition-colors hover:text-ink"
-                    :aria-label="rconRevealed ? 'Hide RCON secret' : 'Reveal RCON secret'"
+                    :aria-label="rconRevealed ? t('serverSettings.hideRconSecret') : t('serverSettings.revealRconSecret')"
                     @click="rconRevealed = !rconRevealed"
                   >
                     <EyeOff v-if="rconRevealed" :size="12" />
                     <Eye v-else :size="12" />
                   </button>
-                  <CopyButton v-if="rconSecret" :value="rconSecret" label="RCON secret" />
+                  <CopyButton v-if="rconSecret" :value="rconSecret" :label="t('serverSettings.copyRconSecret')" />
                 </div>
               </div>
-              <p v-if="rconLoading" class="mt-1.5 font-mono text-[11px] text-faint">reading config…</p>
+              <p v-if="rconLoading" class="mt-1.5 font-mono text-[11px] text-faint">{{ t('serverSettings.readingConfig') }}</p>
               <p v-else-if="rconSecret" class="mt-1.5 break-all font-mono text-[11px] text-ink">
                 {{ rconRevealed ? rconSecret : '••••••••••••••••' }}
               </p>
               <p v-else class="mt-1.5 text-[10.5px] leading-relaxed text-faint">
-                {{ rconError || 'No RCONPassword field found. Set one in the raw INI editor.' }}
+                {{ rconError || t('serverSettings.noRconPassword') }}
               </p>
             </div>
 
             <p class="text-[10px] leading-relaxed text-faint">
-              Ports are allocated when the server is provisioned. Changing mappings requires
-              recreating the container from deployment, not a PATCH.
+              {{ t('serverSettings.portsNote') }}
             </p>
             <div class="flex items-center gap-1.5">
-              <Badge tone="muted">read-only</Badge>
+              <Badge tone="muted">{{ t('serverSettings.readOnly') }}</Badge>
               <Button variant="ghost" size="sm" @click="router.push(`/servers/${serverId}/config`)">
-                Edit INI
+                {{ t('serverSettings.editIni') }}
               </Button>
             </div>
           </div>
         </Panel>
 
         <!-- Server record -->
-        <Panel title="Server record" eyebrow="Panel bookkeeping" :icon="Database">
+        <Panel :title="t('serverSettings.serverRecord')" :eyebrow="t('serverSettings.serverRecordEyebrow')" :icon="Database">
           <dl class="space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">Slug</dt>
+              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('serverSettings.slug') }}</dt>
               <dd class="flex items-center gap-1 font-mono text-[10px] text-ink">
                 {{ server?.slug ?? '—' }}
-                <CopyButton v-if="server" :value="server.slug" label="slug" />
+                <CopyButton v-if="server" :value="server.slug" :label="t('serverSettings.copySlug')" />
               </dd>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">Runtime</dt>
+              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('serverSettings.runtime') }}</dt>
               <dd class="font-mono text-[10px] uppercase text-ink">{{ server?.runtime ?? '—' }}</dd>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">Build</dt>
+              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('serverSettings.build') }}</dt>
               <dd class="font-mono text-[10px] text-ink">{{ server?.game.version ?? '—' }}</dd>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">Created</dt>
+              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('serverSettings.created') }}</dt>
               <dd class="font-mono text-[10px] text-ink">{{ server ? formatDate(server.createdAt) : '—' }}</dd>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">Last started</dt>
+              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('serverSettings.lastStarted') }}</dt>
               <dd class="font-mono text-[10px] text-ink">{{ formatRelative(server?.lastStartedAt) }}</dd>
             </div>
           </dl>
         </Panel>
 
         <!-- Danger zone -->
-        <Panel title="Danger zone" eyebrow="Irreversible" :icon="AlertTriangle" class="!border-red/25">
+        <Panel :title="t('serverSettings.dangerZone')" :eyebrow="t('serverSettings.dangerEyebrow')" :icon="AlertTriangle" class="!border-red/25">
           <div class="space-y-3">
             <p class="text-[11px] leading-relaxed text-muted">
-              Deleting removes the server record and container. Stop the server first; the panel
-              refuses to delete a running container without force.
+              {{ t('serverSettings.dangerDescription') }}
             </p>
             <div
               v-if="serverRunning"
               class="rounded border border-amber/20 bg-amber/[0.05] px-3 py-2 font-mono text-[9px] uppercase tracking-wider text-amber"
             >
-              Stop the server before deleting
+              {{ t('serverSettings.stopBeforeDelete') }}
             </div>
-            <Tooltip v-if="serverRunning" content="Stop the server from the runtime strip above." side="top">
+            <Tooltip v-if="serverRunning" :content="t('serverSettings.deleteTooltip')" side="top">
               <span>
                 <Button variant="danger-outline" size="sm" disabled>
                   <template #icon><Trash2 :size="12" /></template>
-                  Delete server
+                  {{ t('serverSettings.deleteServer') }}
                 </Button>
               </span>
             </Tooltip>
             <Button v-else variant="danger-outline" size="sm" :loading="deleting" @click="deleteServer">
               <template #icon><Trash2 :size="12" /></template>
-              Delete server
+              {{ t('serverSettings.deleteServer') }}
             </Button>
             <p class="font-mono text-[8px] uppercase tracking-wider text-faint">
-              Requires typing the server name
+              {{ t('serverSettings.requiresTypingName') }}
             </p>
           </div>
         </Panel>
@@ -794,27 +796,27 @@ onBeforeUnmount(() => {
             <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-orange" />
           </span>
           <div class="min-w-0 flex-1">
-            <p class="text-[11.5px] font-medium text-ink">Unsaved server changes</p>
+            <p class="text-[11.5px] font-medium text-ink">{{ t('serverSettings.unsavedTitle') }}</p>
             <p class="mt-0.5 font-mono text-[9px] uppercase tracking-wider" :class="restartNeeded ? 'text-amber' : 'text-faint'">
-              {{ restartNeeded ? 'resource or image changes require a restart' : 'metadata and schedules save immediately' }}
+              {{ restartNeeded ? t('serverSettings.dirtyRestartNeeded') : t('serverSettings.dirtySaveImmediate') }}
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <Button variant="ghost" size="sm" :disabled="savingMode !== null" @click="discardChanges">Discard</Button>
+            <Button variant="ghost" size="sm" :disabled="savingMode !== null" @click="discardChanges">{{ t('serverSettings.discard') }}</Button>
             <Button variant="secondary" size="sm" :loading="savingMode === 'save'" :disabled="savingMode !== null" @click="save(false)">
               <template #icon><Save :size="12" /></template>
-              Save
+              {{ t('serverSettings.save') }}
             </Button>
             <Button
               variant="primary"
               size="sm"
               :loading="savingMode === 'restart'"
               :disabled="savingMode !== null || !serverRunning"
-              :title="!serverRunning ? 'Start the server to use save & restart' : undefined"
+              :title="!serverRunning ? t('serverSettings.startForSaveRestart') : undefined"
               @click="save(true)"
             >
               <template #icon><RotateCw :size="12" /></template>
-              Save & restart
+              {{ t('serverSettings.saveAndRestart') }}
             </Button>
           </div>
         </div>

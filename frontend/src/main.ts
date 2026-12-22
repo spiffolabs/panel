@@ -4,6 +4,7 @@ import '@fontsource-variable/space-grotesk';
 import '@fontsource-variable/jetbrains-mono';
 import './style.css';
 import App from './App.vue';
+import { i18n } from './i18n';
 import { router } from './router';
 import { useAuthStore } from '@/stores/auth';
 import { useUiStore } from '@/stores/ui';
@@ -21,6 +22,7 @@ async function bootstrap() {
   const app = createApp(App);
   const pinia = createPinia();
   app.use(pinia);
+  app.use(i18n);
   app.use(router);
 
   const auth = useAuthStore(pinia);
@@ -35,7 +37,7 @@ async function bootstrap() {
     useServersStore(pinia).reset();
     useLogsStore(pinia).reset();
     useDashboardStore(pinia).reset();
-    ui.warning('Session expired', 'Sign in again to continue.');
+    ui.warning(i18n.global.t('stores.auth.sessionExpiredTitle'), i18n.global.t('stores.auth.sessionExpiredMessage'));
     if (router.currentRoute.value.name !== 'login') {
       void router.replace({ name: 'login' });
     }

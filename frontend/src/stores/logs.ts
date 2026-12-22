@@ -2,6 +2,9 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { api, ApiError, humanizeError, isAbortError } from '@/lib/api';
 import type { ConsoleResponse, LogLevel, LogLine, LogSource } from '@/types/api';
+import { i18n } from '@/i18n';
+
+const t = i18n.global.t;
 
 const MAX_LINES = 2000;
 
@@ -144,7 +147,7 @@ export const useLogsStore = defineStore('logs', () => {
     } catch (err) {
       if (isAbortError(err)) return;
       if (requestGeneration !== generation || serverId.value !== id) return;
-      error.value = humanizeError(err, 'Could not load console history.');
+      error.value = humanizeError(err, t('stores.logs.loadHistory'));
       throw err;
     } finally {
       if (requestGeneration === generation && serverId.value === id) loading.value = false;
@@ -213,7 +216,7 @@ export const useLogsStore = defineStore('logs', () => {
     } catch (err) {
       if (isAbortError(err)) return;
       if (requestGeneration !== generation) return;
-      error.value = humanizeError(err, 'Could not load older log lines.');
+      error.value = humanizeError(err, t('stores.logs.loadOlder'));
     } finally {
       if (requestGeneration === generation && serverId.value === id) loadingMore.value = false;
     }
@@ -221,7 +224,7 @@ export const useLogsStore = defineStore('logs', () => {
 
   async function runCommand(command: string): Promise<ConsoleResponse> {
     const id = serverId.value;
-    if (!id) throw new Error('No server selected.');
+    if (!id) throw new Error(t('stores.logs.noServer'));
     const result = await api.console(id, command);
     if (serverId.value !== id) return result;
     const known = new Set(lines.value.map((line) => line.id));

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 
 const props = withDefaults(
   defineProps<{
@@ -7,10 +8,11 @@ const props = withDefaults(
     ariaLabel?: string;
     readOnly?: boolean;
   }>(),
-  { ariaLabel: 'Configuration file editor', readOnly: false },
+  { ariaLabel: undefined, readOnly: false },
 );
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
+const { t } = useI18n();
 const textareaRef = ref<HTMLTextAreaElement | null>(null);
 const scrollTop = ref(0);
 
@@ -51,7 +53,7 @@ function onKeydown(event: KeyboardEvent) {
       ref="textareaRef"
       :value="modelValue"
       :readonly="readOnly"
-      :aria-label="ariaLabel"
+      :aria-label="ariaLabel ?? t('ui.codeEditor.defaultLabel')"
       spellcheck="false"
       wrap="off"
       class="h-full min-h-0 flex-1 resize-none overflow-auto bg-transparent px-3 py-3 text-[#c9d6cc] outline-none placeholder:text-faint scroll-thin"

@@ -1,10 +1,11 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { useServersStore } from '@/stores/servers';
+import { i18n } from '@/i18n';
 
 declare module 'vue-router' {
   interface RouteMeta {
-    title?: string;
+    titleKey?: string;
     section?: string;
     public?: boolean;
   }
@@ -17,13 +18,13 @@ const routes: RouteRecordRaw[] = [
     path: '/login',
     name: 'login',
     component: () => import('@/views/LoginView.vue'),
-    meta: { title: 'Sign in', public: true },
+    meta: { titleKey: 'router.signIn', public: true },
   },
   {
     path: '/setup',
     name: 'setup',
     component: () => import('@/views/SetupView.vue'),
-    meta: { title: 'Create panel', public: true },
+    meta: { titleKey: 'router.createPanel', public: true },
   },
   {
     path: '/',
@@ -33,7 +34,7 @@ const routes: RouteRecordRaw[] = [
         path: '',
         name: 'home',
         component: () => import('@/views/HomeView.vue'),
-        meta: { title: 'Dashboard' },
+        meta: { titleKey: 'router.dashboard' },
       },
       {
         path: 'servers/:id',
@@ -43,61 +44,61 @@ const routes: RouteRecordRaw[] = [
         path: 'servers/:id/dashboard',
         name: 'dashboard',
         component: () => import('@/views/DashboardView.vue'),
-        meta: { title: 'Dashboard', section: 'dashboard' },
+        meta: { titleKey: 'router.dashboard', section: 'dashboard' },
       },
       {
         path: 'servers/:id/console',
         name: 'console',
         component: () => import('@/views/ConsoleView.vue'),
-        meta: { title: 'Console', section: 'console' },
+        meta: { titleKey: 'router.console', section: 'console' },
       },
       {
         path: 'servers/:id/players',
         name: 'players',
         component: () => import('@/views/PlayersView.vue'),
-        meta: { title: 'Players', section: 'players' },
+        meta: { titleKey: 'router.players', section: 'players' },
       },
       {
         path: 'servers/:id/mods',
         name: 'mods',
         component: () => import('@/views/ModsView.vue'),
-        meta: { title: 'Mods', section: 'mods' },
+        meta: { titleKey: 'router.mods', section: 'mods' },
       },
       {
         path: 'servers/:id/config',
         name: 'config',
         component: () => import('@/views/ConfigView.vue'),
-        meta: { title: 'Configuration', section: 'config' },
+        meta: { titleKey: 'router.configuration', section: 'config' },
       },
       {
         path: 'servers/:id/backups',
         name: 'backups',
         component: () => import('@/views/BackupsView.vue'),
-        meta: { title: 'Backups', section: 'backups' },
+        meta: { titleKey: 'router.backups', section: 'backups' },
       },
       {
         path: 'servers/:id/settings',
         name: 'server-settings',
         component: () => import('@/views/ServerSettingsView.vue'),
-        meta: { title: 'Server settings', section: 'settings' },
+        meta: { titleKey: 'router.serverSettings', section: 'settings' },
       },
       {
         path: 'welcome',
         name: 'welcome',
         component: () => import('@/views/WelcomeView.vue'),
-        meta: { title: 'Welcome', section: 'welcome' },
+        meta: { titleKey: 'router.welcome', section: 'welcome' },
       },
       {
         path: 'system',
         name: 'system',
         component: () => import('@/views/SystemView.vue'),
-        meta: { title: 'System', section: 'system' },
+        meta: { titleKey: 'router.system', section: 'system' },
       },
       {
         path: ':pathMatch(.*)*',
         name: 'not-found',
         component: () => import('@/views/NotFoundView.vue'),
-        meta: { title: 'Blocked road' },
+        meta: { titleKey: 'router.blockedRoad' },
       },
     ],
   },
@@ -168,8 +169,12 @@ router.beforeEach(async (to) => {
 });
 
 router.afterEach((to) => {
-  const title = to.meta.title ?? (to.name === 'not-found' ? 'Blocked road' : 'Spiffo Panel');
-  document.title = `${title} · Spiffo Panel`;
+  const key = to.meta.titleKey ?? (to.name === 'not-found' ? 'router.blockedRoad' : undefined);
+  const title = key ? i18n.global.t(key as never) : i18n.global.t('app.spiffoPanel');
+  document.title = i18n.global.t('app.documentTitle', {
+    title,
+    panel: i18n.global.t('app.spiffoPanel'),
+  });
 });
 
 export { sections };

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { X } from 'lucide-vue-next';
 import IconButton from './IconButton.vue';
 
@@ -16,6 +17,7 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{ close: [] }>();
+const { t } = useI18n();
 const uid = useId();
 const panelRef = ref<HTMLElement | null>(null);
 let previousFocus: HTMLElement | null = null;
@@ -116,7 +118,7 @@ onBeforeUnmount(() => {
                 {{ description }}
               </p>
             </div>
-            <IconButton v-if="!hideClose" label="Close dialog" size="sm" @click="close">
+            <IconButton v-if="!hideClose" :label="t('ui.modal.closeDialog')" size="sm" @click="close">
               <X />
             </IconButton>
           </header>

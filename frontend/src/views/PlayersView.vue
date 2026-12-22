@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import {
   AlertTriangle,
   Ban,
@@ -41,7 +42,6 @@ import { api, humanizeError, isAbortError } from '@/lib/api';
 import { useServersStore } from '@/stores/servers';
 import { useUiStore } from '@/stores/ui';
 import {
-  capitalize,
   formatDate,
   formatNumber,
   formatPlaytime,
@@ -54,6 +54,7 @@ const route = useRoute();
 const router = useRouter();
 const servers = useServersStore();
 const ui = useUiStore();
+const { t } = useI18n();
 
 const serverId = computed(() => String(route.params.id ?? ''));
 const server = computed(() => servers.current);
@@ -101,15 +102,23 @@ const pageNumbers = computed(() => {
   return numbers;
 });
 
-const columns: TableColumn[] = [
-  { key: 'player', label: 'Survivor', width: '26%' },
-  { key: 'status', label: 'Status', width: '10%' },
-  { key: 'access', label: 'Access', width: '14%' },
-  { key: 'whitelist', label: 'Whitelist', width: '10%' },
-  { key: 'lastSeen', label: 'Last seen', width: '12%' },
-  { key: 'playtime', label: 'Playtime', width: '10%', hideBelow: 'lg' },
+const columns = computed<TableColumn[]>(() => [
+  { key: 'player', label: t('players.columns.survivor'), width: '26%' },
+  { key: 'status', label: t('players.columns.status'), width: '10%' },
+  { key: 'access', label: t('players.columns.access'), width: '14%' },
+  { key: 'whitelist', label: t('players.columns.whitelist'), width: '10%' },
+  { key: 'lastSeen', label: t('players.columns.lastSeen'), width: '12%' },
+  { key: 'playtime', label: t('players.columns.playtime'), width: '10%', hideBelow: 'lg' },
   { key: 'actions', label: '', width: '6%', align: 'right' },
-];
+]);
+
+const description = computed(() =>
+  t('players.description', { count: total.value, online: onlineCount.value }, total.value),
+);
+
+function accessLabel(level: PlayerAccessLevel): string {
+  return t(`players.access.${level}` as never);
+}
 
 const accessTone: Record<PlayerAccessLevel, 'violet' | 'cyan' | 'red' | 'default'> = {
   admin: 'violet',
@@ -161,7 +170,7 @@ async function loadPlayers(quiet = false) {
     if (result.page !== page.value) page.value = result.page;
   } catch (err) {
     if (isAbortError(err)) return;
-    error.value = humanizeError(err, 'Could not load players for this server.');
+    error.value = humanizeError(err, t('players.loadError'));
   } finally {
     if (controller === currentController) {
       loading.value = false;
@@ -211,7 +220,7 @@ async function openPlayer(player: Player) {
   try {
     selected.value = await api.player(serverId.value, player.steamId);
   } catch (err) {
-    ui.warning('Showing cached dossier', humanizeError(err, 'Could not refresh player details.'));
+    ui.warning(t('players.cachedDossierTitle'), humanizeError(err, t('players.cachedDossierMessage')));
   } finally {
     drawerLoading.value = false;
   }
@@ -230,22 +239,13 @@ async function act(
       ...extras,
     });
     applyPlayer(result.player);
-    const titles: Record<PlayerAction, string> = {
-      kick: 'Player kicked',
-      ban: 'Player banned',
-      unban: 'Player unbanned',
-      whitelist_add: 'Whitelist updated',
-      whitelist_remove: 'Whitelist updated',
-      make_admin: 'Admin access granted',
-      remove_admin: 'Admin access removed',
-    };
-    ui.success(titles[action], result.message);
+    ui.success(t(`players.actionTitles.${action}` as never), result.message);
     if (onlineOnly.value && (action === 'kick' || action === 'ban')) {
       window.setTimeout(() => void loadPlayers(true), 300);
     }
     return true;
   } catch (err) {
-    ui.error('Player action failed', humanizeError(err));
+    ui.error(t('players.actionFailed'), humanizeError(err));
     return false;
   } finally {
     pendingAction.value = null;
@@ -268,9 +268,9 @@ function kick(player: Player) {
   void confirmAct(
     player,
     'kick',
-    `Kick ${player.name}?`,
-    'They are disconnected immediately and may reconnect. The action is written to the audit log.',
-    'Kick player',
+    t('players.kickTitle', { name: player.name }),
+    t('players.kickConsequence'),
+    t('players.kickConfirm'),
   );
 }
 
@@ -279,9 +279,9 @@ function toggleWhitelist(player: Player) {
     void confirmAct(
       player,
       'whitelist_remove',
-      `Remove ${player.name} from the whitelist?`,
-      'While the server is closed, they will no longer be able to join. Existing sessions are not affected.',
-      'Remove whitelist',
+      t('players.removeWhitelistTitle', { name: player.name }),
+      t('players.removeWhitelistConsequence'),
+      t('players.removeWhitelistConfirm'),
     );
   } else {
     void act(player, 'whitelist_add');
@@ -293,17 +293,17 @@ function toggleAdmin(player: Player) {
     void confirmAct(
       player,
       'remove_admin',
-      `Remove admin from ${player.name}?`,
-      'They lose in-game admin commands immediately. The ban list and whitelist stay untouched.',
-      'Remove admin',
+      t('players.removeAdminTitle', { name: player.name }),
+      t('players.removeAdminConsequence'),
+      t('players.removeAdminConfirm'),
     );
   } else {
     void confirmAct(
       player,
       'make_admin',
-      `Make ${player.name} an admin?`,
-      'This grants full in-game admin commands. Use sparingly and review the audit log afterwards.',
-      'Grant admin',
+      t('players.makeAdminTitle', { name: player.name }),
+      t('players.makeAdminConsequence'),
+      t('players.makeAdminConfirm'),
     );
   }
 }
@@ -339,11 +339,11 @@ async function sendBroadcast() {
   broadcasting.value = true;
   try {
     const result = await api.broadcast(serverId.value, message);
-    ui.success('Broadcast sent', result.message);
+    ui.success(t('players.broadcastSent'), result.message);
     broadcastOpen.value = false;
     broadcastMessage.value = '';
   } catch (err) {
-    ui.error('Broadcast failed', humanizeError(err));
+    ui.error(t('players.broadcastFailed'), humanizeError(err));
   } finally {
     broadcasting.value = false;
   }
@@ -374,18 +374,18 @@ onBeforeUnmount(() => {
 <template>
   <div>
     <PageHeader
-      eyebrow="Survivor registry"
-      title="Players"
-      :description="`${formatNumber(total)} survivor${total === 1 ? '' : 's'} tracked · ${onlineCount} online on this page · whitelist and RCON actions are audited.`"
+      :eyebrow="t('players.eyebrow')"
+      :title="t('players.title')"
+      :description="description"
     >
       <template #actions>
         <Button variant="secondary" size="sm" :loading="refreshing" @click="loadPlayers(true)">
           <template #icon><RefreshCw :size="13" /></template>
-          Refresh
+          {{ t('players.refresh') }}
         </Button>
         <Button variant="primary" size="sm" @click="openBroadcast">
           <template #icon><Megaphone :size="13" /></template>
-          Broadcast
+          {{ t('players.broadcast') }}
         </Button>
       </template>
     </PageHeader>
@@ -398,15 +398,15 @@ onBeforeUnmount(() => {
             v-model="search"
             type="text"
             data-search-input
-            placeholder="Search by name, username or Steam ID…"
-            aria-label="Search players"
+            :placeholder="t('players.searchPlaceholder')"
+            :aria-label="t('players.searchLabel')"
             class="h-9 w-full rounded border border-line bg-elev pl-9 pr-9 text-[12px] text-ink outline-none placeholder:text-faint focus:border-linehi focus:ring-1 focus:ring-orange/30"
           />
           <button
             v-if="search"
             type="button"
             class="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-faint hover:text-ink"
-            aria-label="Clear player search"
+            :aria-label="t('players.clearSearch')"
             @click="search = ''"
           >
             <X :size="12" />
@@ -422,7 +422,7 @@ onBeforeUnmount(() => {
             @click="onlineOnly = !onlineOnly"
           >
             <span class="h-1.5 w-1.5 rounded-full" :class="onlineOnly ? 'bg-lime' : 'bg-faint'" />
-            Online only
+            {{ t('players.onlineOnly') }}
             <span v-if="onlineOnly" class="text-lime/70">{{ onlineCount }}</span>
           </button>
 
@@ -430,11 +430,11 @@ onBeforeUnmount(() => {
             <Filter :size="11" class="text-faint" />
             <Select
               v-model="sort"
-              :options="[
-                { value: 'name', label: 'Sort: name' },
-                { value: 'lastSeen', label: 'Sort: last seen' },
+:options="[
+                { value: 'name', label: t('players.sortName') },
+                { value: 'lastSeen', label: t('players.sortLastSeen') },
               ]"
-              aria-label="Sort players"
+              :aria-label="t('players.sortLabel')"
               class="!h-8 !border-0 !bg-transparent !px-0 !py-0 !text-[11px] focus:!ring-0"
             />
           </div>
@@ -445,7 +445,7 @@ onBeforeUnmount(() => {
             class="font-mono text-[9px] uppercase tracking-wider text-faint underline decoration-dotted underline-offset-2 hover:text-muted"
             @click="clearFilters"
           >
-            Reset
+            {{ t('players.reset') }}
           </button>
         </div>
       </div>
@@ -460,7 +460,7 @@ onBeforeUnmount(() => {
         <AlertTriangle :size="13" />
         {{ error }}
       </p>
-      <Button variant="ghost" size="sm" @click="loadPlayers()">Try again</Button>
+      <Button variant="ghost" size="sm" @click="loadPlayers()">{{ t('common.tryAgain') }}</Button>
     </div>
 
     <div class="overflow-hidden rounded-lg border border-line bg-panel shadow-card">
@@ -473,7 +473,7 @@ onBeforeUnmount(() => {
           :loading="loading"
           :skeleton-rows="8"
           :min-width="'880px'"
-          aria-label="Players"
+          :aria-label="t('players.tableLabel')"
         >
           <template #cell-player="{ row }">
             <button
@@ -503,7 +503,7 @@ onBeforeUnmount(() => {
                   <Crown v-if="row.accessLevel === 'admin'" :size="10" class="text-violet" />
                 </span>
                 <span class="mt-0.5 block truncate font-mono text-[9px] text-faint">
-                  @{{ row.username ?? 'no username' }} · {{ row.steamId.slice(-6) }}
+                  @{{ row.username ?? t('players.noUsername') }} · {{ row.steamId.slice(-6) }}
                 </span>
               </span>
             </button>
@@ -515,12 +515,12 @@ onBeforeUnmount(() => {
                 :class="row.online ? 'bg-lime shadow-[0_0_5px_rgba(184,243,74,0.7)]' : 'bg-faint'"
               />
               <span class="font-mono text-[10px] uppercase tracking-wide" :class="row.online ? 'text-lime' : 'text-faint'">
-                {{ row.online ? 'online' : 'offline' }}
+                {{ row.online ? t('players.online') : t('players.offline') }}
               </span>
             </div>
           </template>
           <template #cell-access="{ row }">
-            <Badge :tone="accessTone[row.accessLevel]" dot>{{ capitalize(row.accessLevel) }}</Badge>
+            <Badge :tone="accessTone[row.accessLevel]" dot>{{ accessLabel(row.accessLevel) }}</Badge>
           </template>
           <template #cell-whitelist="{ row }">
             <span
@@ -528,15 +528,15 @@ onBeforeUnmount(() => {
               class="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wide text-lime/80"
             >
               <ShieldCheck :size="11" />
-              Yes
+              {{ t('players.yes') }}
             </span>
             <span v-else class="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wide text-faint">
               <ShieldOff :size="11" />
-              No
+              {{ t('players.no') }}
             </span>
           </template>
           <template #cell-lastSeen="{ row }">
-            <span class="font-mono text-[10px] text-muted" :title="row.lastSeen ?? 'Never'">
+            <span class="font-mono text-[10px] text-muted" :title="row.lastSeen ?? t('common.never')">
               {{ formatRelative(row.lastSeen) }}
             </span>
           </template>
@@ -548,7 +548,7 @@ onBeforeUnmount(() => {
               <Dropdown width="14rem">
                 <template #trigger="{ toggle, open }">
                   <IconButton
-                    label="Player actions"
+                    :label="t('players.playerActions')"
                     size="sm"
                     class="!h-10 !w-10"
                     :active="open"
@@ -565,7 +565,7 @@ onBeforeUnmount(() => {
                     @click="openPlayer(row)"
                   >
                     <UserRound :size="13" />
-                    View dossier
+                    {{ t('players.viewDossier') }}
                   </button>
                   <div class="my-1 h-px bg-line" />
                   <button
@@ -574,7 +574,7 @@ onBeforeUnmount(() => {
                     @click="kick(row)"
                   >
                     <X :size="13" />
-                    Kick
+                    {{ t('players.kick') }}
                   </button>
                   <button
                     v-if="!row.banned"
@@ -583,7 +583,7 @@ onBeforeUnmount(() => {
                     @click="openBan(row)"
                   >
                     <Ban :size="13" />
-                    Ban with reason
+                    {{ t('players.banWithReason') }}
                   </button>
                   <button
                     v-else
@@ -592,7 +592,7 @@ onBeforeUnmount(() => {
                     @click="unban(row)"
                   >
                     <Check :size="13" />
-                    Unban
+                    {{ t('players.unban') }}
                   </button>
                   <button
                     type="button"
@@ -600,7 +600,7 @@ onBeforeUnmount(() => {
                     @click="toggleWhitelist(row)"
                   >
                     <Shield :size="13" />
-                    {{ row.whitelisted ? 'Remove from whitelist' : 'Add to whitelist' }}
+                    {{ row.whitelisted ? t('players.removeWhitelist') : t('players.addWhitelist') }}
                   </button>
                   <button
                     type="button"
@@ -608,11 +608,11 @@ onBeforeUnmount(() => {
                     @click="toggleAdmin(row)"
                   >
                     <Crown :size="13" />
-                    {{ row.accessLevel === 'admin' ? 'Remove admin' : 'Make admin' }}
+                    {{ row.accessLevel === 'admin' ? t('players.removeAdmin') : t('players.makeAdmin') }}
                   </button>
                   <div class="my-1 h-px bg-line" />
                   <p class="px-2 py-1 font-mono text-[8px] uppercase tracking-wider text-faint">
-                    {{ pendingAction ? 'Working…' : 'Actions are audited' }}
+                    {{ pendingAction ? t('players.working') : t('players.actionsAudited') }}
                   </p>
                 </template>
               </Dropdown>
@@ -621,12 +621,12 @@ onBeforeUnmount(() => {
           <template #empty>
             <div class="flex flex-col items-center py-4">
               <Users :size="22" class="mb-3 text-faint" :stroke-width="1.4" />
-              <p class="text-[13px] font-medium text-ink">No survivors match</p>
+              <p class="text-[13px] font-medium text-ink">{{ t('players.noSurvivorsTitle') }}</p>
               <p class="mt-1 max-w-xs text-[11px] text-muted">
-                Adjust the search or filters. If the server just started, the RCON player list may still be warming up.
+                {{ t('players.noSurvivorsDescription') }}
               </p>
               <Button v-if="search || onlineOnly" variant="ghost" size="sm" class="mt-3" @click="clearFilters">
-                Reset filters
+                {{ t('players.resetFilters') }}
               </Button>
             </div>
           </template>
@@ -640,10 +640,10 @@ onBeforeUnmount(() => {
         </div>
         <div v-else-if="!players.length" class="px-5 py-10 text-center">
           <Users :size="22" class="mx-auto mb-3 text-faint" :stroke-width="1.4" />
-          <p class="text-[13px] font-medium text-ink">No survivors match</p>
-          <p class="mt-1 text-[11px] text-muted">Adjust the search or filters.</p>
+          <p class="text-[13px] font-medium text-ink">{{ t('players.noSurvivorsTitle') }}</p>
+          <p class="mt-1 text-[11px] text-muted">{{ t('players.noSurvivorsShort') }}</p>
           <Button v-if="search || onlineOnly" variant="ghost" size="sm" class="mt-3" @click="clearFilters">
-            Reset filters
+            {{ t('players.resetFilters') }}
           </Button>
         </div>
         <div v-else class="divide-y divide-line/60">
@@ -663,40 +663,40 @@ onBeforeUnmount(() => {
                     <Crown v-if="player.accessLevel === 'admin'" :size="10" class="text-violet" />
                   </span>
                   <span class="mt-0.5 block truncate font-mono text-[9px] text-faint">
-                    @{{ player.username ?? 'no username' }} · {{ formatPlaytime(player.playtimeSec) }}
+                    @{{ player.username ?? t('players.noUsername') }} · {{ formatPlaytime(player.playtimeSec) }}
                   </span>
                   <span class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    <Badge :tone="accessTone[player.accessLevel]" dot>{{ capitalize(player.accessLevel) }}</Badge>
-                    <Badge v-if="player.whitelisted" tone="lime">whitelisted</Badge>
-                    <Badge v-if="player.banned" tone="red">banned</Badge>
+                    <Badge :tone="accessTone[player.accessLevel]" dot>{{ accessLabel(player.accessLevel) }}</Badge>
+                    <Badge v-if="player.whitelisted" tone="lime">{{ t('players.whitelisted') }}</Badge>
+                    <Badge v-if="player.banned" tone="red">{{ t('players.banned') }}</Badge>
                     <span class="font-mono text-[9px] text-faint">{{ formatRelative(player.lastSeen) }}</span>
                   </span>
                 </span>
               </button>
               <Dropdown width="14rem">
                 <template #trigger="{ toggle, open }">
-                  <IconButton label="Player actions" size="sm" class="!h-10 !w-10" :active="open" :disabled="Boolean(pendingAction)" @click.stop="toggle">
+                  <IconButton :label="t('players.playerActions')" size="sm" class="!h-10 !w-10" :active="open" :disabled="Boolean(pendingAction)" @click.stop="toggle">
                     <MoreHorizontal />
                   </IconButton>
                 </template>
                 <template #content>
                   <button type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-panel2 hover:text-ink" @click="openPlayer(player)">
-                    <UserRound :size="13" /> View dossier
+                    <UserRound :size="13" /> {{ t('players.viewDossier') }}
                   </button>
                   <button type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-amber/10 hover:text-amber" @click="kick(player)">
-                    <X :size="13" /> Kick
+                    <X :size="13" /> {{ t('players.kick') }}
                   </button>
                   <button v-if="!player.banned" type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-red/10 hover:text-red" @click="openBan(player)">
-                    <Ban :size="13" /> Ban
+                    <Ban :size="13" /> {{ t('players.ban') }}
                   </button>
                   <button v-else type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-lime/10 hover:text-lime" @click="unban(player)">
-                    <Check :size="13" /> Unban
+                    <Check :size="13" /> {{ t('players.unban') }}
                   </button>
                   <button type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-panel2 hover:text-ink" @click="toggleWhitelist(player)">
-                    <Shield :size="13" /> {{ player.whitelisted ? 'Unwhitelist' : 'Whitelist' }}
+                    <Shield :size="13" /> {{ player.whitelisted ? t('players.unwhitelist') : t('players.whitelist') }}
                   </button>
                   <button type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-violet/10 hover:text-violet" @click="toggleAdmin(player)">
-                    <Crown :size="13" /> {{ player.accessLevel === 'admin' ? 'Remove admin' : 'Make admin' }}
+                    <Crown :size="13" /> {{ player.accessLevel === 'admin' ? t('players.removeAdmin') : t('players.makeAdmin') }}
                   </button>
                 </template>
               </Dropdown>
@@ -708,10 +708,10 @@ onBeforeUnmount(() => {
       <!-- Pagination -->
       <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line/70 bg-elev/40 px-4 py-3">
         <p class="font-mono text-[9px] uppercase tracking-wider text-faint">
-          {{ rangeStart }}–{{ rangeEnd }} of {{ total }} · page {{ page }}/{{ pageCount }}
+          {{ t('players.pageSummary', { start: rangeStart, end: rangeEnd, total, page, pages: pageCount }) }}
         </p>
         <div class="flex items-center gap-1">
-          <IconButton label="Previous page" size="sm" :disabled="page <= 1 || loading" @click="goPage(page - 1)">
+          <IconButton :label="t('players.previousPage')" size="sm" :disabled="page <= 1 || loading" @click="goPage(page - 1)">
             <ChevronLeft />
           </IconButton>
           <button
@@ -725,7 +725,7 @@ onBeforeUnmount(() => {
           >
             {{ number }}
           </button>
-          <IconButton label="Next page" size="sm" :disabled="page >= pageCount || loading" @click="goPage(page + 1)">
+          <IconButton :label="t('players.nextPage')" size="sm" :disabled="page >= pageCount || loading" @click="goPage(page + 1)">
             <ChevronRight />
           </IconButton>
         </div>
@@ -735,8 +735,8 @@ onBeforeUnmount(() => {
     <!-- Player dossier -->
     <Drawer
       :open="drawerOpen"
-      :title="selected?.name ?? 'Survivor'"
-      eyebrow="Survivor dossier"
+      :title="selected?.name ?? t('players.survivor')"
+      :eyebrow="t('players.dossierEyebrow')"
       :description="selected?.username ? `@${selected.username}` : selected?.steamId"
       width="md"
       @close="drawerOpen = false"
@@ -753,106 +753,106 @@ onBeforeUnmount(() => {
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-1.5">
               <StatusPill :status="selected.online ? 'online' : 'offline'" compact />
-              <Badge :tone="accessTone[selected.accessLevel]" dot>{{ capitalize(selected.accessLevel) }}</Badge>
-              <Badge v-if="selected.whitelisted" tone="lime">whitelisted</Badge>
-              <Badge v-if="selected.banned" tone="red">banned</Badge>
+              <Badge :tone="accessTone[selected.accessLevel]" dot>{{ accessLabel(selected.accessLevel) }}</Badge>
+              <Badge v-if="selected.whitelisted" tone="lime">{{ t('players.whitelisted') }}</Badge>
+              <Badge v-if="selected.banned" tone="red">{{ t('players.banned') }}</Badge>
             </div>
             <p class="mt-2 flex items-center gap-1 font-mono text-[9px] text-faint">
               {{ selected.steamId }}
-              <CopyButton :value="selected.steamId" label="Steam ID" />
+              <CopyButton :value="selected.steamId" :label="t('players.copySteamId')" />
             </p>
             <p class="mt-1 font-mono text-[9px] uppercase tracking-wider text-faint">
-              {{ selected.profession ?? 'Unknown profession' }} · {{ formatPlaytime(selected.playtimeSec) }} survived
+              {{ selected.profession ?? t('players.unknownProfession') }} · {{ t('players.survived', { playtime: formatPlaytime(selected.playtimeSec) }) }}
             </p>
           </div>
         </div>
 
         <div v-if="drawerLoading" class="flex items-center gap-2 font-mono text-[9px] uppercase tracking-wider text-faint">
           <span class="h-1 w-1 animate-pulse rounded-full bg-cyan" />
-          Refreshing live dossier…
+          {{ t('players.refreshingDossier') }}
         </div>
 
         <div class="grid grid-cols-3 gap-2">
           <div class="rounded border border-line bg-panel/60 px-2.5 py-2">
-            <p class="font-mono text-[8px] uppercase tracking-wider text-faint">Playtime</p>
+            <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('players.tabPlaytime') }}</p>
             <p class="mt-1 font-mono text-[12px] text-ink">{{ formatPlaytime(selected.playtimeSec) }}</p>
           </div>
           <div class="rounded border border-line bg-panel/60 px-2.5 py-2">
-            <p class="font-mono text-[8px] uppercase tracking-wider text-faint">Last seen</p>
+            <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('players.tabLastSeen') }}</p>
             <p class="mt-1 font-mono text-[11px] text-ink">{{ formatRelative(selected.lastSeen) }}</p>
           </div>
           <div class="rounded border border-line bg-panel/60 px-2.5 py-2">
-            <p class="font-mono text-[8px] uppercase tracking-wider text-faint">Joined</p>
+            <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('players.tabJoined') }}</p>
             <p class="mt-1 font-mono text-[11px] text-ink">{{ selected.joinedAt ? formatDate(selected.joinedAt) : '—' }}</p>
           </div>
         </div>
 
         <section>
-          <p class="eyebrow mb-2">Position</p>
+          <p class="eyebrow mb-2">{{ t('players.position') }}</p>
           <div class="relative overflow-hidden rounded border border-line bg-[#0b110e] p-3">
             <div class="absolute inset-0 opacity-30 halftone" aria-hidden="true" />
             <div class="relative flex items-start justify-between gap-3">
               <div>
                 <p class="flex items-center gap-1.5 text-[11px] text-ink">
                   <MapPin :size="11" class="text-orange" />
-                  {{ server?.game.mapName ?? 'Map unknown' }}
+                  {{ server?.game.mapName ?? t('players.mapUnknown') }}
                 </p>
                 <p class="mt-1 font-mono text-[12px] text-muted">
                   <template v-if="selected.position">
                     X {{ selected.position.x.toFixed(1) }} · Y {{ selected.position.y.toFixed(1) }} · Z {{ selected.position.z }}
                   </template>
-                  <template v-else>Not available while offline</template>
+                  <template v-else>{{ t('players.notAvailableOffline') }}</template>
                 </p>
               </div>
               <CopyButton
                 v-if="selected.position"
                 :value="`${selected.position.x.toFixed(1)},${selected.position.y.toFixed(1)},${selected.position.z}`"
-                label="position"
+                :label="t('players.copyPosition')"
               />
             </div>
             <div class="relative mt-3 h-16 overflow-hidden rounded border border-line/70 bg-panel/50">
               <div class="absolute inset-0" style="background-image: linear-gradient(rgba(184,243,74,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(184,243,74,0.08) 1px, transparent 1px); background-size: 16px 16px" />
               <span class="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-lime bg-lime/30 shadow-glow-lime" />
-              <span class="absolute left-2 top-2 font-mono text-[8px] uppercase tracking-wider text-lime/50">cell grid</span>
+              <span class="absolute left-2 top-2 font-mono text-[8px] uppercase tracking-wider text-lime/50">{{ t('players.cellGrid') }}</span>
             </div>
           </div>
         </section>
 
         <section>
-          <p class="eyebrow mb-2">Traits</p>
+          <p class="eyebrow mb-2">{{ t('players.traits') }}</p>
           <div v-if="selected.traits.length" class="flex flex-wrap gap-1.5">
             <span v-for="trait in selected.traits" :key="trait" class="rounded border border-line bg-panel2 px-2 py-1 font-mono text-[10px] text-muted">
               {{ trait }}
             </span>
           </div>
-          <p v-else class="text-[11px] text-faint">No traits reported by RCON.</p>
+          <p v-else class="text-[11px] text-faint">{{ t('players.noTraits') }}</p>
         </section>
 
         <section class="rounded-md border border-line bg-panel/50 p-3">
-          <p class="eyebrow mb-2.5">Identity & network</p>
+          <p class="eyebrow mb-2.5">{{ t('players.identityNetwork') }}</p>
           <dl class="space-y-2">
             <div class="flex items-center justify-between gap-3">
-              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">Steam ID</dt>
+              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('players.steamId') }}</dt>
               <dd class="flex items-center gap-1 font-mono text-[10px] text-ink">
                 {{ selected.steamId }}
-                <CopyButton :value="selected.steamId" label="Steam ID" />
+                <CopyButton :value="selected.steamId" :label="t('players.steamId')" />
               </dd>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">Username</dt>
+              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('players.username') }}</dt>
               <dd class="font-mono text-[10px] text-ink">{{ selected.username ?? '—' }}</dd>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">Last IP</dt>
+              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('players.lastIp') }}</dt>
               <dd class="flex items-center gap-1 font-mono text-[10px] text-ink">
                 {{ selected.ip ?? '—' }}
-                <CopyButton v-if="selected.ip" :value="selected.ip" label="IP" />
+                <CopyButton v-if="selected.ip" :value="selected.ip" :label="t('players.copyIp')" />
               </dd>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">Whitelist</dt>
+              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('players.whitelistLabel') }}</dt>
               <dd class="font-mono text-[10px]" :class="selected.whitelisted ? 'text-lime' : 'text-faint'">
-                {{ selected.whitelisted ? 'approved' : 'not listed' }}
+                {{ selected.whitelisted ? t('players.approved') : t('players.notListed') }}
               </dd>
             </div>
           </dl>
@@ -861,7 +861,7 @@ onBeforeUnmount(() => {
         <div class="flex items-start gap-2 rounded border border-violet/15 bg-violet/[0.04] px-3 py-2.5">
           <SpiffoMark :size="24" class="shrink-0" />
           <p class="text-[10.5px] leading-relaxed text-muted">
-            Player state merges RCON, whitelist and ban files. Dossier data can lag a few seconds behind the world.
+            {{ t('players.dossierNote') }}
           </p>
         </div>
       </div>
@@ -870,24 +870,24 @@ onBeforeUnmount(() => {
         <div v-if="selected" class="flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="sm" @click="toggleWhitelist(selected)">
             <template #icon><Shield :size="12" /></template>
-            {{ selected.whitelisted ? 'Unwhitelist' : 'Whitelist' }}
+            {{ selected.whitelisted ? t('players.unwhitelist') : t('players.whitelist') }}
           </Button>
           <Button variant="ghost" size="sm" @click="toggleAdmin(selected)">
             <template #icon><Crown :size="12" /></template>
-            {{ selected.accessLevel === 'admin' ? 'Remove admin' : 'Make admin' }}
+            {{ selected.accessLevel === 'admin' ? t('players.removeAdmin') : t('players.makeAdmin') }}
           </Button>
           <div class="ml-auto flex items-center gap-2">
             <Button variant="danger-outline" size="sm" @click="kick(selected)">
               <template #icon><X :size="12" /></template>
-              Kick
+              {{ t('players.kick') }}
             </Button>
             <Button v-if="!selected.banned" variant="danger" size="sm" @click="openBan(selected)">
               <template #icon><Ban :size="12" /></template>
-              Ban
+              {{ t('players.ban') }}
             </Button>
             <Button v-else variant="secondary" size="sm" @click="unban(selected)">
               <template #icon><Check :size="12" /></template>
-              Unban
+              {{ t('players.unban') }}
             </Button>
           </div>
         </div>
@@ -897,8 +897,8 @@ onBeforeUnmount(() => {
     <!-- Ban modal -->
     <Modal
       :open="banOpen"
-      title="Ban survivor"
-      :description="`This writes to the server ban list and disconnects ${banTarget?.name ?? 'the player'} immediately.`"
+      :title="t('players.banTitle')"
+      :description="t('players.banDescription', { name: banTarget?.name ?? t('common.thisServer') })"
       size="sm"
       @close="banOpen = false"
     >
@@ -906,25 +906,25 @@ onBeforeUnmount(() => {
         <div class="rounded border border-red/25 bg-red/[0.05] px-3 py-2.5">
           <p class="flex items-start gap-2 text-[11px] leading-relaxed text-red">
             <AlertTriangle :size="13" class="mt-0.5 shrink-0" />
-            Bans require an admin unban later. The reason and optional message are recorded in the audit log.
+            {{ t('players.banWarning') }}
           </p>
         </div>
-        <Input v-model="banReason" label="Reason" placeholder="e.g. wall glitching at the mall" data-autofocus />
+        <Input v-model="banReason" :label="t('players.banReason')" :placeholder="t('players.banReasonPlaceholder')" data-autofocus />
         <Textarea
           v-model="banMessage"
-          label="Message shown to the player"
-          placeholder="Optional. Keep it short and factual."
+          :label="t('players.banMessage')"
+          :placeholder="t('players.banMessagePlaceholder')"
           :rows="3"
         />
       </div>
       <template #footer>
-        <Button variant="ghost" :disabled="Boolean(pendingAction)" @click="banOpen = false">Cancel</Button>
+        <Button variant="ghost" :disabled="Boolean(pendingAction)" @click="banOpen = false">{{ t('common.cancel') }}</Button>
         <Button
           variant="danger"
           :loading="pendingAction === `${banTarget?.steamId}:ban`"
           @click="submitBan"
         >
-          Ban player
+          {{ t('players.banPlayer') }}
         </Button>
       </template>
     </Modal>
@@ -932,41 +932,41 @@ onBeforeUnmount(() => {
     <!-- Broadcast composer -->
     <Modal
       :open="broadcastOpen"
-      title="Broadcast to the server"
-      description="Delivered over RCON. Every online survivor sees it in chat."
+      :title="t('players.broadcastTitle')"
+      :description="t('players.broadcastDescription')"
       size="md"
       @close="broadcastOpen = false"
     >
       <div class="space-y-4">
         <div class="flex items-center gap-2 rounded border border-line bg-elev px-3 py-2">
           <Megaphone :size="14" class="text-orange" />
-          <span class="font-mono text-[10px] uppercase tracking-wider text-faint">channel</span>
-          <span class="font-mono text-[10px] text-ink">global / admin</span>
-          <span class="ml-auto font-mono text-[10px] text-faint">{{ server?.game.playersOnline ?? 0 }} listening</span>
+          <span class="font-mono text-[10px] uppercase tracking-wider text-faint">{{ t('players.broadcastChannel') }}</span>
+          <span class="font-mono text-[10px] text-ink">{{ t('players.broadcastChannelValue') }}</span>
+          <span class="ml-auto font-mono text-[10px] text-faint">{{ t('players.broadcastListening', { count: server?.game.playersOnline ?? 0 }) }}</span>
         </div>
         <Textarea
           v-model="broadcastMessage"
-          label="Message"
-          placeholder="Server restarts in 10 minutes. Find a bed and log out safe."
+          :label="t('players.broadcastMessage')"
+          :placeholder="t('players.broadcastPlaceholder')"
           :rows="4"
           :maxlength="240"
           data-autofocus
-          hint="Max 240 characters. Keep it legible in the chat feed."
+          :hint="t('players.broadcastHint')"
         />
         <div class="rounded border border-line bg-[#0b110e] px-3 py-2.5">
-          <p class="mb-1.5 font-mono text-[8px] uppercase tracking-wider text-faint">Preview</p>
+          <p class="mb-1.5 font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('players.broadcastPreview') }}</p>
           <p class="break-words font-mono text-[11px] leading-relaxed text-lime">
-            <span class="text-faint">[broadcast]</span>
-            {{ broadcastMessage.trim() || 'Your message will appear here.' }}
+            <span class="text-faint">{{ t('players.broadcastPreviewTag') }}</span>
+            {{ broadcastMessage.trim() || t('players.broadcastPreviewEmpty') }}
           </p>
         </div>
         <div class="flex items-center justify-between font-mono text-[9px] uppercase tracking-wider text-faint">
-          <span>{{ broadcastMessage.trim().length }}/240</span>
-          <span>Appears as source: panel</span>
+          <span>{{ t('players.broadcastCounter', { count: broadcastMessage.trim().length }) }}</span>
+          <span>{{ t('players.broadcastSource') }}</span>
         </div>
       </div>
       <template #footer>
-        <Button variant="ghost" :disabled="broadcasting" @click="broadcastOpen = false">Cancel</Button>
+        <Button variant="ghost" :disabled="broadcasting" @click="broadcastOpen = false">{{ t('common.cancel') }}</Button>
         <Button
           variant="primary"
           :loading="broadcasting"
@@ -974,7 +974,7 @@ onBeforeUnmount(() => {
           @click="sendBroadcast"
         >
           <template #icon><Megaphone :size="13" /></template>
-          Send broadcast
+          {{ t('players.sendBroadcast') }}
         </Button>
       </template>
     </Modal>

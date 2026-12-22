@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { AlertTriangle, Loader2 } from 'lucide-vue-next';
 import Modal from './Modal.vue';
 import Button from './Button.vue';
@@ -16,10 +17,11 @@ const props = withDefaults(
     requireLabel?: string;
     loading?: boolean;
   }>(),
-  { confirmLabel: 'Confirm', tone: 'danger', loading: false },
+  { confirmLabel: undefined, tone: 'danger', loading: false },
 );
 
 const emit = defineEmits<{ confirm: []; cancel: [] }>();
+const { t } = useI18n();
 const typed = ref('');
 
 const canConfirm = computed(() => {
@@ -56,7 +58,7 @@ function cancel() {
     <div v-if="requireText" class="mt-4">
       <Input
         v-model="typed"
-        :label="requireLabel || `Type “${requireText}” to confirm`"
+        :label="requireLabel || t('ui.confirm.typeToConfirm', { text: requireText })"
         :placeholder="requireText"
         mono
         autocomplete="off"
@@ -65,14 +67,14 @@ function cancel() {
       />
     </div>
     <template #footer>
-      <Button variant="ghost" :disabled="loading" @click="cancel">Cancel</Button>
+      <Button variant="ghost" :disabled="loading" @click="cancel">{{ t('common.cancel') }}</Button>
       <Button
         :variant="tone === 'danger' ? 'danger' : 'primary'"
         :disabled="!canConfirm || loading"
         :loading="loading"
         @click="$emit('confirm')"
       >
-        {{ confirmLabel }}
+        {{ confirmLabel ?? t('ui.confirm.defaultConfirm') }}
       </Button>
     </template>
   </Modal>

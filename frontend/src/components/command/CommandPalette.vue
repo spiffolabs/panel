@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch, type Component } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useI18n } from 'vue-i18n';
 import {
   Archive,
   ArrowRight,
@@ -31,7 +32,7 @@ interface PaletteItem {
   label: string;
   description: string;
   icon: Component;
-  group: 'Navigate' | 'Actions' | 'Servers';
+  group: 'navigate' | 'actions' | 'servers';
   to?: string;
   run?: () => void | Promise<void>;
   hint?: string;
@@ -42,6 +43,7 @@ const servers = useServersStore();
 const router = useRouter();
 const route = useRoute();
 
+const { t } = useI18n();
 const query = ref('');
 const activeIndex = ref(0);
 const inputRef = ref<HTMLInputElement | null>(null);
@@ -56,13 +58,16 @@ function serverAction(action: ServerAction, label: string) {
 }
 
 async function performAction(action: ServerAction, label: string) {
+  const name = servers.current?.name ?? t('common.server');
   if (action === 'stop' || action === 'restart') {
     const confirmed = await ui.confirm({
-      title: `${label} ${servers.current?.name ?? 'server'}?`,
+      title: action === 'stop'
+        ? t('palette.actions.confirmStopTitle', { name })
+        : t('palette.actions.confirmRestartTitle', { name }),
       consequence:
         action === 'stop'
-          ? 'The world is saved, then the server shuts down. Everyone online is disconnected.'
-          : 'The world is saved, the server restarts, and everyone reconnects. Expect a short outage.',
+          ? t('palette.actions.stopConsequence')
+          : t('palette.actions.restartConsequence'),
       confirmLabel: label,
       tone: 'warning',
     });
@@ -70,13 +75,22 @@ async function performAction(action: ServerAction, label: string) {
   }
   try {
     const response = await servers.act(action);
-    ui.success(`${label} requested`, response.message);
+    ui.success(t('palette.actions.requested', { label }), response.message);
   } catch (error) {
-    ui.error(`Could not ${action} the server`, humanizeError(error));
+    ui.error(t('palette.actions.couldNot', { action: actionLabel(action) }), humanizeError(error));
   }
 }
 
-const groups = computed<Array<{ label: 'Navigate' | 'Actions' | 'Servers'; items: PaletteItem[] }>>(() => {
+function actionLabel(action: ServerAction): string {
+  return t(`stores.servers.actionNames.${action}` as never);
+}
+
+function statusLabel(status: string): string {
+  const known = ['running', 'starting', 'stopping', 'restarting', 'error', 'stopped'];
+  return known.includes(status) ? t(`serverSwitcher.status.${status}` as never) : status;
+}
+
+const groups = computed<Array<{ label: 'navigate' | 'actions' | 'servers'; groupLabel: string; items: PaletteItem[] }>>(() => {
   const current = servers.current;
   const running = current?.status === 'running';
   const stopped = current?.status === 'stopped' || current?.status === 'error';
@@ -85,63 +99,63 @@ const groups = computed<Array<{ label: 'Navigate' | 'Actions' | 'Servers'; items
     ? [
         {
           id: 'nav-dashboard',
-          label: 'Dashboard',
-          description: 'Live overview, health and quick actions',
+          label: t('palette.nav.dashboard.label'),
+          description: t('palette.nav.dashboard.description'),
           icon: LayoutDashboard,
-          group: 'Navigate',
+          group: 'navigate',
           to: serverPath('dashboard'),
           hint: 'G D',
         },
         {
           id: 'nav-console',
-          label: 'Console',
-          description: 'Log stream, commands and history',
+          label: t('palette.nav.console.label'),
+          description: t('palette.nav.console.description'),
           icon: Terminal,
-          group: 'Navigate',
+          group: 'navigate',
           to: serverPath('console'),
           hint: 'G C',
         },
         {
           id: 'nav-players',
-          label: 'Players',
-          description: 'Kick, ban, whitelist and inspect survivors',
+          label: t('palette.nav.players.label'),
+          description: t('palette.nav.players.description'),
           icon: Users,
-          group: 'Navigate',
+          group: 'navigate',
           to: serverPath('players'),
           hint: 'G P',
         },
         {
           id: 'nav-mods',
-          label: 'Mods',
-          description: 'Workshop subscriptions and load order',
+          label: t('palette.nav.mods.label'),
+          description: t('palette.nav.mods.description'),
           icon: Blocks,
-          group: 'Navigate',
+          group: 'navigate',
           to: serverPath('mods'),
           hint: 'G M',
         },
         {
           id: 'nav-config',
-          label: 'Configuration',
-          description: 'INI, SandboxVars and raw editors',
+          label: t('palette.nav.config.label'),
+          description: t('palette.nav.config.description'),
           icon: SlidersHorizontal,
-          group: 'Navigate',
+          group: 'navigate',
           to: serverPath('config'),
         },
         {
           id: 'nav-backups',
-          label: 'Backups',
-          description: 'Archives, restore and retention',
+          label: t('palette.nav.backups.label'),
+          description: t('palette.nav.backups.description'),
           icon: Archive,
-          group: 'Navigate',
+          group: 'navigate',
           to: serverPath('backups'),
           hint: 'G B',
         },
         {
           id: 'nav-settings',
-          label: 'Server settings',
-          description: 'Identity, ports, limits and schedules',
+          label: t('palette.nav.settings.label'),
+          description: t('palette.nav.settings.description'),
           icon: Settings2,
-          group: 'Navigate',
+          group: 'navigate',
           to: serverPath('settings'),
           hint: 'G S',
         },
@@ -149,10 +163,10 @@ const groups = computed<Array<{ label: 'Navigate' | 'Actions' | 'Servers'; items
     : [];
   navigate.push({
     id: 'nav-system',
-    label: 'System',
-    description: 'Docker, Steam, storage, audit and panel settings',
+    label: t('palette.nav.system.label'),
+    description: t('palette.nav.system.description'),
     icon: Server,
-    group: 'Navigate',
+    group: 'navigate',
     to: '/system',
     hint: 'G I',
   });
@@ -163,11 +177,11 @@ const groups = computed<Array<{ label: 'Navigate' | 'Actions' | 'Servers'; items
           ? [
               {
                 id: 'act-start',
-                label: 'Start server',
-                description: `Boot ${current.name} and connect RCON`,
+                label: t('palette.actions.start.label'),
+                description: t('palette.actions.start.description', { name: current.name }),
                 icon: Play,
-                group: 'Actions' as const,
-                run: serverAction('start', 'Start'),
+                group: 'actions' as const,
+                run: serverAction('start', t('palette.actions.actionStart')),
               },
             ]
           : []),
@@ -175,60 +189,60 @@ const groups = computed<Array<{ label: 'Navigate' | 'Actions' | 'Servers'; items
           ? [
               {
                 id: 'act-stop',
-                label: 'Stop server',
-                description: 'Save the world and shut down',
+                label: t('palette.actions.stop.label'),
+                description: t('palette.actions.stop.description'),
                 icon: Square,
-                group: 'Actions' as const,
-                run: serverAction('stop', 'Stop'),
+                group: 'actions' as const,
+                run: serverAction('stop', t('palette.actions.actionStop')),
               },
               {
                 id: 'act-restart',
-                label: 'Restart server',
-                description: 'Save-first restart with automatic reconnect',
+                label: t('palette.actions.restart.label'),
+                description: t('palette.actions.restart.description'),
                 icon: RotateCw,
-                group: 'Actions' as const,
-                run: serverAction('restart', 'Restart'),
+                group: 'actions' as const,
+                run: serverAction('restart', t('palette.actions.actionRestart')),
               },
               {
                 id: 'act-save',
-                label: 'Save world',
-                description: 'Flush the current world state over RCON',
+                label: t('palette.actions.save.label'),
+                description: t('palette.actions.save.description'),
                 icon: Save,
-                group: 'Actions' as const,
-                run: serverAction('save', 'Save'),
+                group: 'actions' as const,
+                run: serverAction('save', t('palette.actions.actionSave')),
               },
               {
                 id: 'act-backup',
-                label: 'Create backup',
-                description: 'Open the backup composer',
+                label: t('palette.actions.backup.label'),
+                description: t('palette.actions.backup.description'),
                 icon: Archive,
-                group: 'Actions' as const,
+                group: 'actions' as const,
                 to: `${serverPath('backups')}?create=1`,
               },
               {
                 id: 'act-broadcast',
-                label: 'Send broadcast',
-                description: 'Message every player in-game',
+                label: t('palette.actions.broadcast.label'),
+                description: t('palette.actions.broadcast.description'),
                 icon: Megaphone,
-                group: 'Actions' as const,
+                group: 'actions' as const,
                 to: `${serverPath('players')}?broadcast=1`,
               },
             ]
           : []),
         {
           id: 'act-mods',
-          label: 'Add workshop mods',
-          description: 'Paste workshop IDs or search Steam',
+          label: t('palette.actions.mods.label'),
+          description: t('palette.actions.mods.description'),
           icon: Plus,
-          group: 'Actions',
+          group: 'actions',
           to: `${serverPath('mods')}?add=1`,
         },
         {
           id: 'act-config',
-          label: 'Open raw editor',
-          description: 'Edit servertest.ini or SandboxVars.lua',
+          label: t('palette.actions.config.label'),
+          description: t('palette.actions.config.description'),
           icon: Wrench,
-          group: 'Actions',
+          group: 'actions',
           to: `${serverPath('config')}?tab=raw`,
         },
       ]
@@ -237,9 +251,14 @@ const groups = computed<Array<{ label: 'Navigate' | 'Actions' | 'Servers'; items
   const serverItems: PaletteItem[] = servers.items.map((server) => ({
     id: `server-${server.id}`,
     label: server.name,
-    description: `${server.status} · ${server.game.playersOnline}/${server.game.maxPlayers} online · ${server.game.mapName.split(',')[0]}`,
+    description: t('palette.actions.serverDescription', {
+      status: statusLabel(server.status),
+      players: server.game.playersOnline,
+      max: server.game.maxPlayers,
+      map: server.game.mapName.split(',')[0],
+    }),
     icon: Server,
-    group: 'Servers',
+    group: 'servers',
     run: async () => {
       if (server.id === servers.currentId) return;
       try {
@@ -248,15 +267,15 @@ const groups = computed<Array<{ label: 'Navigate' | 'Actions' | 'Servers'; items
         const section = route.name === 'system' || route.name === 'welcome' ? 'dashboard' : ((route.meta.section as string) ?? 'dashboard');
         await router.push(`/servers/${server.id}/${section}`);
       } catch (error) {
-        ui.error('Could not switch server', humanizeError(error));
+        ui.error(t('serverSwitcher.couldNotSwitch'), humanizeError(error));
       }
     },
   }));
 
   return [
-    { label: 'Navigate' as const, items: navigate },
-    { label: 'Actions' as const, items: actions },
-    { label: 'Servers' as const, items: serverItems },
+    { label: 'navigate' as const, groupLabel: t('palette.groups.navigate'), items: navigate },
+    { label: 'actions' as const, groupLabel: t('palette.groups.actions'), items: actions },
+    { label: 'servers' as const, groupLabel: t('palette.groups.servers'), items: serverItems },
   ].filter((group) => group.items.length > 0);
 });
 
@@ -270,7 +289,7 @@ const filteredGroups = computed(() => {
         (item) =>
           item.label.toLowerCase().includes(needle) ||
           item.description.toLowerCase().includes(needle) ||
-          group.label.toLowerCase().includes(needle),
+          group.groupLabel.toLowerCase().includes(needle),
       ),
     }))
     .filter((group) => group.items.length > 0);
@@ -348,8 +367,8 @@ async function execute(item: PaletteItem) {
 }
 
 function groupIconTone(group: string) {
-  if (group === 'Actions') return 'text-orange';
-  if (group === 'Servers') return 'text-cyan';
+  if (group === 'actions') return 'text-orange';
+  if (group === 'servers') return 'text-cyan';
   return 'text-muted';
 }
 </script>
@@ -371,7 +390,7 @@ function groupIconTone(group: string) {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Command palette"
+          :aria-label="t('palette.dialogLabel')"
           class="relative w-full max-w-[640px] overflow-hidden rounded-lg border border-linehi bg-panel shadow-lift"
         >
           <div class="h-px bg-gradient-to-r from-transparent via-orange/70 to-transparent" />
@@ -381,24 +400,24 @@ function groupIconTone(group: string) {
               ref="inputRef"
               v-model="query"
               type="text"
-              placeholder="Search pages, actions, servers…"
+              :placeholder="t('palette.placeholder')"
               class="h-12 w-full bg-transparent font-sans text-[14px] text-ink outline-none placeholder:text-faint"
-              aria-label="Search commands"
+              :aria-label="t('palette.searchLabel')"
               autocomplete="off"
               spellcheck="false"
             />
             <span class="kbd shrink-0">ESC</span>
           </div>
 
-          <div ref="listRef" class="max-h-[54vh] overflow-y-auto p-1.5 scroll-thin" role="listbox" aria-label="Commands">
+          <div ref="listRef" class="max-h-[54vh] overflow-y-auto p-1.5 scroll-thin" role="listbox" :aria-label="t('palette.listLabel')">
             <div v-if="!flatItems.length" class="px-4 py-10 text-center">
-              <p class="text-[13px] font-medium text-ink">No matching commands</p>
-              <p class="mt-1 text-[11px] text-faint">Try a page name, an action, or a server.</p>
+              <p class="text-[13px] font-medium text-ink">{{ t('palette.noMatches') }}</p>
+              <p class="mt-1 text-[11px] text-faint">{{ t('palette.noMatchesHint') }}</p>
             </div>
 
             <template v-for="group in indexedGroups" :key="group.label">
               <p class="px-2.5 pb-1 pt-2.5 font-mono text-[9px] uppercase tracking-[0.18em] text-faint">
-                {{ group.label }}
+                {{ group.groupLabel }}
               </p>
               <button
                 v-for="{ item, index } in group.items"
@@ -433,7 +452,7 @@ function groupIconTone(group: string) {
                       v-if="item.id === `server-${servers.currentId}`"
                       class="font-mono text-[8px] uppercase tracking-widest text-orange"
                     >
-                      current
+                      {{ t('palette.current') }}
                     </span>
                   </span>
                   <span class="mt-0.5 block truncate text-[10.5px] text-faint">{{ item.description }}</span>
@@ -453,10 +472,10 @@ function groupIconTone(group: string) {
 
           <div class="flex items-center justify-between border-t border-line bg-elev/60 px-4 py-2">
             <div class="flex items-center gap-3 font-mono text-[9px] uppercase tracking-wider text-faint">
-              <span class="flex items-center gap-1"><span class="kbd">↑</span><span class="kbd">↓</span> navigate</span>
-              <span class="flex items-center gap-1"><CornerDownLeft :size="10" /> select</span>
+              <span class="flex items-center gap-1"><span class="kbd">↑</span><span class="kbd">↓</span> {{ t('palette.navigate') }}</span>
+              <span class="flex items-center gap-1"><CornerDownLeft :size="10" /> {{ t('palette.select') }}</span>
             </div>
-            <span class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">Spiffo command</span>
+            <span class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">{{ t('palette.footer') }}</span>
           </div>
         </div>
       </div>

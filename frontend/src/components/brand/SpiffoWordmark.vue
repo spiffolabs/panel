@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import SpiffoMark from './SpiffoMark.vue';
 
 const props = withDefaults(
@@ -12,7 +13,8 @@ const props = withDefaults(
   { compact: false, size: 'md', tagline: false, name: '' },
 );
 
-const subtitle = computed(() => props.name?.trim() || 'Panel');
+const { t } = useI18n();
+const subtitle = computed(() => props.name?.trim() || t('app.panel'));
 
 const markSizes = { sm: 24, md: 30, lg: 44 };
 </script>
@@ -31,7 +33,7 @@ const markSizes = { sm: 24, md: 30, lg: 44 };
         <span class="max-w-[160px] truncate font-mono text-[9px] uppercase tracking-[0.16em] text-faint">{{ subtitle }}</span>
         <span v-if="tagline" class="h-px w-4 bg-line" />
         <span v-if="tagline" class="font-mono text-[9px] uppercase tracking-[0.12em] text-faint">
-          Control room
+          {{ t('app.controlRoom') }}
         </span>
       </span>
     </span>

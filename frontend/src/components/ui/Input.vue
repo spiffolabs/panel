@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { AlertCircle } from 'lucide-vue-next';
 import { useId } from 'vue';
 
@@ -27,6 +28,7 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{ 'update:modelValue': [value: string | number] }>();
+const { t } = useI18n();
 
 defineOptions({ inheritAttrs: false });
 
@@ -100,10 +102,10 @@ function onInput(event: Event) {
         v-if="revealable"
         type="button"
         class="absolute right-0 top-0 flex h-full w-10 items-center justify-center rounded text-faint transition-colors hover:text-ink"
-        :aria-label="revealed ? 'Hide password' : 'Show password'"
+        :aria-label="revealed ? t('common.hidePassword') : t('common.showPassword')"
         @click="revealed = !revealed"
       >
-        <span class="font-mono text-[9px] uppercase">{{ revealed ? 'hide' : 'show' }}</span>
+        <span class="font-mono text-[9px] uppercase">{{ revealed ? t('common.hide') : t('common.show') }}</span>
       </button>
     </div>
     <p v-if="hint && !error" :id="`${inputId}-hint`" class="mt-1.5 text-[11px] leading-relaxed text-faint">

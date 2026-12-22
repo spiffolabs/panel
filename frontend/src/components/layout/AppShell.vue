@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 import { AlertTriangle, RefreshCw } from 'lucide-vue-next';
 import Sidebar from './Sidebar.vue';
@@ -21,6 +22,7 @@ const logs = useLogsStore();
 const dashboard = useDashboardStore();
 const route = useRoute();
 const router = useRouter();
+const { t } = useI18n();
 
 let sequence = '';
 let sequenceTimer: number | undefined;
@@ -84,19 +86,6 @@ watch(
       dashboard.reset();
     }
   },
-);
-
-watch(
-  [() => route.meta.title, () => auth.panelName, () => route.name],
-  () => {
-    if (route.name === 'not-found') {
-      document.title = 'Blocked road · Spiffo Panel';
-      return;
-    }
-    const title = (route.meta.title as string | undefined) ?? 'Panel';
-    document.title = `${title} · ${auth.panelName || 'Spiffo Panel'}`;
-  },
-  { immediate: true },
 );
 
 async function syncServer(id: string) {
@@ -215,7 +204,7 @@ onBeforeUnmount(() => {
             @click="servers.loadServers(true)"
           >
             <RefreshCw :size="11" />
-            Retry
+            {{ t('common.retry') }}
           </button>
         </div>
       </div>

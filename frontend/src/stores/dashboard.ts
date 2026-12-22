@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { api, humanizeError, isAbortError } from '@/lib/api';
 import { useEventsStore } from '@/stores/events';
+import { i18n } from '@/i18n';
 import type {
   Backup,
   BackupsResponse,
@@ -10,6 +11,8 @@ import type {
   HistoryPoint,
   Metrics,
 } from '@/types/api';
+
+const t = i18n.global.t;
 
 export const useDashboardStore = defineStore('dashboard', () => {
   const data = ref<Dashboard | null>(null);
@@ -92,7 +95,7 @@ export const useDashboardStore = defineStore('dashboard', () => {
     } else if (!isAbortError(dashboardResult.reason)) {
       error.value = humanizeError(
         dashboardResult.reason,
-        'Could not load the dashboard. Pull to refresh or try again.',
+        t('stores.dashboard.loadFallback'),
       );
     }
 

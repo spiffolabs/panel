@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useId } from 'vue';
+import { useI18n } from 'vue-i18n';
 
 const props = withDefaults(
   defineProps<{
@@ -13,6 +14,7 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>();
+const { t } = useI18n();
 const uid = useId();
 const labelId = `toggle-label-${uid}`;
 const descriptionId = `toggle-desc-${uid}`;
@@ -36,7 +38,7 @@ function toggle() {
       type="button"
       role="switch"
       :aria-checked="modelValue"
-      :aria-label="!label ? ariaLabel || 'Toggle' : undefined"
+      :aria-label="!label ? ariaLabel || t('ui.toggle.defaultLabel') : undefined"
       :aria-labelledby="label ? labelId : undefined"
       :aria-describedby="description ? descriptionId : undefined"
       :disabled="disabled"

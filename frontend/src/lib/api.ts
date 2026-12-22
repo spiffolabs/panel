@@ -44,6 +44,9 @@ import type {
   WorkshopSearchResponse,
 } from '@/types/api';
 import { getToken } from '@/lib/session';
+import { i18n } from '@/i18n';
+
+const t = i18n.global.t;
 
 const API_BASE = (import.meta.env.VITE_API_BASE || '/api/v1').replace(/\/$/, '');
 
@@ -78,51 +81,58 @@ export class ApiError extends Error {
   }
 }
 
-const ERROR_COPY: Record<string, string> = {
-  UNAUTHORIZED: 'Your session has expired. Sign in to continue.',
-  FORBIDDEN: 'You do not have permission for that action.',
-  INVALID_CREDENTIALS: 'That username and password do not match.',
-  RATE_LIMITED: 'Too many attempts. Wait a moment and try again.',
-  SETUP_COMPLETE: 'This panel is already configured. Sign in instead.',
-  SERVER_NOT_FOUND: 'That server no longer exists.',
-  SERVER_RUNNING: 'Stop the server before deleting it.',
-  SERVER_NOT_RUNNING: 'The server needs to be running for that action.',
-  CONFIG_INVALID: 'Some configuration values are invalid. Review the highlighted fields.',
-  BACKUP_NOT_FOUND: 'That backup is no longer available.',
-  MOD_NOT_FOUND: 'That mod is no longer in the load order.',
-  DOCKER_UNAVAILABLE: 'Docker is not reachable. Check the runtime and try again.',
-  STEAM_NOT_CONFIGURED: 'Steam is not configured. Add an API key in System settings.',
-  VALIDATION_FAILED: 'Check the highlighted fields and try again.',
-  RCON_UNAVAILABLE: 'RCON is not answering. The server may still be booting.',
-  PLAYER_NOT_FOUND: 'That player is no longer tracked by the server.',
-  ALREADY_SETUP: 'This panel is already configured.',
-  INTERNAL_ERROR: 'The panel hit an internal error. Try again.',
-};
+const ERROR_CODES = new Set([
+  'UNAUTHORIZED',
+  'FORBIDDEN',
+  'INVALID_CREDENTIALS',
+  'RATE_LIMITED',
+  'SETUP_COMPLETE',
+  'SERVER_NOT_FOUND',
+  'SERVER_RUNNING',
+  'SERVER_NOT_RUNNING',
+  'CONFIG_INVALID',
+  'BACKUP_NOT_FOUND',
+  'MOD_NOT_FOUND',
+  'DOCKER_UNAVAILABLE',
+  'STEAM_NOT_CONFIGURED',
+  'VALIDATION_FAILED',
+  'RCON_UNAVAILABLE',
+  'PLAYER_NOT_FOUND',
+  'ALREADY_SETUP',
+  'INTERNAL_ERROR',
+]);
+
+function errorCopy(code: string): string | undefined {
+  if (!ERROR_CODES.has(code)) return undefined;
+  return t(`errors.codes.${code}` as never);
+}
 
 function statusCopy(status: number): string {
   switch (status) {
     case 400:
-      return 'That request was rejected. Check the values and try again.';
+      return t('errors.http.400');
     case 401:
-      return 'Your session has expired. Sign in to continue.';
+      return t('errors.http.401');
     case 403:
-      return 'You do not have permission for that action.';
+      return t('errors.http.403');
     case 404:
-      return 'That item no longer exists.';
+      return t('errors.http.404');
     case 409:
-      return 'That change conflicts with the current state.';
+      return t('errors.http.409');
     case 422:
-      return 'Some values need fixing before this can be saved.';
+      return t('errors.http.422');
     case 429:
-      return 'Too many attempts. Wait a moment and try again.';
+      return t('errors.http.429');
     case 500:
-      return 'The panel hit an internal error. Try again.';
+      return t('errors.http.500');
     case 502:
+      return t('errors.http.502');
     case 503:
+      return t('errors.http.503');
     case 504:
-      return 'The panel service is unreachable right now. Try again in a moment.';
+      return t('errors.http.504');
     default:
-      return 'Something went wrong. Try again.';
+      return t('errors.generic');
   }
 }
 
@@ -130,15 +140,16 @@ function looksMachineReadable(message: string): boolean {
   return /^[A-Z0-9_]+$/.test(message.trim()) || message.trim().startsWith('{');
 }
 
-export function humanizeError(error: unknown, fallback = 'Something went wrong. Try again.'): string {
+export function humanizeError(error: unknown, fallback = t('errors.generic')): string {
   if (error instanceof ApiError) {
-    if (ERROR_COPY[error.code]) return ERROR_COPY[error.code];
+    const copy = errorCopy(error.code);
+    if (copy) return copy;
     if (error.message && !looksMachineReadable(error.message)) return error.message;
     return fallback;
   }
   if (error instanceof Error && error.message && error.name !== 'AbortError') {
     if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
-      return 'Cannot reach the panel service. Check your connection and that the API is running.';
+      return t('errors.network');
     }
     return error.message;
   }
@@ -163,7 +174,7 @@ async function parseError(response: Response): Promise<ApiError> {
   }
   const retryAfterHeader = response.headers.get('Retry-After');
   const retryAfter = retryAfterHeader ? Number(retryAfterHeader) : null;
-  return new ApiError(ERROR_COPY[code] || message || statusCopy(response.status), {
+  return new ApiError(errorCopy(code) || message || statusCopy(response.status), {
     status: response.status,
     code: code || (response.status === 429 ? 'RATE_LIMITED' : 'HTTP_ERROR'),
     details,
@@ -195,10 +206,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     });
   } catch (error) {
     if (isAbortError(error)) throw error;
-    throw new ApiError(
-      'Cannot reach the panel service. Check your connection and that the API is running.',
-      { code: 'NETWORK_ERROR' },
-    );
+    throw new ApiError(t('errors.network'), { code: 'NETWORK_ERROR' });
   }
 
   if (response.status === 401 && !options.skipAuth && token) {
@@ -417,9 +425,7 @@ export async function downloadBackup(backup: Pick<Backup, 'id' | 'fileName'>): P
       headers,
     });
   } catch {
-    throw new ApiError('Cannot reach the panel service to download this backup.', {
-      code: 'NETWORK_ERROR',
-    });
+    throw new ApiError(t('errors.downloadNetwork'), { code: 'NETWORK_ERROR' });
   }
   if (response.status === 401 && token) {
     window.dispatchEvent(new CustomEvent('spiffo:unauthorized'));
