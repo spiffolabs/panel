@@ -57,7 +57,7 @@ Requirements: Linux x86_64, Docker 24+ with Compose v2.24+, 4+ GB RAM,
 20+ GB free disk. The default install uses a private Docker-in-Docker daemon.
 
 ```bash
-git clone https://github.com/spiffolabs/spiffo-panel.git
+git clone <your-repo-url> spiffo-panel
 cd spiffo-panel
 ./install.sh
 ```
