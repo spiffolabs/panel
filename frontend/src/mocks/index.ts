@@ -716,7 +716,7 @@ async function handleRequest(path: string, query: URLSearchParams, method: strin
       resources: {
         cpuCores: payload.resources?.cpuCores ?? 2,
         memoryMb: payload.resources?.memoryMb ?? 4096,
-        diskGb: payload.resources?.diskGb ?? 50,
+        diskGb: payload.resources?.diskGb ?? 20,
       },
       autoBackup: { ...base.autoBackup, ...payload.autoBackup },
       autoRestart: { ...base.autoRestart, enabled: false, ...payload.autoRestart },

@@ -207,6 +207,16 @@
     background-image: linear-gradient(90deg, var(--pz-blood), var(--pz-rust), transparent);
   }
 
+
+  .tabs-strip {
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+
+  .tabs-strip::-webkit-scrollbar {
+    display: none;
+  }
+
   .section-marker {
     @apply inline-block h-[3px] w-6 shrink-0 rounded-full bg-blood;
   }

@@ -47,7 +47,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
 </script>
 
 <template>
-  <div class="flex min-w-0 items-center gap-1 overflow-x-auto border-b border-line" role="tablist" :aria-label="ariaLabel ?? t('ui.tabs.defaultLabel')">
+  <div class="tabs-strip flex min-w-0 items-center gap-1 overflow-x-auto border-b border-line" role="tablist" :aria-label="ariaLabel ?? t('ui.tabs.defaultLabel')">
     <button
       v-for="(tab, index) in tabs"
       :key="tab.value"
