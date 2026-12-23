@@ -179,8 +179,8 @@ curl -fsS --max-time 4 "http://127.0.0.1:${PANEL_PORT}/healthz" >/dev/null 2>&1 
 section "Docker connectivity from the panel"
 if docker inspect spiffo-api >/dev/null 2>&1; then
   if [[ "$MODE" == "dind" ]]; then
-    docker exec spiffo-api curl -fsS --max-time 4 http://dind:2375/_ping >/dev/null 2>&1 \
-      && ok "api -> dind:2375 works" || bad "api cannot reach dind:2375"
+    docker exec spiffo-api curl -fsS --max-time 4 http://dockerproxy:2375/_ping >/dev/null 2>&1 \
+      && ok "api -> dockerproxy:2375 works" || bad "api cannot reach dockerproxy:2375"
   else
     docker exec spiffo-api curl -fsS --max-time 4 --unix-socket /var/run/docker.sock http://localhost/_ping >/dev/null 2>&1 \
       && ok "api -> host docker.sock works" || bad "api cannot use /var/run/docker.sock (group id?)"

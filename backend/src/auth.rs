@@ -512,8 +512,10 @@ impl LoginLimiter {
             if attempt.blocked_until > now {
                 return Err((attempt.blocked_until - now).max(1) as u64);
             }
+            if now - attempt.window_start <= 300 && attempt.count >= limit.max(1) {
+                return Err((300 - (now - attempt.window_start)).max(1) as u64);
+            }
         }
-        let _ = limit;
         Ok(())
     }
 
@@ -595,6 +597,14 @@ mod tests {
         assert!(limiter.check("u").is_err());
         limiter.record_success("u");
         assert!(limiter.check("u").is_ok());
+    }
+
+    #[test]
+    fn limiter_check_with_limit_honors_limit() {
+        let limiter = LoginLimiter::default();
+        assert_eq!(limiter.record_failure("k"), None);
+        assert!(limiter.check_with_limit("k", 1).is_err());
+        assert!(limiter.check_with_limit("k", 2).is_ok());
     }
 
     #[test]

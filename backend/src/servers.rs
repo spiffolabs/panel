@@ -557,21 +557,27 @@ pub async fn delete_server(
 ) -> Result<(), AppError> {
     let row = state.server_by_id(id).await?;
     let _guard = state.operations.try_acquire(&row.id, "server.delete")?;
-    if row.is_running() && !force {
+    let runtime_running = match state.runtime.inspect(&row).await {
+        Ok(status) => status.running,
+        Err(crate::runtime::RuntimeError::NotFound(_)) => false,
+        Err(_) => row.is_running(),
+    };
+    let running = runtime_running || row.is_running();
+    if running && !force {
         return Err(AppError::conflict(
             "SERVER_RUNNING",
             "Stop the server before deleting it, or use ?force=true",
         ));
     }
-    if row.is_running() {
-        let _ = stop_server_internal(state, &row, true).await;
+    if running {
+        let _ = stop_server_internal(state, &row, row.is_running() || runtime_running).await;
     }
     state.cancel_log_task(&row.id);
     state.log_backfill.forget(&row.id);
 
     // Container/volumes first: if this fails, backups and panel records stay
     // intact so the operator can retry instead of losing recovery data.
-    state.runtime.remove(&row, true, true).await.map_err(|e| {
+    state.runtime.remove(&row, force, true).await.map_err(|e| {
         tracing::warn!(error = %e, "runtime remove failed during server delete");
         AppError::from(e)
     })?;
@@ -760,7 +766,10 @@ async fn start_server(state: &AppState, row: &ServerRow) -> Result<ServerRow, Ap
 
 async fn stop_server(state: &AppState, row: &ServerRow) -> Result<ServerRow, AppError> {
     if row.status == "stopped" {
-        return Ok(row.clone());
+        match state.runtime.inspect(row).await {
+            Ok(status) if status.running => return stop_server_internal(state, row, false).await,
+            _ => return Ok(row.clone()),
+        }
     }
     stop_server_internal(state, row, false).await
 }
@@ -1293,6 +1302,12 @@ pub async fn sync_config_summary(
     if let Some(password) = values.get("RCONPassword").and_then(value_string) {
         if !password.is_empty() && password != server.rcon_password {
             server.rcon_password = password.chars().take(64).collect();
+            if server.is_running() {
+                warnings.push(
+                    "RCONPassword changed. Restart the server so the container and panel use the new password; RCON actions may fail until then."
+                        .to_string(),
+                );
+            }
         }
     }
 
@@ -1404,19 +1419,35 @@ pub async fn sync_config_summary(
 /// Keep `mods.enabled` consistent with a `Mods=` line saved through the
 /// config API or raw INI editor, so later mod operations do not resurrect a
 /// disabled mod.
+fn normalize_mod_token(token: &str) -> &str {
+    let token = token.trim();
+    token.strip_prefix('\\').unwrap_or(token).trim()
+}
+
+/// True when a `Mods=` value references this mod, handling multi-ID rows
+/// (`ID1;ID2`) and Build 42 leading backslashes (`\\ModID`).
+fn mod_is_active_in_ini(mods_value: &str, mod_id: &str, workshop_id: &str) -> bool {
+    let active: std::collections::HashSet<&str> = mods_value
+        .split(';')
+        .map(normalize_mod_token)
+        .filter(|id| !id.is_empty())
+        .collect();
+    if active.contains(normalize_mod_token(workshop_id)) {
+        return true;
+    }
+    mod_id
+        .split(';')
+        .map(normalize_mod_token)
+        .any(|id| !id.is_empty() && active.contains(id))
+}
+
 async fn sync_mod_enabled_flags(
     state: &AppState,
     server_id: &str,
     mods_value: &str,
 ) -> Result<(), AppError> {
-    let active: std::collections::HashSet<&str> = mods_value
-        .split(';')
-        .map(str::trim)
-        .filter(|id| !id.is_empty())
-        .collect();
     for row in state.mods(server_id).await? {
-        let is_active =
-            active.contains(row.mod_id.as_str()) || active.contains(row.workshop_id.as_str());
+        let is_active = mod_is_active_in_ini(mods_value, &row.mod_id, &row.workshop_id);
         let wanted = i64::from(is_active);
         if row.enabled != wanted {
             sqlx::query(
@@ -1567,6 +1598,22 @@ async fn allocate_ports(
         used_ports.insert(rcon);
     }
 
+    if state.cfg.runtime == RuntimeKind::Docker {
+        let (min, max) = state.cfg.udp_port_range;
+        for (field, value) in [
+            ("port", input.as_ref().and_then(|p| p.port)),
+            ("udpPort", input.as_ref().and_then(|p| p.udp_port)),
+        ] {
+            if let Some(value) = value {
+                if !(min..=max).contains(&value) {
+                    return Err(AppError::validation(
+                        format!("Docker mode only publishes game ports in the {min}-{max} range"),
+                        json!([{ "field": field, "message": "Out of published DinD port range" }]),
+                    ));
+                }
+            }
+        }
+    }
     let mut provided = Vec::new();
     if let Some(ports) = input {
         for value in [ports.port, ports.udp_port, ports.rcon_port]
@@ -1666,6 +1713,16 @@ fn find_free_port(
 mod tests {
     use super::*;
     use crate::config::Config;
+
+    #[test]
+    fn mods_ini_matching_handles_multi_id_and_backslash() {
+        assert!(mod_is_active_in_ini("ModA;ModB", "ModA;ModB", "123"));
+        assert!(mod_is_active_in_ini("ModA;ModB", "ModC;ModB", "123"));
+        assert!(mod_is_active_in_ini("\\ModA;Other", "ModA", "123"));
+        assert!(mod_is_active_in_ini("123", "ModA", "123"));
+        assert!(!mod_is_active_in_ini("ModA;Other", "ModB;ModC", "123"));
+        assert!(!mod_is_active_in_ini("", "ModA", "123"));
+    }
 
     #[test]
     fn find_free_port_wraps_and_respects_bounds() {

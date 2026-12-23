@@ -222,7 +222,7 @@ async fn scheduler_loop(state: Arc<AppState>, shutdown: CancellationToken) {
                         &state,
                         &server.id,
                         backups::CreateBackupBody {
-                            label: Some("Auto backup".to_string()),
+                            label: Some(backups::AUTO_BACKUP_LABEL.to_string()),
                             save_first: Some(true),
                             compression: Some(server.auto_backup_compression.clone()),
                         },
@@ -230,7 +230,6 @@ async fn scheduler_loop(state: Arc<AppState>, shutdown: CancellationToken) {
                     .await
                     {
                         Ok((created, guard)) => {
-                            backups::mark_auto_backup(&state, &server.id).await;
                             state
                                 .audit(
                                     "scheduler",
@@ -256,11 +255,13 @@ async fn scheduler_loop(state: Arc<AppState>, shutdown: CancellationToken) {
                 if !claim_auto_restart(&state, &server.id, &today).await {
                     continue;
                 }
+                let job = state.background_jobs.track();
                 let state_clone = state.clone();
                 let id = server.id.clone();
                 let name = server.name.clone();
                 let save_first = server.auto_restart_save_first != 0;
                 tokio::spawn(async move {
+                    let _job = job;
                     execute_auto_restart(&state_clone, &id, &name, save_first, &today).await;
                 });
             }

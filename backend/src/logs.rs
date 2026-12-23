@@ -7,6 +7,7 @@ use crate::models::LogLine;
 use crate::util::now_iso;
 
 const MAX_LINES: usize = 2000;
+const MAX_LINE_BYTES: usize = 16 * 1024;
 
 struct Ring {
     lines: VecDeque<LogLine>,
@@ -52,12 +53,21 @@ impl LogStore {
     pub fn push(&self, server_id: &str, level: &str, source: &str, message: &str) -> LogLine {
         let server = self.server(server_id);
         let mut ring = server.ring.lock().unwrap_or_else(|e| e.into_inner());
+        let message = if message.len() > MAX_LINE_BYTES {
+            let mut end = MAX_LINE_BYTES;
+            while end > 0 && !message.is_char_boundary(end) {
+                end -= 1;
+            }
+            format!("{}…", &message[..end])
+        } else {
+            message.to_string()
+        };
         let line = LogLine {
             id: ring.next_id,
             ts: now_iso(),
             level: level.to_string(),
             source: source.to_string(),
-            message: message.to_string(),
+            message,
             server_id: Some(server_id.to_string()),
         };
         ring.next_id += 1;
@@ -242,6 +252,18 @@ mod tests {
         assert_eq!(items[0].level, "error");
         let (items, _) = store.history("s", 10, None, &[], &[], Some("HELLO"));
         assert_eq!(items.len(), 2);
+    }
+
+    #[test]
+    fn truncates_oversized_lines() {
+        let store = LogStore::new();
+        let huge = "x".repeat(MAX_LINE_BYTES + 500);
+        let line = store.push("s", "info", "server", &huge);
+        assert!(line.message.len() <= MAX_LINE_BYTES + 3);
+        assert!(line.message.ends_with('…'));
+        let (items, _) = store.history("s", 10, None, &[], &[], None);
+        assert_eq!(items.len(), 1);
+        assert!(items[0].message.len() <= MAX_LINE_BYTES + 3);
     }
 
     #[test]

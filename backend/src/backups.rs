@@ -13,8 +13,19 @@ use crate::models::{
     RestoreResponse, RetentionDto, ServerRow,
 };
 use crate::servers::validate_auto_backup;
-use crate::state::{AppState, OperationGuard};
+use crate::state::{AppState, OperationGuard, RestoreJobState};
 use crate::util::{now_iso, parse_iso, safe_filename, sanitize_single_line, sha256_file};
+
+pub const AUTO_BACKUP_LABEL: &str = "Auto backup";
+
+/// Removes a staged temp archive on drop so early returns cannot leak it.
+struct TempFileGuard(PathBuf);
+
+impl Drop for TempFileGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -134,7 +145,9 @@ pub async fn create_backup_record(
 }
 
 pub fn spawn_worker(state: Arc<AppState>, backup_id: String, guard: OperationGuard) {
+    let job = state.background_jobs.track();
     tokio::spawn(async move {
+        let _job = job;
         let _guard = guard;
         if let Err(err) = run_backup(&state, &backup_id).await {
             tracing::warn!(backup = %backup_id, error = %err.message, "backup failed");
@@ -151,8 +164,18 @@ pub async fn run_backup(state: &AppState, backup_id: &str) -> Result<BackupRow, 
     let result = run_backup_inner(state, &server, &backup).await;
     match result {
         Ok(completed) => {
-            if let Err(err) = apply_retention(state, &server).await {
-                tracing::warn!(error = %err, "backup retention failed");
+            let is_safety = backup.label.starts_with("Safety backup before restore")
+                || backup.label.starts_with("Rollback safety backup");
+            // A restore safety backup must never trigger retention while the
+            // restore is still in flight: retention could delete either the
+            // safety copy or the source archive being restored.
+            if !is_safety {
+                if let Err(err) = apply_retention(state, &server, &backup.id).await {
+                    tracing::warn!(error = %err, "backup retention failed");
+                }
+            }
+            if backup.label == AUTO_BACKUP_LABEL {
+                mark_auto_backup(state, &server.id).await;
             }
             state.emit(
                 "backup.updated",
@@ -161,6 +184,9 @@ pub async fn run_backup(state: &AppState, backup_id: &str) -> Result<BackupRow, 
             Ok(completed)
         }
         Err(err) => {
+            if backup.label == AUTO_BACKUP_LABEL {
+                schedule_auto_backup_retry(state, &server).await;
+            }
             let _ = sqlx::query(
                 "UPDATE backups SET status = 'failed', error = ?, completed_at = ? WHERE id = ?",
             )
@@ -291,7 +317,11 @@ async fn run_backup_inner(
     backup_by_id(state, &backup.id).await
 }
 
-async fn apply_retention(state: &AppState, server: &ServerRow) -> Result<(), AppError> {
+async fn apply_retention(
+    state: &AppState,
+    server: &ServerRow,
+    protected_id: &str,
+) -> Result<(), AppError> {
     let rows = sqlx::query_as::<_, BackupRow>(
         "SELECT * FROM backups WHERE server_id = ? AND status = 'completed' \
          ORDER BY completed_at DESC, created_at DESC",
@@ -305,9 +335,17 @@ async fn apply_retention(state: &AppState, server: &ServerRow) -> Result<(), App
     for backup in rows {
         let is_safety = backup.label.starts_with("Safety backup before restore")
             || backup.label.starts_with("Rollback safety backup");
+        if backup.id == protected_id {
+            if is_safety {
+                safety_kept += 1;
+            } else {
+                ordinary_kept += 1;
+            }
+            continue;
+        }
         if is_safety {
             safety_kept += 1;
-            if safety_kept > state.cfg.safety_backup_max {
+            if safety_kept > state.cfg.safety_backup_max.max(1) {
                 if let Some(name) = safe_filename(&backup.file_name) {
                     let _ = tokio::fs::remove_file(state.cfg.backups_dir().join(name)).await;
                 }
@@ -451,22 +489,60 @@ pub async fn restore_backup(
         .push(&server.id, "system", "panel", "Restore queued");
     let backup_id = backup_id.to_string();
     let server_id = server.id.clone();
+    let label = backup.label.clone();
+    let file_name = backup.file_name.clone();
+    let started_at = now_iso();
+    state.set_restore_job(RestoreJobState {
+        backup_id: backup_id.clone(),
+        server_id: server_id.clone(),
+        label: label.clone(),
+        file_name: file_name.clone(),
+        status: "running".to_string(),
+        message: None,
+        started_at: started_at.clone(),
+        finished_at: None,
+    });
+    let job = state.background_jobs.track();
     let state_clone = state.clone();
     tokio::spawn(async move {
+        let _job = job;
         let _guard = guard;
-        if let Err(err) = run_restore(&state_clone, &backup_id, safety).await {
-            tracing::warn!(backup = %backup_id, error = %err.message, "restore failed");
-            state_clone.alert("critical", "Restore failed", &err.message, Some(&server_id));
-            state_clone
-                .audit(
-                    "system",
-                    "backup.restore",
-                    &server_id,
-                    "failure",
-                    Some(&err.message),
-                    None,
-                )
-                .await;
+        let result = run_restore(&state_clone, &backup_id, safety).await;
+        match &result {
+            Ok(()) => state_clone.set_restore_job(RestoreJobState {
+                backup_id: backup_id.clone(),
+                server_id: server_id.clone(),
+                label: label.clone(),
+                file_name: file_name.clone(),
+                status: "completed".to_string(),
+                message: Some("Restore completed".to_string()),
+                started_at: started_at.clone(),
+                finished_at: Some(now_iso()),
+            }),
+            Err(err) => {
+                state_clone.set_restore_job(RestoreJobState {
+                    backup_id: backup_id.clone(),
+                    server_id: server_id.clone(),
+                    label: label.clone(),
+                    file_name: file_name.clone(),
+                    status: "failed".to_string(),
+                    message: Some(err.message.clone()),
+                    started_at: started_at.clone(),
+                    finished_at: Some(now_iso()),
+                });
+                tracing::warn!(backup = %backup_id, error = %err.message, "restore failed");
+                state_clone.alert("critical", "Restore failed", &err.message, Some(&server_id));
+                state_clone
+                    .audit(
+                        "system",
+                        "backup.restore",
+                        &server_id,
+                        "failure",
+                        Some(&err.message),
+                        None,
+                    )
+                    .await;
+            }
         }
     });
     Ok(RestoreResponse {
@@ -565,6 +641,7 @@ async fn run_restore(state: &AppState, backup_id: &str, safety: bool) -> Result<
     let archive_path = state.cfg.backups_dir().join(archive_name);
     // Stage and validate the source BEFORE stopping or touching the world.
     let source_tar = decompress_and_validate(state, &archive_path, &backup.compression).await?;
+    let _source_tar_guard = TempFileGuard(source_tar.clone());
 
     if was_running {
         let _ = state.runtime.rcon(&server, "save").await;
@@ -868,10 +945,63 @@ pub async fn mark_auto_backup(state: &AppState, server_id: &str) {
         .await;
 }
 
+/// After a failed automatic backup, place the next attempt five minutes from
+/// now instead of leaving the server without backups for a full interval.
+async fn schedule_auto_backup_retry(state: &AppState, server: &ServerRow) {
+    let retry_at = Utc::now() - chrono::Duration::hours(server.auto_backup_interval_hours.max(1))
+        + chrono::Duration::minutes(5);
+    let _ = sqlx::query("UPDATE servers SET last_auto_backup_at = ? WHERE id = ?")
+        .bind(crate::util::iso(retry_at))
+        .bind(&server.id)
+        .execute(&state.db)
+        .await;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use chrono::{TimeZone, Utc};
+
+    #[tokio::test]
+    async fn safety_backup_is_not_deleted_by_retention_during_restore() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut cfg = crate::config::Config::for_test(dir.path());
+        cfg.safety_backup_max = 0;
+        let state = crate::init_state(cfg).await.unwrap();
+        let server = state
+            .list_servers()
+            .await
+            .unwrap()
+            .into_iter()
+            .next()
+            .unwrap();
+        let id = Uuid::new_v4().to_string();
+        let now = now_iso();
+        sqlx::query(
+            "INSERT INTO backups (id, server_id, label, file_name, size_bytes, compression, \
+             status, includes_world, save_first, checksum, error, created_at, completed_at) \
+             VALUES (?, ?, 'Safety backup before restore test', 'safety.tar.zst', 1, 'zstd', \
+             'completed', 1, 0, NULL, NULL, ?, ?)",
+        )
+        .bind(&id)
+        .bind(&server.id)
+        .bind(&now)
+        .bind(&now)
+        .execute(&state.db)
+        .await
+        .unwrap();
+        apply_retention(&state, &server, "other").await.unwrap();
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM backups WHERE id = ?")
+            .bind(&id)
+            .fetch_one(&state.db)
+            .await
+            .unwrap();
+        assert_eq!(
+            count, 1,
+            "active restore safety backup must survive retention"
+        );
+        state.db.close().await;
+    }
 
     #[test]
     fn auto_backup_interval() {

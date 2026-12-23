@@ -211,6 +211,7 @@ other key is exposed as `advanced` under "Other" so nothing is hidden.
 | POST | `/servers/:id/backups` | `{label?,saveFirst?:boolean /* default true */,compression?:"zstd"\|"gzip"}` | `{backup:Backup}` (202) |
 | PUT | `/servers/:id/backups/settings` | `{retentionDays,maxCount,autoEnabled?,intervalHours?,compression?}` | `{ok,autoBackup}` |
 | POST | `/backups/:id/restore` | `{createSafetyBackup?:true}` | `{ok,message}` (202) |
+| GET | `/servers/:id/restore/status` | — | `{job: RestoreJob|null}` |
 | DELETE | `/backups/:id` | — | `{ok:true}` |
 | GET | `/backups/:id/download` | — | `application/octet-stream` |
 
@@ -221,6 +222,8 @@ Backup = { id: string; serverId: string; label: string; fileName: string;
   createdAt: string; completedAt: string|null }
 ```
 
+Restore jobs expose their real terminal state through `/servers/:id/restore/status`
+(`status: running|completed|failed`) and `restore.updated` SSE events.
 Backups are async: return 202 with `status:"running"`, then SSE global event
 `backup.updated` with the final `Backup`. Download sets
 `Content-Disposition: attachment`. Restore stops the server, creates a safety

@@ -194,7 +194,7 @@ impl Config {
                 .ok()
                 .and_then(|value| value.parse::<i64>().ok())
                 .unwrap_or(5)
-                .clamp(0, 1000),
+                .clamp(1, 1000),
             stop_timeout_secs: std::env::var("SPIFFO_STOP_TIMEOUT_SECS")
                 .ok()
                 .and_then(|value| value.parse::<u64>().ok())

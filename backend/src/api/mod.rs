@@ -102,6 +102,10 @@ pub fn router(state: ApiState) -> Router {
             "/api/v1/servers/{id}/backups/settings",
             put(backups_api::settings),
         )
+        .route(
+            "/api/v1/servers/{id}/restore/status",
+            get(backups_api::restore_status),
+        )
         .route("/api/v1/backups/{id}", delete(backups_api::remove))
         .route("/api/v1/backups/{id}/download", get(backups_api::download))
         .route("/api/v1/backups/{id}/restore", post(backups_api::restore))

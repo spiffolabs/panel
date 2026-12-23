@@ -47,14 +47,14 @@ impl SteamClient {
             .form(&form)
             .send()
             .await
-            .map_err(|e| format!("Steam request failed: {e}"))?;
+            .map_err(|e| format!("Steam request failed: {}", e.without_url()))?;
         if !response.status().is_success() {
             return Err(format!("Steam returned {}", response.status()));
         }
         let payload: Value = response
             .json()
             .await
-            .map_err(|e| format!("Steam response was not JSON: {e}"))?;
+            .map_err(|e| format!("Steam response was not JSON: {}", e.without_url()))?;
         let details = payload
             .get("response")
             .and_then(|r| r.get("publishedfiledetails"))
@@ -90,14 +90,14 @@ impl SteamClient {
             .query(&params)
             .send()
             .await
-            .map_err(|e| format!("Steam request failed: {e}"))?;
+            .map_err(|e| format!("Steam request failed: {}", e.without_url()))?;
         if !response.status().is_success() {
             return Err(format!("Steam returned {}", response.status()));
         }
         let payload: Value = response
             .json()
             .await
-            .map_err(|e| format!("Steam response was not JSON: {e}"))?;
+            .map_err(|e| format!("Steam response was not JSON: {}", e.without_url()))?;
         let response = payload.get("response").cloned().unwrap_or(Value::Null);
         let total = response
             .get("total")
@@ -128,14 +128,14 @@ impl SteamClient {
                 .query(&[("key", api_key), ("steamids", &ids)])
                 .send()
                 .await
-                .map_err(|e| format!("Steam request failed: {e}"))?;
+                .map_err(|e| format!("Steam request failed: {}", e.without_url()))?;
             if !response.status().is_success() {
                 return Err(format!("Steam returned {}", response.status()));
             }
             let payload: Value = response
                 .json()
                 .await
-                .map_err(|e| format!("Steam response was not JSON: {e}"))?;
+                .map_err(|e| format!("Steam response was not JSON: {}", e.without_url()))?;
             if let Some(players) = payload
                 .get("response")
                 .and_then(|r| r.get("players"))

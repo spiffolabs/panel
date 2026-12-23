@@ -62,16 +62,27 @@ pub async fn login(
     // X-Real-IP/X-Forwarded-For cannot bypass the per-source key.
     let source = ip.as_deref().unwrap_or("unknown");
     let limiter_key = format!("ip|{source}|{}", username.to_ascii_lowercase());
+    let ip_key = format!("ip|{source}");
     let global_key = "global|login";
     if let Err(retry) = state.login_limiter.check(&limiter_key) {
         return Err(AppError::too_many(retry));
     }
-    if let Err(retry) = state.login_limiter.check_with_limit(global_key, 50) {
+    if let Err(retry) = state.login_limiter.check_with_limit(&ip_key, 20) {
         return Err(AppError::too_many(retry));
     }
+    // A process-wide ceiling must not let an unauthenticated attacker lock the
+    // real administrator out. We only enforce it after password verification:
+    // correct credentials still succeed and reset the ceiling, while invalid
+    // ones receive the throttled response.
+    let global_limited = state
+        .login_limiter
+        .check_with_limit(global_key, 200)
+        .is_err();
     match auth::verify_login(&state.db, &state.auth, &username, &body.password).await? {
         Some(user) => {
             state.login_limiter.record_success(&limiter_key);
+            state.login_limiter.record_success(&ip_key);
+            state.login_limiter.record_success(global_key);
             let token = state.auth.jwt.issue(&user)?;
             state
                 .audit(
@@ -90,12 +101,18 @@ pub async fn login(
         }
         None => {
             let blocked = state.login_limiter.record_failure(&limiter_key);
-            let global_blocked = state
-                .login_limiter
-                .record_failure_with_limit(global_key, 50);
+            let ip_blocked = state.login_limiter.record_failure_with_limit(&ip_key, 20);
+            let global_blocked = if global_limited {
+                Some(300)
+            } else {
+                state
+                    .login_limiter
+                    .record_failure_with_limit(global_key, 200)
+            };
+            let actor = crate::util::sanitize_single_line(&username, 64);
             state
                 .audit(
-                    &username,
+                    &actor,
                     "auth.login",
                     "panel",
                     "failure",
@@ -103,7 +120,7 @@ pub async fn login(
                     ip.as_deref(),
                 )
                 .await;
-            match blocked.or(global_blocked) {
+            match blocked.or(ip_blocked).or(global_blocked) {
                 Some(retry) => Err(AppError::too_many(retry)),
                 None => Err(AppError::unauthorized("Invalid username or password")),
             }

@@ -204,9 +204,7 @@ pub async fn put_raw(
     if kind == ConfigFileKind::Ini {
         let doc = store.load_ini().await?;
         let values: Map<String, Value> = doc.values().into_iter().collect();
-        if let Err(err) = servers::sync_config_summary(&state, &server.id, &values).await {
-            tracing::warn!(error = %err, "could not sync INI summary after raw write");
-        }
+        servers::sync_config_summary(&state, &server.id, &values).await?;
     }
     let restart_required = server.is_running();
     state

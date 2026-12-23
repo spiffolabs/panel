@@ -1212,6 +1212,20 @@ async fn functional_regressions() {
         .clone()
         .oneshot(request(
             router.clone(),
+            Method::GET,
+            &format!("/api/v1/servers/{server_id}/restore/status"),
+            Some(&token),
+            None,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let status = body_json(response).await;
+    assert_eq!(status["job"]["status"], "completed", "{status}");
+    let response = router
+        .clone()
+        .oneshot(request(
+            router.clone(),
             Method::POST,
             &format!("/api/v1/servers/{server_id}/actions"),
             Some(&token),
@@ -1446,6 +1460,19 @@ async fn functional_regressions() {
         }
     }
     assert!(rolled_back, "restore failure was not rolled back");
+    let response = router
+        .clone()
+        .oneshot(request(
+            router.clone(),
+            Method::GET,
+            &format!("/api/v1/servers/{server_id}/restore/status"),
+            Some(&token),
+            None,
+        ))
+        .await
+        .unwrap();
+    let status = body_json(response).await;
+    assert_eq!(status["job"]["status"], "failed", "{status}");
     let response = router
         .clone()
         .oneshot(request(

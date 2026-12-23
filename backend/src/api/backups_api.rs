@@ -12,6 +12,7 @@ use crate::error::{ApiJson, AppError};
 use crate::models::{
     BackupCreateResponse, BackupSettingsResponse, BackupsResponse, OkResponse, RestoreResponse,
 };
+use serde::Serialize;
 
 pub async fn list(
     State(state): State<ApiState>,
@@ -136,4 +137,21 @@ pub async fn restore(
         )
         .await;
     Ok((StatusCode::ACCEPTED, Json(response)))
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RestoreStatusResponse {
+    pub job: Option<crate::state::RestoreJobState>,
+}
+
+pub async fn restore_status(
+    State(state): State<ApiState>,
+    Path(id): Path<String>,
+    _user: AuthUser,
+) -> Result<Json<RestoreStatusResponse>, AppError> {
+    let _server = state.server_by_id(&id).await?;
+    Ok(Json(RestoreStatusResponse {
+        job: state.restore_job(&id),
+    }))
 }

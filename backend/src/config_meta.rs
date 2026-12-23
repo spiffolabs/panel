@@ -334,7 +334,7 @@ fn ini_meta(key: &str) -> Option<Meta> {
             "Workshop items",
             "Other",
             "list",
-            "Comma-separated Steam Workshop IDs loaded by the server.",
+            "Semicolon-separated Steam Workshop IDs loaded by the server.",
         ),
         "mods" => meta(
             "Mods",
@@ -1219,6 +1219,7 @@ pub fn humanize(key: &str) -> String {
     }
 }
 
+#[derive(Debug)]
 pub struct ValidationIssue {
     pub field: String,
     pub message: String,
@@ -1226,6 +1227,14 @@ pub struct ValidationIssue {
 
 fn control_issue(text: &str) -> Option<char> {
     text.chars().find(|ch| ch.is_control())
+}
+
+fn value_control_issue(value: &Value) -> Option<char> {
+    match value {
+        Value::String(text) => control_issue(text),
+        Value::Array(items) => items.iter().find_map(value_control_issue),
+        _ => None,
+    }
 }
 
 pub fn validate_ini_document(
@@ -1281,14 +1290,12 @@ pub fn validate_ini(values: &Map<String, Value>) -> Vec<ValidationIssue> {
             });
             continue;
         }
-        if let Value::String(text) = value {
-            if let Some(ch) = control_issue(text) {
-                issues.push(ValidationIssue {
-                    field: key.clone(),
-                    message: format!("Value contains a control character (U+{:04X})", ch as u32),
-                });
-                continue;
-            }
+        if let Some(ch) = value_control_issue(value) {
+            issues.push(ValidationIssue {
+                field: key.clone(),
+                message: format!("Value contains a control character (U+{:04X})", ch as u32),
+            });
+            continue;
         }
         if let Some(meta) = ini_meta(key) {
             validate_field(key, value, &meta, &mut issues);
@@ -1327,14 +1334,12 @@ pub fn validate_sandbox(values: &Map<String, Value>) -> Vec<ValidationIssue> {
             });
             continue;
         }
-        if let Value::String(text) = value {
-            if let Some(ch) = control_issue(text) {
-                issues.push(ValidationIssue {
-                    field: key.clone(),
-                    message: format!("Value contains a control character (U+{:04X})", ch as u32),
-                });
-                continue;
-            }
+        if let Some(ch) = value_control_issue(value) {
+            issues.push(ValidationIssue {
+                field: key.clone(),
+                message: format!("Value contains a control character (U+{:04X})", ch as u32),
+            });
+            continue;
         }
         if let Some(meta) = sandbox_meta(key) {
             validate_field(key, value, &meta, &mut issues);
@@ -1428,6 +1433,19 @@ mod tests {
         assert_eq!(weird.kind, "number");
         let public = fields.iter().find(|f| f.key == "Public").unwrap();
         assert!(!public.advanced);
+    }
+
+    #[test]
+    fn rejects_control_characters_inside_arrays() {
+        let map: Map<String, Value> =
+            serde_json::from_str(r#"{"Mods":["SafeMod","Bad\nInjected=1"]}"#).unwrap();
+        let issues = validate_ini(&map);
+        assert!(
+            issues
+                .iter()
+                .any(|issue| issue.message.contains("control character")),
+            "{issues:?}"
+        );
     }
 
     #[test]

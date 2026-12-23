@@ -110,6 +110,8 @@ pub async fn init_state(cfg: Config) -> Result<Arc<AppState>, BoxError> {
         log_backfill: Arc::new(state::BackfillTracker::default()),
         operations: Arc::new(state::OperationLocks::default()),
         allocation_lock: tokio::sync::Mutex::new(()),
+        background_jobs: Arc::new(state::BackgroundJobs::default()),
+        restore_jobs: std::sync::Mutex::new(std::collections::HashMap::new()),
         shutdown_token: tokio_util::sync::CancellationToken::new(),
     });
 
@@ -143,6 +145,13 @@ pub async fn run(cfg: Config) -> Result<(), BoxError> {
     })
     .await;
     shutdown.cancel();
+    if !state
+        .background_jobs
+        .wait_idle(std::time::Duration::from_secs(25))
+        .await
+    {
+        tracing::warn!("shutdown timed out waiting for background backup/restore jobs");
+    }
     state.db.close().await;
     result.map_err(|e| AppError::internal(e.to_string()))?;
     tracing::info!("Spiffo Panel stopped");

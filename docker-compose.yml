@@ -40,9 +40,11 @@ services:
       SPIFFO_BIND: 0.0.0.0:8080
       SPIFFO_DATA_DIR: /data
       SPIFFO_DB_URL: sqlite:///data/spiffo.db?mode=rwc
-      # The API is only reachable from web on the private network, so nginx's
-      # X-Real-IP is trusted for rate limits and audit IPs.
+      # Trust proxy headers only from the web container subnet. Without a CIDR
+      # allowlist, any peer that can route to the API (including inner PZ
+      # containers) could spoof X-Real-IP and evade login throttling.
       SPIFFO_TRUST_PROXY: ${SPIFFO_TRUST_PROXY:-true}
+      SPIFFO_TRUST_PROXY_CIDRS: ${SPIFFO_TRUST_PROXY_CIDRS:-10.200.5.0/24}
       # Bollard uses SPIFFO_DOCKER_HOST; the docker CLI uses DOCKER_HOST.
       SPIFFO_DOCKER_HOST: ${SPIFFO_DOCKER_HOST:-tcp://dockerproxy:2375}
       DOCKER_HOST: ${SPIFFO_DOCKER_HOST:-tcp://dockerproxy:2375}
@@ -179,6 +181,9 @@ networks:
   spiffo:
     name: spiffo
     driver: bridge
+    ipam:
+      config:
+        - subnet: 10.200.5.0/24
   dockerapi:
     name: spiffo-dockerapi
     driver: bridge

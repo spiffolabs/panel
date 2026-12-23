@@ -275,7 +275,7 @@ impl<'a> ConfigStore<'a> {
             .is_some_and(|m| m.contains_key("Mods") || m.contains_key("WorkshopItems"))
         {
             warnings.push(
-                "Mods/WorkshopItems are normally managed from the Mods page; the Mods page will reflect this list on refresh."
+                "Mods/WorkshopItems are normally managed from the Mods page. Saving here updates existing enable flags; add or remove mods on the Mods page so its metadata and load order stay in sync."
                     .to_string(),
             );
         }
@@ -288,9 +288,21 @@ impl<'a> ConfigStore<'a> {
                 .await?;
         }
         if sandbox_changed {
-            self.runtime
+            if let Err(err) = self
+                .runtime
                 .write_server_file(self.server, &self.sandbox_rel(), &sandbox.raw())
-                .await?;
+                .await
+            {
+                // Best-effort rollback of the first file so the pair does not
+                // diverge when the second write fails.
+                if ini_changed {
+                    let _ = self
+                        .runtime
+                        .write_server_file(self.server, &self.ini_rel(), &before_ini)
+                        .await;
+                }
+                return Err(err.into());
+            }
         }
 
         let mut restart_required = self.server.restart_required != 0;

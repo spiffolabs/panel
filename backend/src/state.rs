@@ -1,10 +1,13 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 
 use axum::http::StatusCode;
+use serde::Serialize;
 
 use sqlx::SqlitePool;
+use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 use crate::auth::{AuthService, LoginLimiter, SseTickets};
@@ -37,13 +40,72 @@ pub struct AppState {
     pub log_backfill: Arc<BackfillTracker>,
     pub operations: Arc<OperationLocks>,
     pub allocation_lock: tokio::sync::Mutex<()>,
+    pub background_jobs: Arc<BackgroundJobs>,
+    pub restore_jobs: std::sync::Mutex<HashMap<String, RestoreJobState>>,
     pub shutdown_token: CancellationToken,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RestoreJobState {
+    pub backup_id: String,
+    pub server_id: String,
+    pub label: String,
+    pub file_name: String,
+    pub status: String,
+    pub message: Option<String>,
+    pub started_at: String,
+    pub finished_at: Option<String>,
 }
 
 #[derive(Debug, Clone)]
 pub struct LogTask {
     pub id: uuid::Uuid,
     pub token: CancellationToken,
+}
+
+/// Tracks detached backup/restore/restart jobs so graceful shutdown can let an
+/// in-flight world operation finish instead of closing SQLite underneath it.
+#[derive(Debug, Default)]
+pub struct BackgroundJobs {
+    active: AtomicUsize,
+    notify: Notify,
+}
+
+#[derive(Debug)]
+pub struct BackgroundJobGuard(Arc<BackgroundJobs>);
+
+impl BackgroundJobs {
+    pub fn track(self: &Arc<Self>) -> BackgroundJobGuard {
+        self.active.fetch_add(1, Ordering::SeqCst);
+        BackgroundJobGuard(self.clone())
+    }
+
+    pub async fn wait_idle(&self, timeout: std::time::Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        loop {
+            if self.active.load(Ordering::SeqCst) == 0 {
+                return true;
+            }
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return false;
+            }
+            let _ = tokio::time::timeout(
+                remaining.min(std::time::Duration::from_millis(100)),
+                self.notify.notified(),
+            )
+            .await;
+        }
+    }
+}
+
+impl Drop for BackgroundJobGuard {
+    fn drop(&mut self) {
+        if self.0.active.fetch_sub(1, Ordering::SeqCst) == 1 {
+            self.0.notify.notify_waiters();
+        }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -151,6 +213,23 @@ impl AppState {
 
     pub fn emit(&self, event_type: &str, payload: serde_json::Value) {
         self.events.emit(event_type, payload);
+    }
+
+    pub fn set_restore_job(&self, job: RestoreJobState) {
+        if let Ok(mut map) = self.restore_jobs.lock() {
+            map.insert(job.server_id.clone(), job.clone());
+        }
+        self.emit(
+            "restore.updated",
+            serde_json::to_value(job).unwrap_or(serde_json::json!(null)),
+        );
+    }
+
+    pub fn restore_job(&self, server_id: &str) -> Option<RestoreJobState> {
+        self.restore_jobs
+            .lock()
+            .ok()
+            .and_then(|map| map.get(server_id).cloned())
     }
 
     pub fn alert(&self, severity: &str, title: &str, message: &str, server_id: Option<&str>) {

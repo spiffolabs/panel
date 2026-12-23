@@ -29,6 +29,8 @@ use crate::runtime::{DockerDiagnostics, Runtime, RuntimeError, RuntimeStatus};
 use crate::util::{bytes_to_mb, now_iso, parse_iso, round2, safe_join};
 
 const PZ_HOME: &str = "/home/steam/Zomboid";
+const PZ_UID: u64 = 10001;
+const PZ_GID: u64 = 10001;
 const PZ_PARENT: &str = "/home/steam";
 const DOCKER_TIMEOUT_SECS: u64 = 30;
 const PZ_INSTALL: &str = "/home/steam/pz";
@@ -82,6 +84,23 @@ impl DockerRuntime {
 
     fn volume_install(server: &ServerRow) -> String {
         format!("spiffo-pz-{}-install", server.slug)
+    }
+
+    fn is_managed_container(
+        info: &bollard::models::ContainerInspectResponse,
+        server: &ServerRow,
+    ) -> bool {
+        info.config
+            .as_ref()
+            .and_then(|config| config.labels.as_ref())
+            .is_some_and(|labels| {
+                labels
+                    .get("spiffo.managed")
+                    .is_some_and(|value| value == "true")
+                    && labels
+                        .get("spiffo.server.id")
+                        .is_some_and(|value| value == &server.id)
+            })
     }
 
     async fn ensure_volumes(&self, server: &ServerRow) -> Result<(), RuntimeError> {
@@ -437,7 +456,9 @@ impl DockerRuntime {
 
     async fn wipe_world(&self, server: &ServerRow) -> Result<(), RuntimeError> {
         let script = format!(
-            "rm -rf {PZ_HOME}/* {PZ_HOME}/.[!.]* {PZ_HOME}/..?* 2>/dev/null; mkdir -p {PZ_HOME}/Server {PZ_HOME}/Saves; true"
+            "set -eu; rm -rf {PZ_HOME}/* {PZ_HOME}/.[!.]* {PZ_HOME}/..?*; \
+             mkdir -p {PZ_HOME}/Server {PZ_HOME}/Saves; \
+             chown {PZ_UID}:{PZ_GID} {PZ_HOME} {PZ_HOME}/Server {PZ_HOME}/Saves"
         );
         self.run_volume_helper(server, &script).await
     }
@@ -494,6 +515,12 @@ impl Runtime for DockerRuntime {
         self.ensure_volumes(server).await?;
         match docker.inspect_container(&server.container_name, None).await {
             Ok(info) => {
+                if !Self::is_managed_container(&info, server) {
+                    return Err(RuntimeError::Failed(format!(
+                        "container {} already exists and is not managed by this server",
+                        server.container_name
+                    )));
+                }
                 let image_changed = info
                     .config
                     .as_ref()
@@ -579,6 +606,17 @@ impl Runtime for DockerRuntime {
         remove_data: bool,
     ) -> Result<(), RuntimeError> {
         let docker = self.docker()?;
+        match docker.inspect_container(&server.container_name, None).await {
+            Ok(info) if !Self::is_managed_container(&info, server) => {
+                return Err(RuntimeError::Failed(format!(
+                    "container {} is not managed by this server; refusing to remove it",
+                    server.container_name
+                )));
+            }
+            Ok(_) => {}
+            Err(e) if is_not_found(&e) => {}
+            Err(e) => return Err(docker_error("inspect container before remove", e)),
+        }
         match docker
             .remove_container(
                 &server.container_name,
@@ -1046,6 +1084,8 @@ impl Runtime for DockerRuntime {
                 let mut header = tar::Header::new_gnu();
                 header.set_entry_type(tar::EntryType::Directory);
                 header.set_size(0);
+                header.set_uid(PZ_UID);
+                header.set_gid(PZ_GID);
                 header.set_mode(0o755);
                 header.set_cksum();
                 builder.append_data(&mut header, &dir, std::io::empty())?;
@@ -1053,7 +1093,9 @@ impl Runtime for DockerRuntime {
             let relative = temp_for_tar.strip_prefix("/").unwrap_or(&temp_for_tar);
             let mut header = tar::Header::new_gnu();
             header.set_size(content.len() as u64);
-            header.set_mode(0o644);
+            header.set_uid(PZ_UID);
+            header.set_gid(PZ_GID);
+            header.set_mode(0o600);
             header.set_cksum();
             builder.append_data(&mut header, relative, content.as_bytes())?;
             builder.finish()?;
@@ -1077,9 +1119,9 @@ impl Runtime for DockerRuntime {
             return Err(docker_error("write config temp", err));
         }
         let script = format!(
-            "mv -f -- {} {}",
-            shell_quote(&temp.to_string_lossy()),
-            shell_quote(&path.to_string_lossy())
+            "mv -f -- {temp_path} {target} && chown {PZ_UID}:{PZ_GID} {target} && chmod 600 {target}",
+            temp_path = shell_quote(&temp.to_string_lossy()),
+            target = shell_quote(&path.to_string_lossy()),
         );
         if let Err(err) = self.run_volume_helper(server, &script).await {
             let cleanup = format!("rm -f -- {}", shell_quote(&temp.to_string_lossy()));
@@ -1101,7 +1143,7 @@ impl Runtime for DockerRuntime {
             .stdout(true)
             .stderr(true)
             .timestamps(true)
-            .tail(&tail.max(1).to_string())
+            .tail(&tail.to_string())
             .build();
         let stream = docker
             .logs(&server.container_name, Some(options))
