@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="96" viewBox="0 0 340 96" fill="none" role="img" aria-label="Spiffo Panel">
+  <defs>
+    <clipPath id="spiffo-logo-clip">
+      <rect x="0.5" y="0.5" width="339" height="95" rx="14" />
+    </clipPath>
+    <linearGradient id="spiffo-logo-bg" x1="0" y1="0" x2="340" y2="96" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#171b1b" />
+      <stop offset="1" stop-color="#0d1111" />
+    </linearGradient>
+    <pattern id="spiffo-logo-hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+      <line x1="0" y1="0" x2="0" y2="9" stroke="#df706c" stroke-opacity="0.09" stroke-width="1" />
+    </pattern>
+  </defs>
+
+  <g clip-path="url(#spiffo-logo-clip)">
+    <rect x="0.5" y="0.5" width="339" height="95" fill="url(#spiffo-logo-bg)" />
+    <rect x="0.5" y="0.5" width="339" height="95" fill="url(#spiffo-logo-hatch)" />
+    <rect x="0.5" y="0.5" width="339" height="95" rx="14" stroke="#3b4541" />
+    <rect x="0" y="0" width="4" height="96" fill="#812d32" />
+  </g>
+
+  <g transform="translate(24 17) scale(0.95)">
+    <path d="M13 20 10 7l15 8z" fill="#c85b35" />
+    <path d="M51 20 54 7 39 15z" fill="#c85b35" />
+    <path d="M32 12c14 0 22 11 22 23 0 13-9 21-22 21S10 48 10 35c0-12 8-23 22-23Z" fill="#c85b35" />
+    <path d="M12 32c8-3 13 2 20 2s12-5 20-2c-1 8-8 12-20 12S13 40 12 32Z" fill="#0d1111" />
+    <path d="M19 30l7 4-7 2z" fill="#df706c" />
+    <path d="M45 30l-7 4 7 2z" fill="#df706c" />
+    <path d="m32 43-4 5h8z" fill="#0d1111" />
+    <path d="M27 52c3 2 7 2 10 0" stroke="#0d1111" stroke-width="2" stroke-linecap="round" />
+  </g>
+
+  <text x="103" y="51" font-family="'Space Grotesk', 'Inter', Arial, Helvetica, sans-serif" font-size="33" font-weight="700" letter-spacing="-0.8" fill="#f4f0e5">SPIFFO<tspan fill="#df706c">.</tspan></text>
+  <text x="106" y="75" font-family="'JetBrains Mono', 'DejaVu Sans Mono', monospace" font-size="16" letter-spacing="0.3" fill="#c6cbc2">Panel</text>
+</svg>

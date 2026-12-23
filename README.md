@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/assets/spiffo-panel-logo.svg" alt="Spiffo Panel" width="340" />
+
 # SPIFFO PANEL
 
 **Your server. Your rules. No surprises.**
@@ -19,9 +21,11 @@ Rust + Tokio backend · Vue 3 + TypeScript UI · Docker-in-Docker runtime.
 [![Docker](https://img.shields.io/badge/Docker-DinD%20runtime-0d1111?style=for-the-badge&logo=docker&logoColor=white&labelColor=0d1111&color=2496ed)](#runtime-modes)
 [![SQLite](https://img.shields.io/badge/Database-SQLite-0d1111?style=for-the-badge&logo=sqlite&logoColor=white&labelColor=0d1111&color=83b5b2)](#architecture)
 
+**English** · [Русский](README.ru.md)
+
 </div>
 
-![Spiffo Panel dashboard](frontend/screenshots/dashboard-1440x900.png)
+![Spiffo Panel dashboard](frontend/screenshots/en/dashboard-1440x900.png)
 
 > Spiffo Panel is an independent community project. Not affiliated with The Indie Stone.
 
@@ -53,19 +57,19 @@ Rust + Tokio backend · Vue 3 + TypeScript UI · Docker-in-Docker runtime.
 
 | Console | Configuration |
 |---|---|
-| ![Console](frontend/screenshots/console-1440x900.png) | ![Configuration](frontend/screenshots/config-1440x900.png) |
+| ![Console](frontend/screenshots/en/console-1440x900.png) | ![Configuration](frontend/screenshots/en/config-1440x900.png) |
 | **Players** | **Mods** |
-| ![Players](frontend/screenshots/players-1440x900.png) | ![Mods](frontend/screenshots/mods-1440x900.png) |
+| ![Players](frontend/screenshots/en/players-1440x900.png) | ![Mods](frontend/screenshots/en/mods-1440x900.png) |
 | **Backups** | **Server settings** |
-| ![Backups](frontend/screenshots/backups-1440x900.png) | ![Server settings](frontend/screenshots/settings-1440x900.png) |
+| ![Backups](frontend/screenshots/en/backups-1440x900.png) | ![Server settings](frontend/screenshots/en/settings-1440x900.png) |
 | **System** | **Login** |
-| ![System](frontend/screenshots/system-1440x900.png) | ![Login](frontend/screenshots/login-1440x900.png) |
+| ![System](frontend/screenshots/en/system-1440x900.png) | ![Login](frontend/screenshots/en/login-1440x900.png) |
 
 Mobile:
 
 | Dashboard | Login |
 |---|---|
-| ![Mobile dashboard](frontend/screenshots/dashboard-390x844.png) | ![Mobile login](frontend/screenshots/login-390x844.png) |
+| ![Mobile dashboard](frontend/screenshots/en/dashboard-390x844.png) | ![Mobile login](frontend/screenshots/en/login-390x844.png) |
 
 More in [`frontend/screenshots/`](frontend/screenshots/).
 
