@@ -16,7 +16,7 @@ const props = withDefaults(
 const { t } = useI18n();
 const subtitle = computed(() => props.name?.trim() || t('app.panel'));
 
-const markSizes = { sm: 24, md: 30, lg: 44 };
+const markSizes = { sm: 26, md: 34, lg: 48 };
 </script>
 
 <template>
@@ -25,14 +25,14 @@ const markSizes = { sm: 24, md: 30, lg: 44 };
     <span v-if="!compact" class="flex min-w-0 flex-col leading-none">
       <span
         class="font-brand font-bold tracking-[-0.02em] text-ink"
-        :class="size === 'lg' ? 'text-2xl' : 'text-[17px]'"
+        :class="size === 'lg' ? 'text-[28px]' : 'text-[19px]'"
       >
-        SPIFFO<span class="text-orange">.</span>
+        SPIFFO<span class="text-blood-hi">.</span>
       </span>
       <span class="mt-1 flex items-center gap-1.5">
-        <span class="max-w-[160px] truncate font-mono text-[11px] tracking-[0.07em] text-faint">{{ subtitle }}</span>
+        <span class="max-w-[170px] truncate font-mono text-[12px] tracking-[0.04em] text-faint">{{ subtitle }}</span>
         <span v-if="tagline" class="h-px w-4 bg-line" />
-        <span v-if="tagline" class="font-mono text-[11px] tracking-[0.07em] text-faint">
+        <span v-if="tagline" class="font-mono text-[12px] tracking-[0.04em] text-faint">
           {{ t('app.controlRoom') }}
         </span>
       </span>

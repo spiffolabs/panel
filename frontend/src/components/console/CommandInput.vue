@@ -293,7 +293,7 @@ defineExpose({ focus });
     <div class="relative flex min-w-0 items-center">
       <div
         aria-hidden="true"
-        class="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre font-mono text-[13px] leading-5"
+        class="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre font-mono text-[15px] leading-6"
       >
         <span
           class="shrink-0"
@@ -320,7 +320,7 @@ defineExpose({ focus });
         autocapitalize="off"
         autocorrect="off"
         spellcheck="false"
-        class="relative min-w-0 w-full bg-transparent p-0 font-mono text-[13px] leading-5 text-ink outline-none placeholder:text-faint disabled:cursor-not-allowed"
+        class="relative min-w-0 w-full bg-transparent p-0 font-mono text-[15px] leading-6 text-ink outline-none placeholder:text-faint disabled:cursor-not-allowed"
         @input="onInput"
         @keydown="onKeydown"
         @keyup="onKeyup"
@@ -340,7 +340,7 @@ defineExpose({ focus });
       :id="listboxId"
       role="listbox"
       :aria-label="t('console.suggestions.listLabel')"
-      class="scroll-thin absolute bottom-full left-0 z-30 mb-2 max-h-64 w-full max-w-md overflow-y-auto rounded border border-line bg-panel2 p-1 shadow-lift"
+      class="scroll-thin absolute bottom-full left-0 z-30 mb-2 max-h-64 w-full max-w-md overflow-y-auto rounded-md border border-linehi bg-panel2 p-1.5 shadow-lift"
     >
       <li
         v-for="(item, index) in suggestions"
@@ -348,11 +348,11 @@ defineExpose({ focus });
         :key="item.key"
         role="option"
         :aria-selected="index === activeIndex"
-        class="flex min-h-10 w-full cursor-pointer items-center gap-3 rounded border-l-2 px-3 py-2 text-left font-mono text-[13px] transition-colors duration-150"
+        class="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-md border-l-2 px-3 py-2 text-left font-mono text-[14px] transition-colors duration-150"
         :class="
           index === activeIndex
-            ? 'border-orange bg-olive/[0.22] text-ink'
-            : 'border-transparent text-muted hover:bg-olive/[0.12] hover:text-ink'
+            ? 'border-orange bg-orange/[0.14] text-ink'
+            : 'border-transparent text-muted hover:bg-panel hover:text-ink'
         "
         @mousedown.prevent
         @click="acceptCandidate(index)"
@@ -360,7 +360,7 @@ defineExpose({ focus });
         <span class="truncate text-ink">{{ item.value }}</span>
         <span
           v-if="item.descriptionKey"
-          class="min-w-0 flex-1 truncate text-right font-sans text-[12px] text-muted"
+          class="min-w-0 flex-1 truncate text-right font-sans text-[13px] text-muted"
         >
           {{ description(item) }}
         </span>

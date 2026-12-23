@@ -52,7 +52,7 @@ function cancel() {
     <div class="rounded-md border p-3.5" :class="toneClasses">
       <div class="flex gap-2.5">
         <AlertTriangle :size="16" class="mt-0.5 shrink-0" />
-        <p class="text-[12px] leading-relaxed text-ink/90">{{ consequence }}</p>
+        <p class="text-[13px] leading-relaxed text-ink/90">{{ consequence }}</p>
       </div>
     </div>
     <div v-if="requireText" class="mt-4">

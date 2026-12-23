@@ -109,7 +109,7 @@ const dotClasses: Record<string, string> = {
 
 <template>
   <span
-    class="inline-flex items-center gap-1.5 rounded border font-sans text-[11px] font-semibold leading-[18px] tracking-[0.01em]"
+    class="inline-flex items-center gap-2 rounded border font-sans text-[12px] font-semibold leading-[20px] tracking-[0.01em]"
     :class="[toneClasses[tone], compact ? 'px-2 py-0.5' : 'px-2.5 py-1']"
   >
     <span class="relative flex h-1.5 w-1.5 shrink-0">

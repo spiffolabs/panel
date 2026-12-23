@@ -125,14 +125,14 @@ onBeforeUnmount(() => {
           class="absolute inset-y-0 right-0 flex w-full animate-slide-in-right flex-col border-l border-linehi bg-panel shadow-lift outline-none sm:inset-y-3 sm:right-3 sm:rounded-xl sm:border"
           :class="widths[width]"
         >
-          <header class="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+          <header class="flex items-start justify-between gap-3 border-b border-line px-5 py-5">
             <div class="min-w-0">
-              <h2 class="text-[15px] font-semibold tracking-[-0.01em] text-ink">{{ title }}</h2>
-              <p v-if="description" class="mt-1 text-[13px] leading-relaxed text-muted">{{ description }}</p>
+              <h2 class="text-[18px] font-semibold leading-snug tracking-[-0.01em] text-ink">{{ title }}</h2>
+              <p v-if="description" class="mt-1.5 text-[14px] leading-relaxed text-muted">{{ description }}</p>
             </div>
             <IconButton :label="t('ui.drawer.closePanel')" size="sm" @click="$emit('close')"><X /></IconButton>
           </header>
-          <div class="flex-1 overflow-y-auto px-5 py-4">
+          <div class="flex-1 overflow-y-auto px-5 py-5">
             <slot />
           </div>
           <footer v-if="$slots.footer" class="border-t border-line bg-panel px-5 py-3.5">

@@ -93,6 +93,7 @@ const pageCount = computed(() => Math.max(1, Math.ceil(total.value / perPage)));
 const rangeStart = computed(() => (total.value === 0 ? 0 : (page.value - 1) * perPage + 1));
 const rangeEnd = computed(() => Math.min(total.value, page.value * perPage));
 const onlineCount = computed(() => players.value.filter((player) => player.online).length);
+const rconReady = computed(() => servers.health.find((check) => check.key === 'rcon')?.status === 'pass');
 
 const pageNumbers = computed(() => {
   const count = pageCount.value;
@@ -391,54 +392,80 @@ onBeforeUnmount(() => {
     <PageHeader :title="t('players.title')">
       <template #actions>
         <Button variant="secondary" size="sm" :loading="refreshing" @click="loadPlayers(true)">
-          <template #icon><RefreshCw :size="13" /></template>
+          <template #icon><RefreshCw :size="15" /></template>
           {{ t('players.refresh') }}
         </Button>
         <Button variant="primary" size="sm" @click="openBroadcast">
-          <template #icon><Megaphone :size="13" /></template>
+          <template #icon><Megaphone :size="15" /></template>
           {{ t('players.broadcast') }}
         </Button>
       </template>
     </PageHeader>
 
-    <div class="mb-4 rounded-lg border border-line bg-panel p-3 shadow-card">
-      <div class="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+    <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div class="relative overflow-hidden rounded-lg border border-line bg-panel p-4 shadow-card">
+        <span class="absolute inset-x-0 top-0 h-[3px] bg-blood" aria-hidden="true" />
+        <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('players.summaryTracked') }}</p>
+        <p class="mt-2 font-mono text-[24px] font-semibold leading-none text-ink">{{ formatNumber(total) }}</p>
+      </div>
+      <div class="relative overflow-hidden rounded-lg border border-line bg-panel p-4 shadow-card">
+        <span class="absolute inset-x-0 top-0 h-[3px] bg-cyan" aria-hidden="true" />
+        <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('players.summaryOnline') }}</p>
+        <p class="mt-2 font-mono text-[24px] font-semibold leading-none text-cyan">{{ server?.game.playersOnline ?? 0 }}</p>
+      </div>
+      <div class="relative overflow-hidden rounded-lg border border-line bg-panel p-4 shadow-card">
+        <span class="absolute inset-x-0 top-0 h-[3px] bg-olive" aria-hidden="true" />
+        <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('players.summarySlots') }}</p>
+        <p class="mt-2 font-mono text-[24px] font-semibold leading-none text-ink">{{ server?.game.maxPlayers ?? 0 }}</p>
+      </div>
+      <div class="relative overflow-hidden rounded-lg border border-line bg-panel p-4 shadow-card">
+        <span class="absolute inset-x-0 top-0 h-[3px]" :class="rconReady ? 'bg-lime' : 'bg-blood'" aria-hidden="true" />
+        <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('players.summaryRcon') }}</p>
+        <p class="mt-2 flex items-center gap-2 text-[15px] font-semibold" :class="rconReady ? 'text-lime' : 'text-blood-hi'">
+          <span class="h-2 w-2 rounded-full" :class="rconReady ? 'bg-lime' : 'bg-blood-hi'" />
+          {{ rconReady ? t('players.rconReady') : t('players.rconOffline') }}
+        </p>
+      </div>
+    </div>
+
+    <div class="mb-5 rounded-lg border border-line bg-panel p-4 shadow-card">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
         <div class="relative min-w-0 flex-1">
-          <Search :size="14" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+          <Search :size="16" class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" />
           <input
             v-model="search"
             type="text"
             data-search-input
             :placeholder="t('players.searchPlaceholder')"
             :aria-label="t('players.searchLabel')"
-            class="h-9 w-full rounded border border-line bg-elev pl-9 pr-9 text-[12px] text-ink outline-none placeholder:text-faint focus:border-linehi focus:ring-1 focus:ring-orange/30"
+            class="h-11 w-full rounded-md border border-line bg-elev pl-10 pr-10 text-[15px] text-ink outline-none placeholder:text-faint focus:border-linehi focus:ring-2 focus:ring-orange/25"
           />
           <button
             v-if="search"
             type="button"
-            class="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-faint hover:text-ink"
+            class="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded text-faint hover:text-ink"
             :aria-label="t('players.clearSearch')"
             @click="search = ''"
           >
-            <X :size="12" />
+            <X :size="15" />
           </button>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            class="flex h-9 items-center gap-2 rounded border px-3 font-mono text-[11px] tracking-[0.06em] transition-colors"
-            :class="onlineOnly ? 'border-lime/35 bg-lime/[0.08] text-lime' : 'border-line bg-elev text-muted hover:text-ink'"
+            class="flex h-11 items-center gap-2 rounded-md border px-3.5 font-mono text-[12px] tracking-[0.02em] transition-colors"
+            :class="onlineOnly ? 'border-blood/55 bg-blood/[0.14] text-ink' : 'border-line bg-elev text-muted hover:text-ink'"
             :aria-pressed="onlineOnly"
             @click="onlineOnly = !onlineOnly"
           >
             <span class="h-1.5 w-1.5 rounded-full" :class="onlineOnly ? 'bg-lime' : 'bg-faint'" />
             {{ t('players.onlineOnly') }}
-            <span v-if="onlineOnly" class="text-lime/70">{{ onlineCount }}</span>
+            <span v-if="onlineOnly" class="text-lime">{{ onlineCount }}</span>
           </button>
 
-          <div class="flex h-9 items-center gap-1.5 rounded border border-line bg-elev px-2">
-            <Filter :size="11" class="text-faint" />
+          <div class="flex h-11 items-center gap-2 rounded-md border border-line bg-elev px-3">
+            <Filter :size="15" class="text-faint" />
             <Select
               v-model="sort"
 :options="[
@@ -446,14 +473,14 @@ onBeforeUnmount(() => {
                 { value: 'lastSeen', label: t('players.sortLastSeen') },
               ]"
               :aria-label="t('players.sortLabel')"
-              class="!h-8 !border-0 !bg-transparent !px-0 !py-0 !text-[11px] focus:!ring-0"
+              class="!h-9 !border-0 !bg-transparent !px-0 !py-0 !text-[13px] focus:!ring-0"
             />
           </div>
 
           <button
             v-if="search || onlineOnly || sort !== 'name'"
             type="button"
-            class="font-mono text-[11px] tracking-[0.06em] text-faint underline decoration-dotted underline-offset-2 hover:text-muted"
+            class="font-mono text-[13px] tracking-[0.02em] text-faint underline decoration-dotted underline-offset-2 hover:text-muted"
             @click="clearFilters"
           >
             {{ t('players.reset') }}
@@ -464,11 +491,12 @@ onBeforeUnmount(() => {
 
     <div
       v-if="error"
-      class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red/30 bg-red/[0.06] px-4 py-3"
+      class="incident-band relative mb-5 flex animate-incident-in flex-wrap items-center justify-between gap-3 py-3 pl-5 pr-4"
       role="alert"
     >
-      <p class="flex items-center gap-2 text-[12px] text-red-hi">
-        <AlertTriangle :size="13" />
+      <span class="control-rail control-rail-blood" aria-hidden="true" />
+      <p class="flex items-center gap-2.5 text-[14px] text-blood-hi">
+        <AlertTriangle :size="16" />
         {{ error }}
       </p>
       <Button variant="ghost" size="sm" @click="loadPlayers()">{{ t('common.tryAgain') }}</Button>
@@ -489,10 +517,10 @@ onBeforeUnmount(() => {
           <template #cell-player="{ row }">
             <button
               type="button"
-              class="flex min-w-0 items-center gap-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
+              class="flex min-w-0 items-center gap-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
               @click="openPlayer(row)"
             >
-              <span class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded border font-mono text-[11px] font-semibold">
+              <span class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-md border font-mono text-[13px] font-semibold">
                 <img
                   v-if="row.steamAvatarUrl && !failedAvatars.has(row.steamId)"
                   :src="row.steamAvatarUrl"
@@ -510,10 +538,10 @@ onBeforeUnmount(() => {
               </span>
               <span class="min-w-0">
                 <span class="flex items-center gap-1.5">
-                  <span class="truncate text-[12px] font-medium text-ink">{{ row.name }}</span>
-                  <Crown v-if="row.accessLevel === 'admin'" :size="10" class="text-violet" />
+                  <span class="truncate text-[15px] font-medium text-ink">{{ row.name }}</span>
+                  <Crown v-if="row.accessLevel === 'admin'" :size="13" class="text-violet" />
                 </span>
-                <span class="mt-0.5 block truncate font-mono text-[11px] text-faint">
+                <span class="mt-0.5 block truncate font-mono text-[12px] text-faint">
                   @{{ row.username ?? t('players.noUsername') }} · {{ row.steamId.slice(-6) }}
                 </span>
               </span>
@@ -525,7 +553,7 @@ onBeforeUnmount(() => {
                 class="h-1.5 w-1.5 rounded-full"
                 :class="row.online ? 'bg-lime' : 'bg-faint'"
               />
-              <span class="font-mono text-[11px] tracking-wide" :class="row.online ? 'text-lime' : 'text-faint'">
+              <span class="font-mono text-[13px] tracking-wide" :class="row.online ? 'text-lime' : 'text-faint'">
                 {{ row.online ? t('players.online') : t('players.offline') }}
               </span>
             </div>
@@ -536,23 +564,23 @@ onBeforeUnmount(() => {
           <template #cell-whitelist="{ row }">
             <span
               v-if="row.whitelisted"
-              class="inline-flex items-center gap-1 font-mono text-[11px] tracking-wide text-lime/80"
+              class="inline-flex items-center gap-1.5 font-mono text-[13px] tracking-wide text-lime"
             >
-              <ShieldCheck :size="11" />
+              <ShieldCheck :size="14" />
               {{ t('players.yes') }}
             </span>
-            <span v-else class="inline-flex items-center gap-1 font-mono text-[11px] tracking-wide text-faint">
-              <ShieldOff :size="11" />
+            <span v-else class="inline-flex items-center gap-1.5 font-mono text-[13px] tracking-wide text-faint">
+              <ShieldOff :size="14" />
               {{ t('players.no') }}
             </span>
           </template>
           <template #cell-lastSeen="{ row }">
-            <span class="font-mono text-[11px] text-muted" :title="row.lastSeen ?? t('common.never')">
+            <span class="font-mono text-[13px] text-muted" :title="row.lastSeen ?? t('common.never')">
               {{ formatRelative(row.lastSeen) }}
             </span>
           </template>
           <template #cell-playtime="{ row }">
-            <span class="font-mono text-[11px] text-muted">{{ formatPlaytime(row.playtimeSec) }}</span>
+            <span class="font-mono text-[13px] text-muted">{{ formatPlaytime(row.playtimeSec) }}</span>
           </template>
           <template #cell-actions="{ row }">
             <div class="flex justify-end" @click.stop>
@@ -572,57 +600,57 @@ onBeforeUnmount(() => {
                 <template #content>
                   <button
                     type="button"
-                    class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted transition-colors hover:bg-panel2 hover:text-ink"
+                    class="flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left text-[14px] text-muted transition-colors hover:bg-panel2 hover:text-ink"
                     @click="openPlayer(row)"
                   >
-                    <UserRound :size="13" />
+                    <UserRound :size="15" />
                     {{ t('players.viewDossier') }}
                   </button>
                   <div class="my-1 h-px bg-line" />
                   <button
                     type="button"
-                    class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted transition-colors hover:bg-amber/10 hover:text-amber"
+                    class="flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left text-[14px] text-muted transition-colors hover:bg-amber/10 hover:text-amber"
                     @click="kick(row)"
                   >
-                    <X :size="13" />
+                    <X :size="15" />
                     {{ t('players.kick') }}
                   </button>
                   <button
                     v-if="!row.banned"
                     type="button"
-                    class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted transition-colors hover:bg-red/10 hover:text-red-hi"
+                    class="flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left text-[14px] text-muted transition-colors hover:bg-blood/15 hover:text-blood-hi"
                     @click="openBan(row)"
                   >
-                    <Ban :size="13" />
+                    <Ban :size="15" />
                     {{ t('players.banWithReason') }}
                   </button>
                   <button
                     v-else
                     type="button"
-                    class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted transition-colors hover:bg-lime/10 hover:text-lime"
+                    class="flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left text-[14px] text-muted transition-colors hover:bg-lime/10 hover:text-lime"
                     @click="unban(row)"
                   >
-                    <Check :size="13" />
+                    <Check :size="15" />
                     {{ t('players.unban') }}
                   </button>
                   <button
                     type="button"
-                    class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted transition-colors hover:bg-panel2 hover:text-ink"
+                    class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[13px] text-muted transition-colors hover:bg-panel2 hover:text-ink"
                     @click="toggleWhitelist(row)"
                   >
-                    <Shield :size="13" />
+                    <Shield :size="15" />
                     {{ row.whitelisted ? t('players.removeWhitelist') : t('players.addWhitelist') }}
                   </button>
                   <button
                     type="button"
-                    class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted transition-colors hover:bg-violet/10 hover:text-violet"
+                    class="flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left text-[14px] text-muted transition-colors hover:bg-violet/10 hover:text-violet"
                     @click="toggleAdmin(row)"
                   >
-                    <Crown :size="13" />
+                    <Crown :size="15" />
                     {{ row.accessLevel === 'admin' ? t('players.removeAdmin') : t('players.makeAdmin') }}
                   </button>
                   <div class="my-1 h-px bg-line" />
-                  <p class="px-2 py-1 font-mono text-[11px] tracking-[0.06em] text-faint">
+                  <p class="px-3 py-1.5 font-mono text-[12px] tracking-[0.02em] text-faint">
                     {{ pendingAction ? t('players.working') : t('players.actionsAudited') }}
                   </p>
                 </template>
@@ -631,9 +659,9 @@ onBeforeUnmount(() => {
           </template>
           <template #empty>
             <div class="flex flex-col items-center py-4">
-              <Users :size="22" class="mb-3 text-faint" :stroke-width="1.4" />
-              <p class="text-[13px] font-medium text-ink">{{ t('players.noSurvivorsTitle') }}</p>
-              <p class="mt-1 max-w-xs text-[11px] text-muted">
+              <span class="mb-4 flex h-12 w-12 items-center justify-center rounded-lg border border-line bg-panel text-blood-hi"><Users :size="24" :stroke-width="1.5" /></span>
+              <p class="text-[16px] font-semibold text-ink">{{ t('players.noSurvivorsTitle') }}</p>
+              <p class="mt-2 max-w-md text-[14px] leading-relaxed text-muted">
                 {{ t('players.noSurvivorsDescription') }}
               </p>
               <Button v-if="search || onlineOnly" variant="ghost" size="sm" class="mt-3" @click="clearFilters">
@@ -651,17 +679,17 @@ onBeforeUnmount(() => {
         </div>
         <div v-else-if="!players.length" class="px-5 py-10 text-center">
           <Users :size="22" class="mx-auto mb-3 text-faint" :stroke-width="1.4" />
-          <p class="text-[13px] font-medium text-ink">{{ t('players.noSurvivorsTitle') }}</p>
-          <p class="mt-1 text-[11px] text-muted">{{ t('players.noSurvivorsShort') }}</p>
+          <p class="text-[14px] font-medium text-ink">{{ t('players.noSurvivorsTitle') }}</p>
+          <p class="mt-1 text-[12px] text-muted">{{ t('players.noSurvivorsShort') }}</p>
           <Button v-if="search || onlineOnly" variant="ghost" size="sm" class="mt-3" @click="clearFilters">
             {{ t('players.resetFilters') }}
           </Button>
         </div>
         <div v-else class="divide-y divide-line/60">
-          <div v-for="player in players" :key="player.steamId" class="p-3">
+          <div v-for="player in players" :key="player.steamId" class="p-4">
             <div class="flex items-start gap-3">
               <button type="button" class="flex min-w-0 flex-1 items-start gap-2.5 text-left" @click="openPlayer(player)">
-                <span class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded border font-mono text-[11px] font-semibold">
+                <span class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-md border font-mono text-[13px] font-semibold">
                   <img v-if="player.steamAvatarUrl && !failedAvatars.has(player.steamId)" :src="player.steamAvatarUrl" :alt="player.name" class="h-full w-full rounded object-cover" @error="markAvatarFailed(player.steamId)" />
                   <span v-else :class="avatarTone(player.name)" class="flex h-full w-full items-center justify-center rounded border">
                     {{ initials(player.name) }}
@@ -670,17 +698,17 @@ onBeforeUnmount(() => {
                 </span>
                 <span class="min-w-0 flex-1">
                   <span class="flex items-center gap-1.5">
-                    <span class="truncate text-[13px] font-medium text-ink">{{ player.name }}</span>
+                    <span class="truncate text-[15px] font-medium text-ink">{{ player.name }}</span>
                     <Crown v-if="player.accessLevel === 'admin'" :size="10" class="text-violet" />
                   </span>
-                  <span class="mt-0.5 block truncate font-mono text-[11px] text-faint">
+                  <span class="mt-1 block truncate font-mono text-[12px] text-faint">
                     @{{ player.username ?? t('players.noUsername') }} · {{ formatPlaytime(player.playtimeSec) }}
                   </span>
                   <span class="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <Badge :tone="accessTone[player.accessLevel]" dot>{{ accessLabel(player.accessLevel) }}</Badge>
                     <Badge v-if="player.whitelisted" tone="lime">{{ t('players.whitelisted') }}</Badge>
                     <Badge v-if="player.banned" tone="red">{{ t('players.banned') }}</Badge>
-                    <span class="font-mono text-[11px] text-faint">{{ formatRelative(player.lastSeen) }}</span>
+                    <span class="font-mono text-[12px] text-faint">{{ formatRelative(player.lastSeen) }}</span>
                   </span>
                 </span>
               </button>
@@ -691,22 +719,22 @@ onBeforeUnmount(() => {
                   </IconButton>
                 </template>
                 <template #content>
-                  <button type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-panel2 hover:text-ink" @click="openPlayer(player)">
+                  <button type="button" class="flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left text-[14px] text-muted hover:bg-panel2 hover:text-ink" @click="openPlayer(player)">
                     <UserRound :size="13" /> {{ t('players.viewDossier') }}
                   </button>
-                  <button type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-amber/10 hover:text-amber" @click="kick(player)">
+                  <button type="button" class="flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left text-[14px] text-muted hover:bg-amber/10 hover:text-amber" @click="kick(player)">
                     <X :size="13" /> {{ t('players.kick') }}
                   </button>
-                  <button v-if="!player.banned" type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-red/10 hover:text-red-hi" @click="openBan(player)">
+                  <button v-if="!player.banned" type="button" class="flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left text-[14px] text-muted hover:bg-blood/15 hover:text-blood-hi" @click="openBan(player)">
                     <Ban :size="13" /> {{ t('players.ban') }}
                   </button>
-                  <button v-else type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-lime/10 hover:text-lime" @click="unban(player)">
+                  <button v-else type="button" class="flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left text-[14px] text-muted hover:bg-lime/10 hover:text-lime" @click="unban(player)">
                     <Check :size="13" /> {{ t('players.unban') }}
                   </button>
-                  <button type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-panel2 hover:text-ink" @click="toggleWhitelist(player)">
+                  <button type="button" class="flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left text-[14px] text-muted hover:bg-panel2 hover:text-ink" @click="toggleWhitelist(player)">
                     <Shield :size="13" /> {{ player.whitelisted ? t('players.unwhitelist') : t('players.whitelist') }}
                   </button>
-                  <button type="button" class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] text-muted hover:bg-violet/10 hover:text-violet" @click="toggleAdmin(player)">
+                  <button type="button" class="flex w-full items-center gap-2.5 rounded-md px-3 py-2.5 text-left text-[14px] text-muted hover:bg-violet/10 hover:text-violet" @click="toggleAdmin(player)">
                     <Crown :size="13" /> {{ player.accessLevel === 'admin' ? t('players.removeAdmin') : t('players.makeAdmin') }}
                   </button>
                 </template>
@@ -717,8 +745,8 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Pagination -->
-      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line/70 bg-elev/40 px-4 py-3">
-        <p class="font-mono text-[11px] tracking-[0.06em] text-faint">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line/70 bg-elev/40 px-4 py-3.5">
+        <p class="font-mono text-[12px] tracking-[0.06em] text-faint">
           {{ t('players.pageSummary', { start: rangeStart, end: rangeEnd, total, page, pages: pageCount }) }}
         </p>
         <div class="flex items-center gap-1">
@@ -729,8 +757,8 @@ onBeforeUnmount(() => {
             v-for="number in pageNumbers"
             :key="number"
             type="button"
-            class="h-7 min-w-7 rounded border px-1 font-mono text-[11px] transition-colors"
-            :class="number === page ? 'border-orange/40 bg-orange/10 text-orange' : 'border-line bg-panel text-faint hover:text-ink'"
+            class="h-9 min-w-9 rounded-md border px-2 font-mono text-[13px] transition-colors"
+            :class="number === page ? 'border-blood/55 bg-blood/[0.14] text-ink' : 'border-line bg-panel text-faint hover:text-ink'"
             :aria-current="number === page ? 'page' : undefined"
             @click="goPage(number)"
           >
@@ -753,10 +781,10 @@ onBeforeUnmount(() => {
       @close="closeDrawer"
     >
       <div v-if="selected" class="space-y-5">
-        <div class="flex items-center gap-4 rounded-md border border-line bg-panel p-4">
+        <div class="flex items-center gap-4 rounded-lg border border-line bg-panel p-4">
           <div class="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-md border">
             <img v-if="selected.steamAvatarUrl && !failedAvatars.has(selected.steamId)" :src="selected.steamAvatarUrl" :alt="selected.name" class="h-full w-full rounded-md object-cover" @error="markAvatarFailed(selected.steamId)" />
-            <span v-else :class="avatarTone(selected.name)" class="flex h-full w-full items-center justify-center rounded-md border font-mono text-[20px] font-semibold">
+            <span v-else :class="avatarTone(selected.name)" class="flex h-full w-full items-center justify-center rounded-md border font-mono text-[24px] font-semibold">
               {{ initials(selected.name) }}
             </span>
             <span v-if="selected.online" class="absolute -bottom-1 -right-1 h-3 w-3 rounded-full border-2 border-panel bg-lime" />
@@ -768,46 +796,46 @@ onBeforeUnmount(() => {
               <Badge v-if="selected.whitelisted" tone="lime">{{ t('players.whitelisted') }}</Badge>
               <Badge v-if="selected.banned" tone="red">{{ t('players.banned') }}</Badge>
             </div>
-            <p class="mt-2 flex items-center gap-1 font-mono text-[11px] text-faint">
+            <p class="mt-2.5 flex items-center gap-1.5 font-mono text-[13px] text-faint">
               {{ selected.steamId }}
               <CopyButton :value="selected.steamId" :label="t('players.copySteamId')" />
             </p>
-            <p class="mt-1 font-mono text-[11px] tracking-[0.06em] text-faint">
+            <p class="mt-1.5 font-mono text-[12px] tracking-[0.02em] text-faint">
               {{ selected.profession ?? t('players.unknownProfession') }} · {{ t('players.survived', { playtime: formatPlaytime(selected.playtimeSec) }) }}
             </p>
           </div>
         </div>
 
-        <div v-if="drawerLoading" class="flex items-center gap-2 font-mono text-[11px] tracking-[0.06em] text-faint">
+        <div v-if="drawerLoading" class="flex items-center gap-2 font-mono text-[12px] tracking-[0.06em] text-faint">
           <span class="h-1 w-1 animate-pulse rounded-full bg-cyan" />
           {{ t('players.refreshingDossier') }}
         </div>
 
-        <div class="grid grid-cols-3 gap-2">
-          <div class="rounded border border-line bg-panel/60 px-2.5 py-2">
-            <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('players.tabPlaytime') }}</p>
-            <p class="mt-1 font-mono text-[12px] text-ink">{{ formatPlaytime(selected.playtimeSec) }}</p>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="rounded-md border border-line bg-panel/60 px-3 py-2.5">
+            <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('players.tabPlaytime') }}</p>
+            <p class="mt-1.5 font-mono text-[14px] text-ink">{{ formatPlaytime(selected.playtimeSec) }}</p>
           </div>
-          <div class="rounded border border-line bg-panel/60 px-2.5 py-2">
-            <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('players.tabLastSeen') }}</p>
-            <p class="mt-1 font-mono text-[11px] text-ink">{{ formatRelative(selected.lastSeen) }}</p>
+          <div class="rounded-md border border-line bg-panel/60 px-3 py-2.5">
+            <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('players.tabLastSeen') }}</p>
+            <p class="mt-1.5 font-mono text-[13px] text-ink">{{ formatRelative(selected.lastSeen) }}</p>
           </div>
-          <div class="rounded border border-line bg-panel/60 px-2.5 py-2">
-            <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('players.tabJoined') }}</p>
-            <p class="mt-1 font-mono text-[11px] text-ink">{{ selected.joinedAt ? formatDate(selected.joinedAt) : '—' }}</p>
+          <div class="rounded-md border border-line bg-panel/60 px-3 py-2.5">
+            <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('players.tabJoined') }}</p>
+            <p class="mt-1.5 font-mono text-[13px] text-ink">{{ selected.joinedAt ? formatDate(selected.joinedAt) : '—' }}</p>
           </div>
         </div>
 
         <section>
-          <p class="mb-2 text-[11px] font-medium text-muted">{{ t('players.position') }}</p>
+          <p class="mb-2.5 text-[13px] font-semibold text-muted">{{ t('players.position') }}</p>
           <div class="relative overflow-hidden rounded border border-line bg-bg p-3">
             <div class="relative flex items-start justify-between gap-3">
               <div>
-                <p class="flex items-center gap-1.5 text-[11px] text-ink">
-                  <MapPin :size="11" class="text-orange" />
+                <p class="flex items-center gap-2 text-[14px] text-ink">
+                  <MapPin :size="14" class="text-blood-hi" />
                   {{ server?.game.mapName ?? t('players.mapUnknown') }}
                 </p>
-                <p class="mt-1 font-mono text-[12px] text-muted">
+                <p class="mt-1.5 font-mono text-[13px] text-muted">
                   <template v-if="selected.position">
                     X {{ selected.position.x.toFixed(1) }} · Y {{ selected.position.y.toFixed(1) }} · Z {{ selected.position.z }}
                   </template>
@@ -823,45 +851,45 @@ onBeforeUnmount(() => {
             <div class="relative mt-3 h-16 overflow-hidden rounded border border-line/70 bg-panel/50">
               <div class="absolute inset-0" style="background-image: linear-gradient(rgba(135,158,88,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(135,158,88,0.12) 1px, transparent 1px); background-size: 16px 16px" />
               <span class="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-lime bg-lime/30" />
-              <span class="absolute left-2 top-2 font-mono text-[11px] tracking-[0.06em] text-lime/50">{{ t('players.cellGrid') }}</span>
+              <span class="absolute left-2 top-2 font-mono text-[12px] tracking-[0.06em] text-lime/50">{{ t('players.cellGrid') }}</span>
             </div>
           </div>
         </section>
 
         <section>
-          <p class="mb-2 text-[11px] font-medium text-muted">{{ t('players.traits') }}</p>
+          <p class="mb-2.5 text-[13px] font-semibold text-muted">{{ t('players.traits') }}</p>
           <div v-if="selected.traits.length" class="flex flex-wrap gap-1.5">
-            <span v-for="trait in selected.traits" :key="trait" class="rounded border border-line bg-panel2 px-2 py-1 font-mono text-[11px] text-muted">
+            <span v-for="trait in selected.traits" :key="trait" class="rounded border border-line bg-panel2 px-2.5 py-1.5 font-mono text-[13px] text-muted">
               {{ trait }}
             </span>
           </div>
-          <p v-else class="text-[11px] text-faint">{{ t('players.noTraits') }}</p>
+          <p v-else class="text-[13px] text-faint">{{ t('players.noTraits') }}</p>
         </section>
 
-        <section class="rounded-md border border-line bg-panel/50 p-3">
-          <p class="mb-2.5 text-[11px] font-medium text-muted">{{ t('players.identityNetwork') }}</p>
+        <section class="rounded-lg border border-line bg-panel/50 p-4">
+          <p class="mb-3 text-[13px] font-semibold text-muted">{{ t('players.identityNetwork') }}</p>
           <dl class="space-y-2">
             <div class="flex items-center justify-between gap-3">
-              <dt class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('players.steamId') }}</dt>
-              <dd class="flex items-center gap-1 font-mono text-[11px] text-ink">
+              <dt class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('players.steamId') }}</dt>
+              <dd class="flex items-center gap-1.5 font-mono text-[13px] text-ink">
                 {{ selected.steamId }}
                 <CopyButton :value="selected.steamId" :label="t('players.steamId')" />
               </dd>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <dt class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('players.username') }}</dt>
-              <dd class="font-mono text-[11px] text-ink">{{ selected.username ?? '—' }}</dd>
+              <dt class="font-mono text-[12px] tracking-[0.06em] text-faint">{{ t('players.username') }}</dt>
+              <dd class="font-mono text-[13px] text-ink">{{ selected.username ?? '—' }}</dd>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <dt class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('players.lastIp') }}</dt>
-              <dd class="flex items-center gap-1 font-mono text-[11px] text-ink">
+              <dt class="font-mono text-[12px] tracking-[0.06em] text-faint">{{ t('players.lastIp') }}</dt>
+              <dd class="flex items-center gap-1 font-mono text-[12px] text-ink">
                 {{ selected.ip ?? '—' }}
                 <CopyButton v-if="selected.ip" :value="selected.ip" :label="t('players.copyIp')" />
               </dd>
             </div>
             <div class="flex items-center justify-between gap-3">
-              <dt class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('players.whitelistLabel') }}</dt>
-              <dd class="font-mono text-[11px]" :class="selected.whitelisted ? 'text-lime' : 'text-faint'">
+              <dt class="font-mono text-[12px] tracking-[0.06em] text-faint">{{ t('players.whitelistLabel') }}</dt>
+              <dd class="font-mono text-[13px]" :class="selected.whitelisted ? 'text-lime' : 'text-faint'">
                 {{ selected.whitelisted ? t('players.approved') : t('players.notListed') }}
               </dd>
             </div>
@@ -907,9 +935,10 @@ onBeforeUnmount(() => {
       @close="banOpen = false"
     >
       <div class="space-y-4">
-        <div class="rounded border border-red/25 bg-red/[0.05] px-3 py-2.5">
-          <p class="flex items-start gap-2 text-[11px] leading-relaxed text-red-hi">
-            <AlertTriangle :size="13" class="mt-0.5 shrink-0" />
+        <div class="incident-band relative py-3 pl-4 pr-3.5">
+          <span class="control-rail control-rail-blood" aria-hidden="true" />
+          <p class="flex items-start gap-2.5 text-[13px] leading-relaxed text-blood-hi">
+            <AlertTriangle :size="15" class="mt-0.5 shrink-0" />
             {{ t('players.banWarning') }}
           </p>
         </div>
@@ -942,11 +971,11 @@ onBeforeUnmount(() => {
       @close="broadcastOpen = false"
     >
       <div class="space-y-4">
-        <div class="flex items-center gap-2 rounded border border-line bg-elev px-3 py-2">
-          <Megaphone :size="14" class="text-orange" />
-          <span class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('players.broadcastChannel') }}</span>
-          <span class="font-mono text-[11px] text-ink">{{ t('players.broadcastChannelValue') }}</span>
-          <span class="ml-auto font-mono text-[11px] text-faint">{{ t('players.broadcastListening', { count: server?.game.playersOnline ?? 0 }) }}</span>
+        <div class="flex flex-wrap items-center gap-2 rounded-md border border-line bg-inset px-3.5 py-3">
+          <Megaphone :size="16" class="text-blood-hi" />
+          <span class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('players.broadcastChannel') }}</span>
+          <span class="font-mono text-[12px] text-ink">{{ t('players.broadcastChannelValue') }}</span>
+          <span class="ml-auto font-mono text-[12px] text-faint">{{ t('players.broadcastListening', { count: server?.game.playersOnline ?? 0 }) }}</span>
         </div>
         <Textarea
           v-model="broadcastMessage"
@@ -957,14 +986,14 @@ onBeforeUnmount(() => {
           data-autofocus
           :hint="t('players.broadcastHint')"
         />
-        <div class="rounded border border-line bg-bg px-3 py-2.5">
-          <p class="mb-1.5 font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('players.broadcastPreview') }}</p>
-          <p class="break-words font-mono text-[11px] leading-relaxed text-lime">
+        <div class="rounded-md border border-line bg-inset px-3.5 py-3">
+          <p class="mb-2 font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('players.broadcastPreview') }}</p>
+          <p class="break-words font-mono text-[13px] leading-relaxed text-lime">
             <span class="text-faint">{{ t('players.broadcastPreviewTag') }}</span>
             {{ broadcastMessage.trim() || t('players.broadcastPreviewEmpty') }}
           </p>
         </div>
-        <div class="flex items-center justify-between font-mono text-[11px] tracking-[0.06em] text-faint">
+        <div class="flex items-center justify-between font-mono text-[12px] tracking-[0.06em] text-faint">
           <span>{{ t('players.broadcastCounter', { count: broadcastMessage.trim().length }) }}</span>
           <span>{{ t('players.broadcastSource') }}</span>
         </div>

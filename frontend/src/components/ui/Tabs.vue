@@ -55,7 +55,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
       type="button"
       role="tab"
       :aria-selected="modelValue === tab.value"
-      class="relative -mb-px flex min-h-10 shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2.5 text-[12px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange sm:gap-2 sm:px-3 sm:text-[12px]"
+      class="relative -mb-px flex min-h-10 shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange sm:gap-2 sm:px-3 sm:text-[13px]"
       :class="
         modelValue === tab.value
           ? 'border-orange text-ink'
@@ -64,12 +64,12 @@ function onKeydown(event: KeyboardEvent, index: number) {
       @click="select(tab.value)"
       @keydown="onKeydown($event, index)"
     >
-      <component :is="tab.icon" v-if="tab.icon" :size="13" :stroke-width="1.8" class="hidden sm:block" />
+      <component :is="tab.icon" v-if="tab.icon" :size="15" :stroke-width="1.8" class="hidden sm:block" />
       {{ tab.label }}
       <span
         v-if="tab.count !== undefined"
-        class="rounded bg-panel2 px-1 font-mono text-[11px] tabular-nums text-muted"
-        :class="modelValue === tab.value ? 'bg-orange/15 text-orange-hi' : ''"
+        class="rounded bg-panel2 px-1.5 font-mono text-[12px] tabular-nums text-muted"
+        :class="modelValue === tab.value ? 'bg-blood/20 text-blood-hi' : ''"
       >
         {{ tab.count }}
       </span>

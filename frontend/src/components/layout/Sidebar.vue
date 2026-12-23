@@ -95,15 +95,39 @@ interface NavItem {
   global?: boolean;
 }
 
-const navItems = computed<NavItem[]>(() => [
-  { section: 'dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
-  { section: 'console', label: t('nav.console'), icon: Terminal },
-  { section: 'players', label: t('nav.players'), icon: Users },
-  { section: 'mods', label: t('nav.mods'), icon: Puzzle },
-  { section: 'config', label: t('nav.config'), icon: SlidersHorizontal },
-  { section: 'backups', label: t('nav.backups'), icon: Archive },
-  { section: 'settings', label: t('nav.settings'), icon: Settings2 },
-  { section: 'system', label: t('nav.system'), icon: Cpu, global: true },
+interface NavGroup {
+  key: string;
+  label: string;
+  items: NavItem[];
+}
+
+const navGroups = computed<NavGroup[]>(() => [
+  {
+    key: 'operations',
+    label: t('nav.groups.operations'),
+    items: [
+      { section: 'dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
+      { section: 'console', label: t('nav.console'), icon: Terminal },
+      { section: 'players', label: t('nav.players'), icon: Users },
+    ],
+  },
+  {
+    key: 'world',
+    label: t('nav.groups.world'),
+    items: [
+      { section: 'mods', label: t('nav.mods'), icon: Puzzle },
+      { section: 'config', label: t('nav.config'), icon: SlidersHorizontal },
+      { section: 'backups', label: t('nav.backups'), icon: Archive },
+    ],
+  },
+  {
+    key: 'system',
+    label: t('nav.groups.system'),
+    items: [
+      { section: 'settings', label: t('nav.settings'), icon: Settings2 },
+      { section: 'system', label: t('nav.system'), icon: Cpu, global: true },
+    ],
+  },
 ]);
 
 const activeSection = computed(() => {
@@ -157,14 +181,14 @@ function closeNav() {
 
     <aside
       id="primary-sidebar"
-      class="fixed inset-y-0 left-0 z-50 flex w-[216px] flex-col border-r border-line bg-panel transition-transform duration-[220ms] ease-snap lg:translate-x-0"
+      class="fixed inset-y-0 left-0 z-50 flex w-[min(320px,88vw)] flex-col border-r border-line bg-panel transition-transform duration-[220ms] ease-snap lg:w-[240px] lg:translate-x-0"
       :class="ui.mobileNavOpen ? 'translate-x-0' : '-translate-x-full'"
       :inert="navInert ? true : undefined"
       :aria-hidden="navInert ? 'true' : undefined"
       :aria-label="t('nav.primaryNavigation')"
       @keydown="onNavKeydown"
     >
-      <div class="flex h-14 shrink-0 items-center justify-between border-b border-line/70 px-3">
+      <div class="flex h-16 shrink-0 items-center justify-between border-b border-line/80 px-4">
         <RouterLink
           :to="sectionPath('dashboard')"
           class="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange"
@@ -176,67 +200,73 @@ function closeNav() {
         <button
           ref="closeButton"
           type="button"
-          class="flex h-10 w-10 items-center justify-center rounded text-muted transition-colors duration-150 hover:bg-panel2 hover:text-ink lg:hidden"
+          class="flex h-11 w-11 items-center justify-center rounded-md text-muted transition-colors duration-150 hover:bg-panel2 hover:text-ink lg:hidden"
           :aria-label="t('nav.closeNavigation')"
           @click="closeNav"
         >
-          <X :size="16" />
+          <X :size="18" />
         </button>
       </div>
 
-      <div class="border-b border-line/70 px-2.5 py-2.5">
+      <div class="border-b border-line/80 px-3 py-3">
         <ServerSwitcher />
       </div>
 
-      <nav class="flex-1 overflow-y-auto px-2 py-3 scroll-thin">
-        <div class="space-y-0.5">
-          <RouterLink
-            v-for="item in navItems"
-            :key="item.section"
-            :to="sectionPath(item.section, item.global)"
-            class="group relative flex h-10 items-center gap-2.5 rounded px-2.5 text-[13px] font-medium transition-[background-color,color] duration-150 ease-standard focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-orange"
-            :class="
-              activeSection === item.section
-                ? 'bg-olive/15 text-ink'
-                : 'text-muted hover:bg-panel2 hover:text-ink'
-            "
-            :aria-current="activeSection === item.section ? 'page' : undefined"
-            @click="closeNav"
-          >
-            <span
-              class="absolute inset-y-2 left-0 w-[2px] origin-center rounded-full bg-orange transition-transform duration-150 ease-snap"
-              :class="activeSection === item.section ? 'scale-y-100' : 'scale-y-0'"
-              aria-hidden="true"
-            />
-            <component
-              :is="item.icon"
-              :size="15"
-              :stroke-width="1.8"
-              class="shrink-0 transition-colors"
-              :class="activeSection === item.section ? 'text-orange-hi' : 'text-muted group-hover:text-ink'"
-            />
-            <span class="flex-1">{{ item.label }}</span>
-          </RouterLink>
+      <nav class="flex-1 overflow-y-auto px-3 py-2.5 scroll-thin">
+        <div v-for="group in navGroups" :key="group.key" class="mb-3 last:mb-0">
+          <p class="mb-1 flex items-center gap-2 px-3 font-mono text-[12px] font-semibold tracking-[0.04em] text-faint">
+            <span class="h-1 w-1 rounded-full bg-blood shadow-[0_0_0_3px_rgba(129,45,50,0.16)]" aria-hidden="true" />
+            {{ group.label }}
+          </p>
+          <div class="space-y-1">
+            <RouterLink
+              v-for="item in group.items"
+              :key="item.section"
+              :to="sectionPath(item.section, item.global)"
+              class="group relative flex h-11 items-center gap-3 rounded-md px-3 text-[14px] font-medium transition-[background-color,color] duration-150 ease-standard focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-orange"
+              :class="
+                activeSection === item.section
+                  ? 'bg-blood/[0.12] text-ink'
+                  : 'text-muted hover:bg-panel2 hover:text-ink'
+              "
+              :aria-current="activeSection === item.section ? 'page' : undefined"
+              @click="closeNav"
+            >
+              <span
+                class="absolute inset-y-1.5 left-0 w-[3px] origin-center rounded-full bg-blood transition-transform duration-150 ease-snap"
+                :class="activeSection === item.section ? 'scale-y-100' : 'scale-y-0'"
+                aria-hidden="true"
+              />
+              <component
+                :is="item.icon"
+                :size="18"
+                :stroke-width="1.8"
+                class="shrink-0 transition-colors duration-150"
+                :class="activeSection === item.section ? 'text-blood-hi' : 'text-muted group-hover:text-ink'"
+              />
+              <span class="flex-1">{{ item.label }}</span>
+            </RouterLink>
+          </div>
         </div>
       </nav>
 
-      <div class="border-t border-line/70 p-2.5">
-        <div class="rounded-md border border-line bg-inset/70 p-2.5" role="group" :aria-label="t('nav.liveResources')">
-          <div class="mb-2 flex items-center justify-between">
-            <span class="flex items-center gap-1.5">
-              <Gauge :size="12" class="text-muted" />
-              <span class="text-[11px] font-medium tracking-[0.01em] text-muted">{{ t('nav.liveResources') }}</span>
+      <div class="border-t border-line/80 p-3">
+        <div class="rounded-md border border-line bg-inset/80 p-3" role="group" :aria-label="t('nav.liveResources')">
+          <div class="mb-3 flex items-center justify-between">
+            <span class="flex items-center gap-2">
+              <Gauge :size="14" class="text-blood-hi" />
+              <span class="text-[12px] font-semibold tracking-[0.01em] text-muted">{{ t('nav.liveResources') }}</span>
             </span>
-            <span class="h-1.5 w-1.5 rounded-full bg-lime" aria-hidden="true" />
+            <span class="h-2 w-2 rounded-full bg-lime" aria-hidden="true" />
           </div>
 
-          <div class="space-y-2">
+          <div class="space-y-2.5">
             <div :title="`CPU ${formatPercent(cpuPercent)}`">
-              <div class="mb-1 flex items-center justify-between font-mono text-[11px] tabular-nums">
+              <div class="mb-1.5 flex items-center justify-between font-mono text-[12px] tabular-nums">
                 <span class="text-faint">CPU</span>
-                <span class="text-muted">{{ formatPercent(cpuPercent) }}</span>
+                <span class="text-ink">{{ formatPercent(cpuPercent) }}</span>
               </div>
-              <div class="h-1 overflow-hidden rounded-full bg-inset">
+              <div class="h-1.5 overflow-hidden rounded-full bg-panel2">
                 <div
                   class="h-full rounded-full transition-all duration-700 ease-standard"
                   :class="meterColor(cpuPercent)"
@@ -245,13 +275,13 @@ function closeNav() {
               </div>
             </div>
             <div :title="`RAM ${stats ? (stats.memoryUsedMb / 1024).toFixed(1) : '—'}/${stats ? (stats.memoryLimitMb / 1024).toFixed(0) : '—'} ${t('units.gb')}`">
-              <div class="mb-1 flex items-center justify-between font-mono text-[11px] tabular-nums">
+              <div class="mb-1.5 flex items-center justify-between font-mono text-[12px] tabular-nums">
                 <span class="text-faint">RAM</span>
-                <span class="text-muted">
+                <span class="text-ink">
                   {{ stats ? (stats.memoryUsedMb / 1024).toFixed(1) : '—' }}/{{ stats ? (stats.memoryLimitMb / 1024).toFixed(0) : '—' }} {{ t('units.gb') }}
                 </span>
               </div>
-              <div class="h-1 overflow-hidden rounded-full bg-inset">
+              <div class="h-1.5 overflow-hidden rounded-full bg-panel2">
                 <div
                   class="h-full rounded-full transition-all duration-700 ease-standard"
                   :class="meterColor(memoryPercent, 'bg-cyan')"
@@ -259,22 +289,22 @@ function closeNav() {
                 />
               </div>
             </div>
-            <div class="flex items-center justify-between border-t border-line pt-1.5 font-mono text-[11px] tabular-nums">
-              <span class="flex items-center gap-1 text-faint" :title="t('nav.disk')">
-                <HardDrive :size="10" />
+            <div class="flex items-center justify-between border-t border-line/70 pt-2 font-mono text-[12px] tabular-nums">
+              <span class="flex items-center gap-1.5 text-faint" :title="t('nav.disk')">
+                <HardDrive :size="12" />
                 {{ t('nav.disk') }} {{ formatPercent(diskPercent) }}
               </span>
-              <span class="text-faint">
+              <span class="text-muted">
                 {{ t('nav.playersShort', { count: servers.current?.game.playersOnline ?? 0 }) }}
               </span>
             </div>
           </div>
         </div>
 
-        <div class="mt-2 flex items-center justify-between px-0.5 font-mono text-[11px] text-muted">
+        <div class="mt-2.5 flex items-center justify-between px-1 font-mono text-[12px] text-muted">
           <span>v{{ version }} · {{ runtime }}</span>
-          <span class="flex items-center gap-1">
-            <Server :size="10" />
+          <span class="flex items-center gap-1.5">
+            <Server :size="12" />
             {{ servers.items.length }}
           </span>
         </div>

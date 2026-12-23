@@ -90,6 +90,15 @@ const diskPercent = computed(() =>
 );
 const backupDiskGb = computed(() => dashboard.backupsTotalSize / 1024 ** 3);
 
+const conditionRail = computed(() => {
+  if (!server.value) return 'bg-linehi';
+  if (['starting', 'stopping', 'restarting'].includes(server.value.status)) return 'bg-rust';
+  if (server.value.status === 'error' || server.value.health === 'unhealthy') return 'bg-blood';
+  if (server.value.health === 'degraded') return 'bg-amber';
+  if (server.value.status === 'stopped') return 'bg-linehi';
+  return 'bg-blood';
+});
+
 const feed = computed(() => events.activity.slice(0, 8));
 const recentBackups = computed(() => dashboard.recentBackups.slice(0, 4));
 const alerts = computed(() => dashboard.data?.alerts ?? []);
@@ -184,19 +193,19 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
   <div>
     <PageHeader :title="server?.name ?? t('common.server')">
       <template #actions>
-        <span class="mr-1 hidden font-mono text-[11px] tracking-[0.06em] text-faint sm:inline">
+        <span class="mr-1 hidden font-mono text-[12px] tracking-[0.03em] text-faint md:inline">
           {{ t('dashboard.synced', { time: lastUpdated() }) }}
         </span>
         <Button variant="ghost" size="sm" :loading="dashboard.refreshing" @click="refresh">
-          <template #icon><RefreshCw :size="13" /></template>
+          <template #icon><RefreshCw :size="15" /></template>
           {{ t('dashboard.refresh') }}
         </Button>
         <Button variant="secondary" size="sm" @click="router.push(`/servers/${serverId}/console`)">
-          <template #icon><Terminal :size="13" /></template>
+          <template #icon><Terminal :size="15" /></template>
           {{ t('dashboard.console') }}
         </Button>
         <Button variant="primary" size="sm" @click="goNewBackup">
-          <template #icon><Archive :size="13" /></template>
+          <template #icon><Archive :size="15" /></template>
           {{ t('dashboard.newBackup') }}
         </Button>
       </template>
@@ -204,68 +213,70 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
 
     <div
       v-if="dashboard.error"
-      class="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-md border border-red/30 bg-red/[0.06] px-4 py-3"
+      class="incident-band relative mb-5 flex animate-incident-in flex-wrap items-start justify-between gap-3 py-3 pl-5 pr-4"
       role="alert"
     >
-      <div class="flex items-start gap-2.5">
-        <AlertTriangle :size="15" class="mt-0.5 shrink-0 text-red-hi" />
+      <span class="control-rail control-rail-blood" aria-hidden="true" />
+      <div class="flex items-start gap-3">
+        <AlertTriangle :size="18" class="mt-0.5 shrink-0 text-blood-hi" />
         <div>
-          <p class="text-[12px] font-medium text-ink">{{ t('dashboard.refreshFailedTitle') }}</p>
-          <p class="mt-0.5 text-[11px] text-muted">{{ dashboard.error }}</p>
+          <p class="text-[14px] font-semibold text-ink">{{ t('dashboard.refreshFailedTitle') }}</p>
+          <p class="mt-0.5 text-[13px] text-muted">{{ dashboard.error }}</p>
         </div>
       </div>
       <Button variant="ghost" size="sm" @click="refresh">{{ t('common.tryAgain') }}</Button>
     </div>
 
     <!-- Summary -->
-    <section class="mb-5 rounded-lg border border-line bg-panel p-4 shadow-card">
-      <div class="grid gap-5 lg:grid-cols-[1.45fr_1fr] lg:items-center">
+    <section class="operational-header mb-6 p-5 pl-6 sm:p-6 sm:pl-7">
+      <span class="control-rail hidden animate-rail-draw sm:block" :class="conditionRail" aria-hidden="true" />
+      <div class="grid gap-6 lg:grid-cols-[1.45fr_1fr] lg:items-center">
         <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2.5">
             <StatusPill v-if="server" :status="server.status" :pulse="server.status === 'running'" />
             <StatusPill v-if="server" :status="server.health" />
             <Badge v-if="server?.runtime === 'mock'" tone="cyan">{{ t('dashboard.mockRuntime') }}</Badge>
-            <span v-if="server" class="font-mono text-[11px] text-faint">
+            <span v-if="server" class="font-mono text-[13px] text-faint">
               {{ server.game.publicName }} · {{ server.game.mapName }} · {{ server.game.version }}
             </span>
           </div>
 
-          <div class="mt-4 grid max-w-2xl grid-cols-2 gap-x-5 gap-y-3 border-t border-line pt-4 sm:grid-cols-4">
+          <div class="mt-5 grid max-w-2xl grid-cols-2 gap-x-6 gap-y-4 border-t border-line/80 pt-5 sm:grid-cols-4">
             <div>
-              <p class="font-mono text-[11px] tracking-[0.08em] text-faint">{{ t('dashboard.uptime') }}</p>
-              <p class="mt-1 flex items-center gap-1.5 font-mono text-[12px] text-ink">
-                <Clock :size="10" class="text-faint" />
+              <p class="font-mono text-[12px] tracking-[0.03em] text-faint">{{ t('dashboard.uptime') }}</p>
+              <p class="mt-1.5 flex items-center gap-2 font-mono text-[14px] text-ink">
+                <Clock :size="13" class="text-blood-hi" />
                 {{ stats ? formatUptime(stats.uptimeSec) : '—' }}
               </p>
             </div>
             <div>
-              <p class="font-mono text-[11px] tracking-[0.08em] text-faint">{{ t('dashboard.survivors') }}</p>
-              <p class="mt-1 flex items-center gap-1.5 font-mono text-[12px] text-ink">
-                <Users :size="10" class="text-faint" />
+              <p class="font-mono text-[12px] tracking-[0.03em] text-faint">{{ t('dashboard.survivors') }}</p>
+              <p class="mt-1.5 flex items-center gap-2 font-mono text-[14px] text-ink">
+                <Users :size="13" class="text-blood-hi" />
                 {{ server?.game.playersOnline ?? 0 }}
                 <span class="text-faint">/ {{ server?.game.maxPlayers ?? 0 }}</span>
               </p>
             </div>
             <div>
-              <p class="font-mono text-[11px] tracking-[0.08em] text-faint">{{ t('dashboard.rcon') }}</p>
-              <p class="mt-1 flex items-center gap-1.5 font-mono text-[12px]" :class="rconCheck?.status === 'pass' ? 'text-lime' : 'text-muted'">
-                <Zap :size="10" />
+              <p class="font-mono text-[12px] tracking-[0.03em] text-faint">{{ t('dashboard.rcon') }}</p>
+              <p class="mt-1.5 flex items-center gap-2 font-mono text-[14px]" :class="rconCheck?.status === 'pass' ? 'text-lime' : 'text-muted'">
+                <Zap :size="13" />
                 {{ rconCheck?.latencyMs ? `${rconCheck.latencyMs} ms` : rconCheck?.status === 'pass' ? t('dashboard.rconReady') : t('dashboard.rconOffline') }}
               </p>
             </div>
             <div>
-              <p class="font-mono text-[11px] tracking-[0.08em] text-faint">{{ t('dashboard.worldSave') }}</p>
-              <p class="mt-1 flex items-center gap-1.5 font-mono text-[12px] text-ink">
-                <Save :size="10" class="text-faint" />
+              <p class="font-mono text-[12px] tracking-[0.03em] text-faint">{{ t('dashboard.worldSave') }}</p>
+              <p class="mt-1.5 flex items-center gap-2 font-mono text-[14px] text-ink">
+                <Save :size="13" class="text-blood-hi" />
                 {{ saveCheck?.status === 'pass' ? t('dashboard.saveHealthy') : t('dashboard.saveUnknown') }}
               </p>
             </div>
           </div>
         </div>
 
-        <div class="lg:pl-5 lg:border-l lg:border-line">
-          <div class="rounded-md border border-line bg-inset/40 p-3">
-            <div class="grid grid-cols-2 gap-2">
+        <div class="lg:border-l lg:border-line/80 lg:pl-6">
+          <div class="rounded-lg border border-line bg-inset/70 p-3.5">
+            <div class="grid grid-cols-2 gap-2.5">
               <Button
                 :variant="server?.status === 'stopped' || server?.status === 'error' ? 'primary' : 'secondary'"
                 size="sm"
@@ -273,7 +284,7 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
                 :loading="servers.actionLoading === 'start'"
                 @click="act('start')"
               >
-                <template #icon><Play :size="12" /></template>
+                <template #icon><Play :size="14" /></template>
                 {{ t('dashboard.start') }}
               </Button>
               <Button
@@ -283,7 +294,7 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
                 :loading="servers.actionLoading === 'stop'"
                 @click="act('stop')"
               >
-                <template #icon><Square :size="11" /></template>
+                <template #icon><Square :size="13" /></template>
                 {{ t('dashboard.stop') }}
               </Button>
               <Button
@@ -293,7 +304,7 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
                 :loading="servers.actionLoading === 'restart'"
                 @click="act('restart')"
               >
-                <template #icon><RotateCw :size="12" /></template>
+                <template #icon><RotateCw :size="14" /></template>
                 {{ t('dashboard.restart') }}
               </Button>
               <Button
@@ -303,12 +314,12 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
                 :loading="servers.actionLoading === 'save'"
                 @click="act('save')"
               >
-                <template #icon><Save :size="12" /></template>
+                <template #icon><Save :size="14" /></template>
                 {{ t('dashboard.save') }}
               </Button>
             </div>
-            <p v-if="transitioning" class="mt-2 flex items-center gap-1.5 font-mono text-[11px] tracking-wide text-amber">
-              <span class="h-1 w-1 animate-pulse rounded-full bg-amber" />
+            <p v-if="transitioning" class="mt-3 flex items-center gap-2 font-mono text-[12px] tracking-wide text-amber">
+              <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-amber" />
               {{ t('dashboard.working') }}
             </p>
           </div>
@@ -317,7 +328,7 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
     </section>
 
     <!-- Stat row -->
-    <div class="stagger-grid mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
+    <div class="stagger-grid mb-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
       <StatCard
         :label="t('dashboard.playersOnline')"
         :value="stats?.playersOnline ?? server?.game.playersOnline ?? 0"
@@ -360,47 +371,47 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
       />
     </div>
 
-    <div class="grid gap-5 lg:grid-cols-[1.55fr_1fr]">
-      <div class="min-w-0 space-y-5">
+    <div class="grid gap-6 lg:grid-cols-[1.55fr_1fr]">
+      <div class="min-w-0 space-y-6">
         <!-- Health -->
         <Panel :title="t('dashboard.healthChecklist')" :eyebrow="t('dashboard.runtimeProbes')" :icon="ShieldCheck">
           <template #actions>
-            <span class="font-mono text-[11px] tracking-[0.06em] text-faint">
+            <span class="font-mono text-[12px] tracking-[0.06em] text-faint">
               {{ t('dashboard.passCount', { passed: healthChecks.filter((check) => check.status === 'pass').length, total: healthChecks.length }) }}
             </span>
           </template>
           <div v-if="servers.detailLoading && !healthChecks.length" class="grid gap-x-6 gap-y-2 sm:grid-cols-2">
             <Skeleton v-for="n in 6" :key="n" class="h-11" />
           </div>
-          <div v-else-if="!healthChecks.length" class="py-4 text-center text-[12px] text-faint">
+          <div v-else-if="!healthChecks.length" class="py-4 text-center text-[13px] text-faint">
             {{ t('dashboard.healthWarming') }}
           </div>
           <div v-else class="grid gap-x-6 gap-y-1 sm:grid-cols-2">
             <div
               v-for="check in healthChecks"
               :key="check.key"
-              class="flex items-start gap-2.5 border-b border-line/40 py-2.5 last:border-0"
+              class="flex items-start gap-3 border-b border-line/50 py-3 last:border-0"
             >
               <span
-                class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border"
+                class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border"
                 :class="{
-                  'border-lime/25 bg-lime/[0.07] text-lime': check.status === 'pass',
-                  'border-amber/25 bg-amber/[0.07] text-amber': check.status === 'warn',
-                  'border-red/25 bg-red/[0.07] text-red-hi': check.status === 'fail',
+                  'border-lime/30 bg-lime/10 text-lime': check.status === 'pass',
+                  'border-amber/30 bg-amber/10 text-amber': check.status === 'warn',
+                  'border-blood/45 bg-blood/15 text-blood-hi': check.status === 'fail',
                   'border-line bg-elev text-faint': check.status === 'unknown',
                 }"
               >
-                <Check v-if="check.status === 'pass'" :size="10" :stroke-width="2.5" />
-                <AlertTriangle v-else-if="check.status === 'warn'" :size="10" />
-                <XCircle v-else-if="check.status === 'fail'" :size="10" />
-                <Info v-else :size="10" />
+                <Check v-if="check.status === 'pass'" :size="14" :stroke-width="2.4" />
+                <AlertTriangle v-else-if="check.status === 'warn'" :size="14" />
+                <XCircle v-else-if="check.status === 'fail'" :size="14" />
+                <Info v-else :size="14" />
               </span>
               <div class="min-w-0 flex-1">
                 <div class="flex items-baseline justify-between gap-2">
-                  <p class="text-[12px] font-medium text-ink">{{ healthCheckLabel(check) }}</p>
-                  <span v-if="check.latencyMs" class="font-mono text-[11px] text-faint">{{ check.latencyMs }} ms</span>
+                  <p class="text-[14px] font-medium text-ink">{{ healthCheckLabel(check) }}</p>
+                  <span v-if="check.latencyMs" class="font-mono text-[12px] text-faint">{{ check.latencyMs }} ms</span>
                 </div>
-                <p class="mt-0.5 text-[11px] leading-relaxed text-faint">{{ healthCheckMessage(check) }}</p>
+                <p class="mt-1 text-[13px] leading-relaxed text-muted">{{ healthCheckMessage(check) }}</p>
               </div>
             </div>
           </div>
@@ -410,19 +421,20 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
         <Panel :title="t('dashboard.liveActivity')" :eyebrow="t('dashboard.eventStream')" :icon="Activity">
           <template #actions>
             <span
-              class="flex items-center gap-1.5 font-mono text-[11px] tracking-[0.08em]"
+              class="flex items-center gap-2 font-mono text-[12px] tracking-[0.03em]"
               :class="events.status === 'connected' ? 'text-lime' : 'text-amber'"
             >
-              <span class="relative flex h-1.5 w-1.5">
+              <span class="relative flex h-2 w-2">
                 <span
                   v-if="events.status === 'connected'"
                   class="absolute inset-0 animate-pulse-ring rounded-full bg-lime"
                 />
                 <span
-                  class="relative h-1.5 w-1.5 rounded-full"
+                  class="relative h-2 w-2 rounded-full"
                   :class="events.status === 'connected' ? 'bg-lime' : 'bg-amber'"
                 />
               </span>
+              <span v-if="events.status === 'connected'" :key="events.lastEventAt ?? 'live'" class="heartbeat-mark hidden sm:inline-block" aria-hidden="true" />
               {{ events.status === 'connected' ? t('dashboard.streaming') : t(`status.${events.status}` as never) }}
             </span>
           </template>
@@ -438,32 +450,33 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
             <li
               v-for="(entry, index) in feed"
               :key="entry.id"
-              class="relative flex gap-3 pb-3.5 last:pb-0"
+              class="relative flex gap-3.5 pb-4 last:pb-0"
             >
-              <div class="relative flex w-5 shrink-0 justify-center">
+              <div class="relative flex w-7 shrink-0 justify-center">
                 <span
                   v-if="index < feed.length - 1"
-                  class="absolute bottom-[-8px] top-6 w-px bg-line"
+                  class="absolute bottom-[-12px] top-8 w-[2px] bg-blood/30"
                   aria-hidden="true"
                 />
                 <span
-                  class="relative z-[1] mt-0.5 flex h-5 w-5 items-center justify-center rounded-full border bg-panel"
+                  class="relative z-[1] mt-0.5 flex h-7 w-7 items-center justify-center rounded-full border bg-panel"
                   :class="{
-                    'border-lime/25 text-lime': entry.severity === 'info' && entry.kind === 'backup',
-                    'border-cyan/25 text-cyan': entry.severity === 'info' && entry.kind !== 'backup',
-                    'border-amber/25 text-amber': entry.severity === 'warning',
-                    'border-red/25 text-red-hi': entry.severity === 'critical',
+                    'border-lime/35 bg-lime/10 text-lime': entry.severity === 'info' && entry.kind === 'backup',
+                    'border-orange/40 bg-orange/10 text-orange-hi': entry.severity === 'info' && entry.kind === 'audit',
+                    'border-cyan/35 bg-cyan/10 text-cyan': entry.severity === 'info' && entry.kind !== 'backup' && entry.kind !== 'audit',
+                    'border-amber/40 bg-amber/10 text-amber': entry.severity === 'warning',
+                    'border-blood/60 bg-blood/15 text-blood-hi': entry.severity === 'critical',
                   }"
                 >
-                  <component :is="activityIcon[entry.kind]" :size="9" />
+                  <component :is="activityIcon[entry.kind]" :size="13" />
                 </span>
               </div>
-              <div class="min-w-0 flex-1">
+              <div class="min-w-0 flex-1 pt-0.5">
                 <div class="flex items-baseline justify-between gap-3">
-                  <p class="truncate text-[12px] font-medium text-ink">{{ entry.title }}</p>
-                  <span class="shrink-0 font-mono text-[11px] text-faint">{{ formatRelative(entry.ts) }}</span>
+                  <p class="truncate text-[14px] font-medium text-ink">{{ entry.title }}</p>
+                  <span class="shrink-0 font-mono text-[12px] text-faint">{{ formatRelative(entry.ts) }}</span>
                 </div>
-                <p class="mt-0.5 truncate text-[11px] text-muted">{{ entry.detail }}</p>
+                <p class="mt-0.5 truncate text-[13px] text-muted">{{ entry.detail }}</p>
               </div>
             </li>
           </ol>
@@ -471,9 +484,9 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
 
         <!-- Server cards -->
         <div>
-          <div class="mb-2.5 flex items-end justify-between">
-            <h2 class="text-[14px] font-semibold text-ink">{{ t('dashboard.serversUnderManagement') }}</h2>
-            <span class="font-mono text-[11px] tracking-[0.06em] text-faint">
+          <div class="mb-3 flex items-end justify-between">
+            <h2 class="section-heading">{{ t('dashboard.serversUnderManagement') }}</h2>
+            <span class="font-mono text-[12px] tracking-[0.06em] text-faint">
               {{ t('dashboard.runningCount', { count: serverCards.filter((item) => item.status === 'running').length }) }}
             </span>
           </div>
@@ -485,13 +498,13 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
               v-for="card in serverCards"
               :key="card.id"
               type="button"
-              class="group relative overflow-hidden rounded-lg border bg-panel p-4 text-left shadow-card transition-colors hover:border-linehi"
-              :class="card.id === serverId ? 'border-orange/30' : 'border-line'"
+              class="group relative overflow-hidden rounded-lg border bg-panel p-5 text-left shadow-card transition-colors hover:border-linehi"
+              :class="card.id === serverId ? 'border-blood/45' : 'border-line'"
               @click="openServer(card)"
             >
               <span
                 v-if="card.id === serverId"
-                class="absolute inset-y-0 left-0 w-[2px] bg-orange"
+                class="absolute inset-y-0 left-0 w-[3px] bg-blood"
                 aria-hidden="true"
               />
               <div class="flex items-start justify-between gap-3">
@@ -501,9 +514,9 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
                       class="h-1.5 w-1.5 rounded-full"
                       :class="card.status === 'running' ? 'bg-lime' : card.status === 'error' ? 'bg-red' : 'bg-faint'"
                     />
-                    <p class="truncate text-[13px] font-medium text-ink">{{ card.name }}</p>
+                    <p class="truncate text-[15px] font-semibold text-ink">{{ card.name }}</p>
                   </div>
-                  <p class="mt-1 truncate font-mono text-[11px] tracking-wide text-faint">
+                  <p class="mt-1.5 truncate font-mono text-[13px] tracking-wide text-faint">
                     {{ card.game.mapName }} · {{ card.game.playersOnline }}/{{ card.game.maxPlayers }}
                   </p>
                 </div>
@@ -511,7 +524,7 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
               </div>
               <div class="mt-4 grid grid-cols-2 gap-3">
                 <div>
-                  <div class="flex justify-between font-mono text-[11px] tracking-[0.06em] text-faint">
+                  <div class="flex justify-between font-mono text-[12px] tracking-[0.06em] text-faint">
                     <span>{{ t('dashboard.cpu') }}</span><span>{{ formatPercent(card.stats.cpuPercent) }}</span>
                   </div>
                   <div class="mt-1 h-1 rounded-full bg-inset">
@@ -519,7 +532,7 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
                   </div>
                 </div>
                 <div>
-                  <div class="flex justify-between font-mono text-[11px] tracking-[0.06em] text-faint">
+                  <div class="flex justify-between font-mono text-[12px] tracking-[0.06em] text-faint">
                     <span>{{ t('dashboard.ram') }}</span>
                     <span>{{ (card.stats.memoryUsedMb / 1024).toFixed(1) }} {{ t('units.gb') }}</span>
                   </div>
@@ -529,12 +542,12 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
                 </div>
               </div>
               <div class="mt-3 flex items-center justify-between border-t border-line/60 pt-2.5">
-                <span class="font-mono text-[11px] tracking-[0.06em] text-faint">
+                <span class="font-mono text-[12px] tracking-[0.06em] text-faint">
                   {{ card.game.version }} · {{ card.resources.cpuCores }} CPU / {{ card.resources.memoryMb / 1024 }} {{ t('units.gb') }}
                 </span>
-                <span class="flex items-center gap-1 text-[11px] font-medium text-muted transition-colors group-hover:text-orange">
+                <span class="flex items-center gap-1.5 text-[13px] font-medium text-muted transition-colors group-hover:text-blood-hi">
                   {{ card.id === serverId ? t('dashboard.current') : t('dashboard.open') }}
-                  <ArrowRight :size="11" class="transition-transform group-hover:translate-x-0.5" />
+                  <ArrowRight :size="14" class="transition-transform group-hover:translate-x-0.5" />
                 </span>
               </div>
             </button>
@@ -542,30 +555,31 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
         </div>
       </div>
 
-      <div class="min-w-0 space-y-5">
+      <div class="min-w-0 space-y-6">
         <!-- Storage -->
         <Panel :title="t('dashboard.storage')" :eyebrow="t('dashboard.hostVolume')" :icon="HardDrive">
           <div class="space-y-4">
             <div>
               <div class="mb-1.5 flex items-baseline justify-between">
-                <span class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('dashboard.worldData') }}</span>
-                <span class="font-mono text-[11px] text-ink">
+                <span class="font-mono text-[12px] tracking-[0.06em] text-faint">{{ t('dashboard.worldData') }}</span>
+                <span class="font-mono text-[12px] text-ink">
                   {{ stats ? stats.diskUsedGb.toFixed(1) : '—' }}
                   <span class="text-faint">/ {{ stats?.diskLimitGb ?? server?.resources.diskGb ?? 0 }} {{ t('units.gb') }}</span>
                 </span>
               </div>
-              <div class="h-2 overflow-hidden rounded-sm bg-inset">
+              <div class="h-2.5 overflow-hidden rounded-full bg-inset">
                 <div
-                  class="h-full rounded-sm bg-orange transition-all duration-700"
+                  class="h-full rounded-full transition-all duration-700"
+                  :class="diskPercent >= 90 ? 'bg-blood' : diskPercent >= 80 ? 'bg-amber' : 'bg-orange'"
                   :style="{ width: `${Math.max(2, diskPercent)}%` }"
                 />
               </div>
-              <p class="mt-1 text-right font-mono text-[11px] text-faint">{{ t('dashboard.used', { percent: formatPercent(diskPercent) }) }}</p>
+              <p class="mt-1.5 text-right font-mono text-[12px] text-faint">{{ t('dashboard.used', { percent: formatPercent(diskPercent) }) }}</p>
             </div>
             <div>
               <div class="mb-1.5 flex items-baseline justify-between">
-                <span class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('dashboard.backups') }}</span>
-                <span class="font-mono text-[11px] text-ink">{{ formatBytes(dashboard.backupsTotalSize) }}</span>
+                <span class="font-mono text-[12px] tracking-[0.06em] text-faint">{{ t('dashboard.backups') }}</span>
+                <span class="font-mono text-[12px] text-ink">{{ formatBytes(dashboard.backupsTotalSize) }}</span>
               </div>
               <div class="h-2 overflow-hidden rounded-sm bg-inset">
                 <div
@@ -573,21 +587,21 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
                   :style="{ width: `${Math.min(100, Math.max(3, (backupDiskGb / Math.max(1, stats?.diskLimitGb ?? 100)) * 100))}%` }"
                 />
               </div>
-              <p class="mt-1 flex justify-between font-mono text-[11px] text-faint">
+              <p class="mt-1 flex justify-between font-mono text-[12px] text-faint">
                 <span>{{ t('dashboard.completedArchives', { count: completedBackups.length }) }}</span>
                 <span>{{ t('dashboard.retentionShort', { days: dashboard.backupRetention?.days ?? server?.autoBackup.retentionDays ?? 0 }) }}</span>
               </p>
             </div>
             <div class="grid grid-cols-2 gap-2 border-t border-line/60 pt-3">
               <div class="rounded border border-line bg-elev px-2.5 py-2">
-                <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('dashboard.volumeFree') }}</p>
-                <p class="mt-1 font-mono text-[12px] text-ink">
+                <p class="font-mono text-[12px] tracking-[0.06em] text-faint">{{ t('dashboard.volumeFree') }}</p>
+                <p class="mt-1 font-mono text-[13px] text-ink">
                   {{ stats ? Math.max(0, stats.diskLimitGb - stats.diskUsedGb).toFixed(1) : '—' }} {{ t('units.gb') }}
                 </p>
               </div>
               <div class="rounded border border-line bg-elev px-2.5 py-2">
-                <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('dashboard.compression') }}</p>
-                <p class="mt-1 font-mono text-[12px] text-ink">{{ server?.autoBackup.compression ?? 'zstd' }}</p>
+                <p class="font-mono text-[12px] tracking-[0.06em] text-faint">{{ t('dashboard.compression') }}</p>
+                <p class="mt-1 font-mono text-[13px] text-ink">{{ server?.autoBackup.compression ?? 'zstd' }}</p>
               </div>
             </div>
           </div>
@@ -598,7 +612,7 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
           <template #actions>
             <RouterLink
               :to="`/servers/${serverId}/backups`"
-              class="font-mono text-[11px] tracking-[0.06em] text-orange transition-colors hover:text-orange-hi"
+              class="font-mono text-[12px] tracking-[0.06em] text-orange transition-colors hover:text-orange-hi"
             >
               {{ t('common.viewAll') }}
             </RouterLink>
@@ -607,16 +621,16 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
             <EmptyState compact :title="t('dashboard.noArchivesTitle')" :description="t('dashboard.noArchivesDescription')" :icon="Archive" />
           </div>
           <ul v-else class="divide-y divide-line/50">
-            <li v-for="backup in recentBackups" :key="backup.id" class="flex items-center gap-2.5 py-2.5 first:pt-0 last:pb-0">
+            <li v-for="backup in recentBackups" :key="backup.id" class="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
               <span
-                class="flex h-6 w-6 shrink-0 items-center justify-center rounded border"
-                :class="backup.status === 'completed' ? 'border-lime/20 bg-lime/[0.06] text-lime' : backup.status === 'failed' ? 'border-red/20 bg-red/[0.06] text-red-hi' : 'border-amber/20 bg-amber/[0.06] text-amber'"
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border"
+                :class="backup.status === 'completed' ? 'border-lime/25 bg-lime/[0.08] text-lime' : backup.status === 'failed' ? 'border-blood/45 bg-blood/10 text-blood-hi' : 'border-amber/25 bg-amber/[0.08] text-amber'"
               >
-                <Archive :size="11" />
+                <Archive :size="14" />
               </span>
               <div class="min-w-0 flex-1">
-                <p class="truncate text-[11px] font-medium text-ink">{{ backup.label }}</p>
-                <p class="mt-0.5 font-mono text-[11px] text-faint">
+                <p class="truncate text-[14px] font-medium text-ink">{{ backup.label }}</p>
+                <p class="mt-0.5 font-mono text-[12px] text-faint">
                   {{ formatBytes(backup.sizeBytes) }} · {{ formatRelative(backup.createdAt) }}
                 </p>
               </div>
@@ -630,27 +644,33 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
           <template #actions>
             <Badge :tone="alerts.length ? 'amber' : 'lime'">{{ t('dashboard.openAlerts', { count: alerts.length }) }}</Badge>
           </template>
-          <div v-if="!alerts.length" class="py-3 text-center text-[11px] text-faint">
+          <div v-if="!alerts.length" class="py-4 text-center text-[13px] text-muted">
             {{ t('dashboard.noAlerts') }}
           </div>
           <ul v-else class="space-y-2.5">
             <li
               v-for="alert in alerts"
               :key="alert.id"
-              class="rounded border px-3 py-2.5"
+              class="relative overflow-hidden rounded-md border py-3 pl-4 pr-3.5"
               :class="{
-                'border-amber/20 bg-amber/[0.04]': alert.severity === 'warning',
-                'border-red/20 bg-red/[0.04]': alert.severity === 'critical',
+                'border-amber/35 bg-amber/[0.06]': alert.severity === 'warning',
+                'border-blood/50 bg-blood-deep/40': alert.severity === 'critical',
                 'border-line bg-elev/60': alert.severity === 'info',
               }"
             >
-              <div class="flex items-start gap-2">
-                <AlertTriangle v-if="alert.severity !== 'info'" :size="12" class="mt-0.5 shrink-0" :class="alert.severity === 'critical' ? 'text-red-hi' : 'text-amber'" />
-                <Info v-else :size="12" class="mt-0.5 shrink-0 text-cyan" />
+              <span
+                v-if="alert.severity !== 'info'"
+                class="absolute inset-y-0 left-0 w-[3px]"
+                :class="alert.severity === 'critical' ? 'bg-blood' : 'bg-amber'"
+                aria-hidden="true"
+              />
+              <div class="flex items-start gap-2.5">
+                <AlertTriangle v-if="alert.severity !== 'info'" :size="15" class="mt-0.5 shrink-0" :class="alert.severity === 'critical' ? 'text-blood-hi' : 'text-amber'" />
+                <Info v-else :size="15" class="mt-0.5 shrink-0 text-cyan" />
                 <div class="min-w-0">
-                  <p class="text-[11px] font-medium text-ink">{{ alert.title }}</p>
-                  <p class="mt-0.5 text-[11px] leading-relaxed text-muted">{{ alert.message }}</p>
-                  <p class="mt-1 font-mono text-[11px] tracking-[0.06em] text-faint">{{ formatRelative(alert.ts) }}</p>
+                  <p class="text-[14px] font-medium text-ink">{{ alert.title }}</p>
+                  <p class="mt-1 text-[13px] leading-relaxed text-muted">{{ alert.message }}</p>
+                  <p class="mt-1.5 font-mono text-[12px] tracking-[0.03em] text-faint">{{ formatRelative(alert.ts) }}</p>
                 </div>
               </div>
             </li>

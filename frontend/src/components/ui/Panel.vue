@@ -23,21 +23,21 @@ withDefaults(
   >
     <header
       v-if="title || eyebrow || $slots.actions"
-      class="flex flex-wrap items-start justify-between gap-3 border-b border-line/70"
-      :class="padded ? 'px-4 py-3' : 'px-3 py-2.5'"
+      class="flex flex-wrap items-start justify-between gap-3 border-b border-line/80 bg-panel2/25"
+      :class="padded ? 'px-5 py-4' : 'px-4 py-3'"
     >
-      <div class="flex min-w-0 items-start gap-2.5">
+      <div class="flex min-w-0 items-start gap-3">
         <div
           v-if="icon"
-          class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center text-faint"
+          class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-blood/25 bg-blood/[0.08] text-blood-hi"
         >
-          <component :is="icon" :size="14" :stroke-width="1.8" />
+          <component :is="icon" :size="16" :stroke-width="1.8" />
         </div>
         <div class="min-w-0">
-          <h2 v-if="title" class="truncate text-[14px] font-semibold leading-5 tracking-[-0.005em] text-ink">
+          <h2 v-if="title" class="truncate card-title">
             {{ title }}
           </h2>
-          <p v-if="description" class="mt-0.5 text-[12px] leading-relaxed text-muted">
+          <p v-if="description" class="mt-1 text-[13px] leading-relaxed text-muted">
             {{ description }}
           </p>
         </div>
@@ -48,12 +48,12 @@ withDefaults(
     </header>
     <div
       v-if="!flush"
-      :class="[padded ? 'p-4' : '', bodyClass]"
+      :class="[padded ? 'p-5' : '', bodyClass]"
     >
       <slot />
     </div>
     <slot v-else />
-    <footer v-if="$slots.footer" class="border-t border-line/70 px-4 py-3">
+    <footer v-if="$slots.footer" class="border-t border-line/70 px-5 py-3.5">
       <slot name="footer" />
     </footer>
   </section>

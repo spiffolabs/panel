@@ -16,10 +16,10 @@ withDefaults(
   <Tooltip :content="content" :side="side" :delay="false">
     <button
       type="button"
-      class="relative inline-flex h-6 w-6 items-center justify-center rounded text-faint after:absolute after:-inset-2 after:content-[''] transition-colors hover:bg-panel2 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
+      class="relative inline-flex h-7 w-7 items-center justify-center rounded text-faint after:absolute after:-inset-1.5 after:content-[''] transition-colors hover:bg-panel2 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange"
       :aria-label="label"
     >
-      <Info :size="13" :stroke-width="1.8" aria-hidden="true" />
+      <Info :size="14" :stroke-width="1.8" aria-hidden="true" />
     </button>
   </Tooltip>
 </template>

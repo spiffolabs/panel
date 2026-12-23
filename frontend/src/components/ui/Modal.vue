@@ -127,12 +127,12 @@ onBeforeUnmount(() => {
           :class="widths[size]"
           @click.stop
         >
-          <header class="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+          <header class="flex items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6 sm:py-5">
             <div class="min-w-0">
-              <h2 :id="titleId" class="text-[15px] font-semibold tracking-[-0.01em] text-ink">
+              <h2 :id="titleId" class="text-[18px] font-semibold leading-snug tracking-[-0.01em] text-ink">
                 {{ title }}
               </h2>
-              <p v-if="description" class="mt-1 text-[13px] leading-relaxed text-muted">
+              <p v-if="description" class="mt-1.5 text-[14px] leading-relaxed text-muted">
                 {{ description }}
               </p>
             </div>
@@ -140,10 +140,10 @@ onBeforeUnmount(() => {
               <X />
             </IconButton>
           </header>
-          <div class="px-5 py-5">
+          <div class="px-5 py-5 sm:px-6 sm:py-6">
             <slot />
           </div>
-          <footer v-if="$slots.footer" class="flex flex-wrap items-center justify-end gap-2 border-t border-line/70 bg-inset/50 px-5 py-3">
+          <footer v-if="$slots.footer" class="flex flex-wrap items-center justify-end gap-2 border-t border-line/70 bg-inset/50 px-5 py-4 sm:px-6">
             <slot name="footer" />
           </footer>
         </div>

@@ -43,6 +43,18 @@ const sse = useEventStream({
 
 const connectionError = computed(() => servers.error);
 
+const conditionStrip = computed(() => {
+  if (events.status === 'offline' || servers.error) return 'bg-blood';
+  const server = servers.current;
+  if (!server) return 'bg-linehi';
+  if (['starting', 'stopping', 'restarting'].includes(server.status) || server.health === 'degraded') {
+    return 'bg-amber';
+  }
+  if (server.status === 'error' || server.health === 'unhealthy') return 'bg-blood';
+  if (server.status === 'stopped') return 'bg-linehi';
+  return 'bg-olive';
+});
+
 watch(
   () => sse.lastEventAt.value,
   (value) => events.setLastEventAt(value),
@@ -203,21 +215,22 @@ onBeforeUnmount(() => {
   <div class="min-h-screen">
     <Sidebar />
 
-    <div class="min-h-screen lg:pl-[216px]">
+    <div class="min-h-screen lg:pl-[240px]">
       <Topbar />
+      <div class="status-strip" :class="conditionStrip" aria-hidden="true" />
 
       <div
         v-if="connectionError"
-        class="border-b border-amber/25 bg-amber/[0.07] px-4 py-2 sm:px-6 lg:px-8"
+        class="border-b border-amber/30 bg-amber/[0.07] px-4 py-2.5 sm:px-6 lg:px-8"
       >
         <div class="mx-auto flex max-w-[1440px] items-center justify-between gap-3">
-          <p class="flex min-w-0 items-center gap-2 text-[12px] text-amber">
-            <AlertTriangle :size="13" class="shrink-0" />
+          <p class="flex min-w-0 items-center gap-2 text-[14px] text-amber">
+            <AlertTriangle :size="15" class="shrink-0" />
             <span class="truncate">{{ connectionError }}</span>
           </p>
           <button
             type="button"
-            class="flex shrink-0 items-center gap-1 font-mono text-[11px] font-medium text-amber transition-colors hover:text-amber-hi"
+            class="flex shrink-0 items-center gap-1.5 font-mono text-[12px] font-medium text-amber transition-colors hover:text-amber-hi"
             @click="retryConnection"
           >
             <RefreshCw :size="11" />
@@ -226,7 +239,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <main class="relative mx-auto w-full max-w-[1440px] px-4 pb-16 pt-4 sm:px-6 sm:pt-5 lg:px-8">
+      <main class="relative mx-auto w-full max-w-[1440px] px-4 pb-16 pt-5 sm:px-6 sm:pt-6 lg:px-8">
         <RouterView v-slot="{ Component, route: currentRoute }">
           <Transition name="page" mode="out-in">
             <component :is="Component" :key="currentRoute.path" />

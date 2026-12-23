@@ -155,7 +155,7 @@ onBeforeUnmount(() => {
       :id="id"
       ref="bubbleRef"
       role="tooltip"
-      class="pointer-events-none fixed z-[120] w-max max-w-[260px] whitespace-pre-line rounded border border-linehi bg-inset px-2.5 py-1.5 text-[11px] leading-relaxed text-ink shadow-lift"
+      class="pointer-events-none fixed z-[120] w-max max-w-[300px] whitespace-pre-line rounded-md border border-linehi bg-panel2 px-3 py-2 text-[13px] leading-relaxed text-ink shadow-lift"
       :style="{
         top: `${position.top}px`,
         left: `${position.left}px`,

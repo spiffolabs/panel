@@ -20,7 +20,7 @@ onMounted(async () => {
   <div class="flex min-h-[60vh] items-center justify-center">
     <div class="flex flex-col items-center gap-3 text-faint">
       <SpiffoMark :size="42" class="animate-pulse" />
-      <p class="font-mono text-[11px] tracking-[0.2em]">{{ t('home.findingServer') }}</p>
+      <p class="font-mono text-[13px] tracking-[0.12em] text-muted">{{ t('home.findingServer') }}</p>
     </div>
   </div>
 </template>

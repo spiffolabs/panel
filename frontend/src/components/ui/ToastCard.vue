@@ -37,14 +37,14 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="pointer-events-auto flex w-full animate-toast-in items-start gap-3 rounded-md border border-linehi border-l-2 bg-panel p-3 shadow-lift"
+    class="pointer-events-auto flex w-full animate-toast-in items-start gap-3 rounded-md border border-linehi border-l-[3px] bg-panel p-4 shadow-lift"
     :class="accents[toast.tone]"
     :role="toast.tone === 'error' ? 'alert' : 'status'"
   >
     <component :is="icons[toast.tone]" :size="15" class="mt-0.5 shrink-0" />
     <div class="min-w-0 flex-1">
-      <p class="text-[12px] font-semibold leading-5 text-ink">{{ toast.title }}</p>
-      <p v-if="toast.message" class="mt-0.5 text-[11px] leading-relaxed text-muted">{{ toast.message }}</p>
+      <p class="text-[13px] font-semibold leading-5 text-ink">{{ toast.title }}</p>
+      <p v-if="toast.message" class="mt-0.5 text-[12px] leading-relaxed text-muted">{{ toast.message }}</p>
     </div>
     <button
       type="button"

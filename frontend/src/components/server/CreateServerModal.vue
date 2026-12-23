@@ -81,9 +81,9 @@ async function createServer() {
         :placeholder="t('createServer.descriptionPlaceholder')"
         :rows="3"
       />
-      <div class="rounded border border-line bg-elev px-3 py-2.5">
-        <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('createServer.createdWith') }}</p>
-        <p class="mt-1 text-[11px] leading-relaxed text-muted">
+      <div class="inset-well px-3.5 py-3">
+        <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('createServer.createdWith') }}</p>
+        <p class="mt-1.5 text-[13px] leading-relaxed text-muted">
           {{ t('createServer.defaults') }}
         </p>
       </div>

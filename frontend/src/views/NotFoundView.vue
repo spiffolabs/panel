@@ -26,26 +26,27 @@ const consolePath = computed(() =>
         <SpiffoMark :size="72" class="absolute" aria-hidden="true" />
       </div>
 
-      <h1 class="mt-2 text-[24px] font-semibold tracking-[-0.02em] text-ink">
+      <span class="section-marker mb-4 block" aria-hidden="true" />
+      <h1 class="mt-2 text-[28px] font-semibold tracking-[-0.02em] text-ink sm:text-[32px]">
         {{ t('notFound.heading') }}
       </h1>
-      <p class="mx-auto mt-2 max-w-sm text-[13px] leading-relaxed text-muted">
+      <p class="mx-auto mt-3 max-w-md text-[15px] leading-relaxed text-muted">
         {{ t('notFound.description') }}
       </p>
 
       <div class="mt-6 flex flex-col items-center justify-center gap-2 sm:flex-row">
         <RouterLink
           :to="dashboardPath"
-          class="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-orange bg-orange px-4 text-[13px] font-medium text-on-accent transition-colors duration-150 hover:bg-orange-hi"
+          class="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-orange bg-[#b64d2b] px-5 text-[14px] font-medium text-on-accent transition-colors duration-150 hover:bg-[#a84422]"
         >
-          <ArrowLeft :size="14" />
+          <ArrowLeft :size="16" />
           {{ t('notFound.returnDashboard') }}
         </RouterLink>
         <RouterLink
           :to="consolePath"
-          class="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-linehi bg-panel2 px-4 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-line/40"
+          class="inline-flex h-11 items-center justify-center gap-2 rounded-md border border-linehi bg-panel2 px-5 text-[14px] font-medium text-ink transition-colors duration-150 hover:bg-line/40"
         >
-          <Terminal :size="14" />
+          <Terminal :size="16" />
           {{ t('notFound.openConsole') }}
         </RouterLink>
       </div>

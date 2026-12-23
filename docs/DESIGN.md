@@ -1,212 +1,214 @@
-# Spiffo Panel — Design System & UX brief
+# Spiffo Panel — Design System & UX Brief
 
 ## Personality
 
 A rugged survival control room built by people who actually run servers.
 Quiet, tactile, high-signal. The interface takes its palette from Project
-Zomboid: dark charcoal, desaturated olive and khaki, dried blood, and a
-restrained rust accent. Never generic "bootstrap admin", never neon rainbow.
-Spiffo is a raccoon: mischievous, resourceful, always rummaging through your
-save files.
+Zomboid: cold graphite, dried blood, rust, olive and khaki. Never generic
+"bootstrap admin", never neon rainbow. Spiffo is a raccoon: mischievous,
+resourceful, always rummaging through your save files.
 
 Voice: short, direct, functional. UI copy is localized in Russian (default) and
 English; Russian is the primary product locale. No lorem ipsum.
 
 ## Palette (CSS variables, Tailwind theme)
 
-The neutral base is cool graphite — deep enough to separate page, cards, inputs
-and menus — while rust, dried blood, olive and khaki carry the Project Zomboid
-identity as accents. Never return to a warm olive background where surfaces
-blend together.
+Cold graphite separates shell, cards, inputs and menus; dried blood is the
+strongest identity and state accent, rust is reserved for primary actions,
+olive for healthy/survival state, khaki for admin/equipment, cyan for live
+network information.
 
 ```
---pz-bg             #0f1414   page graphite / shell
---pz-surface        #171d1d   cards, panels, sidebar
---pz-surface-raised #202727   hover / nested / menus
---pz-surface-inset  #0b1010   inputs, terminal wells, editors
---pz-border         #34403f
---pz-border-strong  #52605d
---pz-text           #f2eee3
---pz-text-muted     #c1c8bf
---pz-text-faint     #9aa59d
---pz-olive          #879e58   selected/neutral accent
---pz-olive-hi       #a8c96f
---pz-rust           #d4673b   primary action / brand
---pz-rust-hi        #f08a56
---pz-success        #a8c96f   healthy / running
---pz-info           #8fc4c1   live / informational
---pz-warning        #e5b85d   warning / pending
---pz-blood          #b94b4b   dried blood: destructive / lethal / critical
---pz-blood-hi       #f27a76   hover, focus and readable danger text
---pz-danger         #b94b4b   semantic alias for blood
---pz-admin          #c7a27b   rare admin/mod indicator
---pz-overlay        rgba(5, 9, 9, 0.82)
---pz-focus          #f08a56
+--pz-bg             #0d1111   page graphite / shell
+--pz-surface        #171b1b   cards, panels, sidebar
+--pz-surface-raised #242a28   hover / nested / menus
+--pz-surface-inset  #080c0c   inputs, terminal wells, editors
+--pz-border         #3b4541
+--pz-border-strong  #69746c
+--pz-text           #f4f0e5
+--pz-text-muted     #c6cbc2
+--pz-text-faint     #a5ada4
+--pz-blood          #812d32   dried blood: identity, active, danger
+--pz-blood-hi       #df706c   readable blood text, icons, hover
+--pz-blood-deep     #4b1d22   blood panels / incident washes
+--pz-blood-wash     rgba(129, 45, 50, 0.14)
+--pz-rust           #c85b35   primary action (“do this”)
+--pz-rust-hi        #ec8050   rust hover / focus
+--pz-olive          #788d4e   healthy / survival state
+--pz-olive-hi       #b2c978
+--pz-khaki          #b99a72   admin, operator, equipment
+--pz-warning        #d8aa54   pending / warning
+--pz-info           #83b5b2   live / network
+--pz-overlay        rgba(4, 7, 7, 0.86)
+--pz-focus          #e47a49
 ```
 
-Compatibility aliases remain mapped in `frontend/src/style.css` and
+Compatibility aliases stay mapped in `frontend/src/style.css` and
 `frontend/tailwind.config.ts`: `orange`/`rust` → rust, `lime`/`success` →
 olive-green, `cyan`/`info` → muted blue-green, `amber`/`warning` → amber,
-`red`/`blood`/`danger` → dried blood, `violet`/`admin` → khaki. Primary rust
-buttons use dark ink `#101515`; danger buttons use `#fff4ee`. `text-faint` is
-only for genuine metadata (timestamps, suffixes), never essential labels or
-errors; hints and secondary copy use `text-muted`.
+`red`/`blood`/`danger` → dried blood, `violet`/`admin`/`khaki` → khaki.
+Primary rust buttons use warm white `#fff7ef`; danger buttons use `#fff4ee`.
+`text-faint` is only for metadata; secondary copy uses `text-muted`.
 
-Semantic rules:
+### Blood usage rules
 
-- Rust is the primary action and brand color.
-- Blood is reserved for lethal/destructive consequences: delete, ban, kick,
-  restore-risk, failed health, critical outage. It is never decoration, routine
-  active navigation, or a competing CTA.
-- Amber is warning/pending; olive-green is healthy; muted blue-green is info/live.
-- Use `--pz-blood` for borders, dots, icons, fills and tinted backgrounds;
-  use `--pz-blood-hi` for readable text and hover/focus.
-- Boundaries and surface lightness carry hierarchy first; shadows are subtle
-  depth only (`0 1px 2px rgba(0,0,0,.28)` cards, `0 16px 40px rgba(0,0,0,.42)`
-  overlays). Never use permanent glow, decorative grid/noise, or glassmorphism.
+Blood occupies roughly 5–8% of visible accent surface on a healthy screen and
+15–20% on incident/restore/danger screens. It must be visible on every
+operational screen without becoming a red soup.
 
-Details: 1px borders, 4px control radius, 6px cards, 8px dialogs/drawers.
-Monospace (`JetBrains Mono Variable`, Cyrillic-capable) for logs, IDs, ports,
-config keys, command input; UI sans (`Inter Variable`, full Cyrillic) for all
-copy and headings; `Space Grotesk Variable` only for the Latin brand wordmark.
-All bundled via `@fontsource-variable/*` so the panel works offline.
+- **Active navigation**: 4px blood rail on the left, `bg-blood/[0.12]` wash,
+  blood-hi icon; label stays primary ink.
+- **Page identity**: 24×3px blood section marker above every page title.
+- **Operational cards**: 4px condition rail (blood healthy/offline, rust while
+  lifecycle pending, amber warning, linehi stopped). Diagnostic panels use a
+  blood-washed icon tile.
+- **Selected states**: tabs, category rows, filters, palette active row, and
+  pagination use blood wash + blood border/rail.
+- **Timeline spine**: activity feed connector is blood-tinted; operator events
+  are rust, healthy events olive, critical events bright blood.
+- **Semantic danger**: stop, ban, kick, remove, restore-risk, failed jobs,
+  validation errors and offline states use blood fills/outlines/deep panels.
+- **Never**: ordinary hover, all icons, decorative background noise, or both
+  the primary CTA and danger action in the same blood fill.
 
-Type scale: page title 24px/650/`-0.02em`, section 16px/650, card title
-14px/600, body 14px/1.5, form labels 13px/500, secondary 12px, technical values
-13px mono tabular-nums, eyebrow/table head 11px, log lines 12px/1.5, badges
-11px. Never use type below 11px for readable content; do not apply `uppercase`
-to localized Russian copy or excessive letter-spacing (>0.08em) to labels.
+Rust = “do this”. Blood = “this is active, damaged, or dangerous”.
+
+## Typography
+
+`Inter Variable` (full Cyrillic) for UI copy, headings, controls and tables;
+`JetBrains Mono Variable` (Cyrillic-capable) for logs, IDs, ports, config keys,
+command input and metrics; `Space Grotesk Variable` only for the Latin brand
+wordmark. All bundled via `@fontsource-variable/*` so the panel works offline.
+
+| Role | Desktop | Mobile | Weight |
+|---|---:|---:|---:|
+| Page title | 30px | 26px | 600, -0.02em |
+| Page description | 15px | 14px | 400 |
+| Section heading | 18px | 17px | 600 |
+| Card / panel title | 15px | 15px | 600 |
+| Body copy | 16px | 15px | 400 |
+| Form label | 14px | 14px | 500 |
+| Form help / metadata | 13px / 12px | 13px / 12px | 400 |
+| Navigation | 14px | 14px | 500 |
+| Table body / head | 14px / 12px | 14px / 12px | 400 / 600 |
+| Technical values | 14px mono | 13px mono | 500 |
+| Console logs | 13px / 1.55 | 13px / 1.55 | 400 |
+| Badges / status pills | 12px | 12px | 600 |
+| Buttons | 14px | 14px | 500 |
+| Inputs | 15px | 16px | 400 |
+
+No readable content below 12px. Reserve 12px for genuine metadata, table heads
+and console timestamps; labels, body and controls stay 13–16px. Do not apply
+`uppercase` to localized Russian copy or excessive letter-spacing (>0.08em) to
+labels.
+
+Utility classes in `style.css`: `.page-title`, `.section-heading`,
+`.card-title`, `.body-copy`, `.label`, `.meta`, `.technical-value`, `.log-copy`,
+`.eyebrow`, `.table-head`, `.section-marker`, `.control-rail*`,
+`.operational-header` / `.operational-header`, `.inset-well`, `.incident-band`,
+`.status-strip`, `.blood-hatch`, `.heartbeat-mark`.
+
+## Structure & surfaces
+
+- 1px borders; 4px compact controls, 8px cards/panels, 10px dialogs/drawers.
+- Condition rails: 4px on summary/runtime/danger cards; incident bands use a
+  left blood rail and `animate-incident-in` (220ms, no shake).
+- Terminal wells (`.inset-well`) for logs, commands, raw config, diagnostics.
+- Hover raises contrast with surface-raised; shadows are subtle depth only
+  (`0 1px 2px` cards, `0 18px 44px` overlays). No glassmorphism or glow loops.
+- Static diagonal blood hatch is limited to hero/identity blocks (login, setup,
+  welcome); never applied as global background noise.
 
 ## Motion
 
-Motion is functional and restrained: short, composited transforms/opacity only,
-no parallax, background loops, bounce, or animation of live metric updates.
-Tokens: `--motion-instant 100ms`, `--motion-fast 140ms`, `--motion-base 180ms`,
-`--motion-panel 220ms`, `--motion-page 260ms`; easings `--ease-standard
-cubic-bezier(0.2,0,0,1)`, `--ease-emphasized cubic-bezier(0.16,1,0.3,1)`,
-`--ease-exit cubic-bezier(0.4,0,1,1)`.
+Composited transforms and opacity only, restrained and operational.
 
-- Page transition: opacity + `translateY(6px)` → 0 over 220ms, leave 100ms.
-- Staggered reveal (`stagger-grid`): opacity + `translateY(6px)` over 180ms,
-  24ms stagger capped at 160ms, only for short summary grids/cards on first load.
-- Sidebar active indicator scales `scaleY(0→1)` over 150ms; active item uses
-  olive tint `olive/15` and rust icon/bar.
-- Mobile drawer/overlay: 220ms emphasized transform, overlay 160ms; modals and
-  command palette 180ms slide/scale `.985→1`; dropdown/tooltip 100–140ms.
-- Button hover 150ms, active `translateY(1px)` + slight brightness; toggles
-  150ms; live status ring pulses once per 2.4s (max 2.2×, opacity ≤0.45);
-  skeleton shimmer 1.8s; live console rows get a 600ms transient background
-  arrival tint (`log-line-live`) without per-row transform.
-- `prefers-reduced-motion: reduce` disables animations/transitions/smooth scroll
-  while keeping focus and state colors.
+Tokens: `--motion-instant 100ms`, `--motion-fast 140ms`, `--motion-base 180ms`,
+`--motion-panel 220ms`, `--motion-page 260ms`, `--motion-incident 320ms`;
+easings `standard cubic-bezier(0.2,0,0,1)`, `emphasized
+cubic-bezier(0.16,1,0.3,1)`, `exit cubic-bezier(0.4,0,1,1)`.
+
+- Page transition: opacity + 6px translate, 220ms enter / 100ms leave.
+- Staggered reveal (`stagger-grid`): 180ms, 24ms stagger capped at 160ms.
+- Sidebar active rail draws `scaleY(0→1)` over 150ms; active wash fades 140ms.
+- Incident bands enter with -5px translate + opacity over 220ms; rails draw
+  320ms; never shake.
+- Heartbeat mark beside live SSE status sweeps a blood highlight on new events
+  (1.2s, no layout shift, capped to one sweep per render).
+- Console: new rows get a 500ms blood/rust arrival tint; no per-row movement.
+- Modal/palette 180ms scale `.985→1`; drawer 220ms from right; dropdown/tooltip
+  100–140ms. Toasts 180ms enter / 120ms exit.
+- `prefers-reduced-motion: reduce` disables animations, transitions, smooth
+  scrolling and heartbeat sweep while preserving focus and state colors.
 
 ## Layout
 
-- Desktop: 216px fixed sidebar (logo, server switcher, flat navigation, compact
-  resource meter + version), 56px topbar (breadcrumb, live dot, command palette,
-  RU/EN switcher, account menu), content max-width 1440px with 16–32px gutters.
-- Mobile `< 1024px`: sidebar becomes a focus-trapped slide-over with an opaque
-  overlay; tables become cards or horizontally scrollable with sticky first
-  column; touch targets are at least 40px.
-- Global command palette (Ctrl/Cmd+K or `/`): navigate pages, start/stop/restart/
-  save, create backup, switch server. Focus-trapped with body scroll lock.
-- Dropdowns, tooltips and popovers are teleported to `body`, measured after
-  mount, flipped to the side with available space, clamped to an 8px viewport
-  margin, scrollable internally, and repositioned on resize/scroll/visual
-  viewport changes. The sidebar server switcher opens start-aligned and never
-  clips long server names off-screen.
-- Toasts bottom-right; destructive actions confirm and state the consequence.
-  Server deletion requires typing the server name.
-- Consistent loading skeletons and empty states with a one-line action.
+- Desktop: 240px fixed sidebar (brand, server switcher, grouped navigation:
+  Operations / World / System, stronger resource panel), 56px topbar, 4px
+  persistent server-condition strip under the topbar, content max-width 1440px
+  with 24–32px gutters.
+- Mobile `< 1024px`: sidebar becomes a `min(320px, 88vw)` slide-over with
+  opaque overlay, 44px navigation rows, focus trap and body scroll lock.
+- Topbar: breadcrumb/title left; live dot, command palette, locale and account
+  menu right. Locale moves into the account menu on mobile; topbar stays clean.
+- Global command palette (`Ctrl/Cmd+K` or `/`): 680px panel, 15px rows, blood
+  active wash, keyboard navigation, focus trap, scroll lock.
+- Modal/drawer/palette/mobile nav share a ref-counted body scroll lock; only the
+  topmost dialog handles Escape and focus restoration.
 
-## Information hierarchy
+## UX workflows
 
-- Every screen has one title, an optional one-line context sentence and one
-  primary action. Marketing hero blocks, eyebrow labels and repeated explainers
-  are removed; stable explanations live in contextual `Tooltip`/`InfoHint`.
-- All displayed strings go through `vue-i18n` (`frontend/src/i18n/en.ts` and
-  `ru.ts`). Russian is the default locale (`spiffo.locale` in localStorage);
-  English is a first-class fallback. Backend/raw content (logs, mod names, config
-  keys) stays untranslated; known backend error codes and health messages are
-  localized in the frontend.
-- Tooltip contract: teleported fixed bubble, 400ms hover delay, immediate on
-  keyboard focus, click-toggle on touch, Escape/outside click closes, 8px
-  viewport clamp and flip, `aria-describedby` only while open. Essential
-  instructions/errors are never tooltip-only.
-
-## Core visual components
-
-`InfoHint` (icon button + tooltip), `StatCard` (label, value, delta/sparkline,
-icon, tone), `StatusPill` (dot + label, pulsing when live), `DataTable`,
-`Drawer` (player detail), `ConfirmDialog`, `ConfigField` (toggle, slider+number,
-select, text, list; field help moved into an info hint), `BackupRow`, `ModCard`,
-`CommandInput` (inline RCON suggestions + persistent history), `Sparkline`
-(inline SVG), `EmptyState`.
-
-Log level colors: DEBUG=faint, INFO=muted blue-green/olive, WARN=amber,
-ERROR=blood, CHAT=olive, ADMIN=khaki, SYSTEM=muted. Row tint only for WARN/ERROR.
-
-## Inline suggestions
-
-The RCON command input (`CommandInput.vue` + `lib/commandSuggestions.ts`) keeps
-the editable input as the source of truth:
-
-- Ghost completion overlay (non-interactive, `aria-hidden`) for the single best
-  candidate and a compact listbox when multiple candidates match.
-- Data-driven catalog of common Project Zomboid dedicated-server commands and
-  documented argument values; unknown/free-form commands and arguments always
-  remain sendable unchanged. No invented values.
-- `Tab` or `Right Arrow` at end of input accepts; `ArrowUp/Down` navigate the
-  open list (otherwise command history); `Enter` sends unless a candidate is
-  explicitly highlighted; `Escape` dismisses without clearing.
-- Disabled during IME composition/non-collapsed selection; 150ms debounce;
-  ARIA combobox/listbox with active descendant and live announcements; tappable
-  rows on touch.
-- Command history persists per server in localStorage (max 60 entries).
-
-## Screens
-
-1. **Setup** — compact centered first-run form (panel name, admin username,
-   strong password with inline requirements, confirm), runtime detected on the
-   server; one-shot security hint. **Login** — centered logo + username/password
-   + submit, error/cooldown, API status line and RU/EN switcher. No marketing.
-2. **Dashboard** — compact status summary (server state/health badges, uptime,
-   survivors, RCON, world save) with lifecycle quick controls (start/stop/
-   restart/save), 4 stat cards (players, CPU, memory, backups), health checklist,
-   live activity feed (SSE), storage meter, recent backups, alerts, server cards.
-3. **Console** — terminal-first: dominant log stream, compact icon toolbar
-   (level/source/search/pause/autoscroll/clear/download), command input with
-   inline suggestions, `↑/↓` persistent history and quick-command chips, live
-   connection status.
-4. **Players** — title, search/online filter/sort, broadcast, table with avatars
-   and access badges, row actions (kick/ban/unban/whitelist), detail drawer,
-   ban modal, broadcast composer.
-5. **Mods** — title, add mods, restart-required banner, Steam-offline guidance,
-   summary strip, workshop cards with previews, enable/disable, reorder, remove,
-   add-by-ID and Steam search modal.
-6. **Configuration** — category sidebar, search, advanced toggle, friendly fields
-   with help in info tooltips, raw INI/Lua editor tab, validation, sticky
-   "unsaved changes" bar with Save / Save & restart.
-7. **Backups** — summary strip, create (save-first toggle, compression),
-   progress state, table with size/age/checksum, download, restore with
-   safety-backup confirm, delete, policy modal.
-8. **Server settings** — identity/ports/RCON (masked, copy, fixed-port note in
-   tooltip), Docker image, CPU/RAM/disk limits, auto-backup and auto-restart
-   schedules, danger zone.
-9. **System** — runtime summary strip (panel, Docker, storage, Steam), Docker
-   diagnostics, storage, Steam key, copyable operator notes, panel settings,
-   deployment facts, audit log table.
-10. **Welcome** — empty-server state with one sentence and Create server /
-    System actions. **404** — minimal "blocked road" with return links.
+- **Login/Setup**: two-column identity + form. Left: blood marker, large hero
+  with blood accent line, feature list and live health ribbon. Right: 480px
+  operational card with blood rail, 28px heading, 15–16px controls, blood
+  incident error band, rust submit button. Mobile stacks form first, identity
+  below.
+- **Dashboard**: operational header with condition rail, status pills, 4 key
+  facts and lifecycle actions; four priority metric cards with semantic top
+  rails; health checklist, activity feed with blood timeline, server cards,
+  storage, recent backups and alerts with blood incident styling.
+- **Console**: full-height terminal on desktop (`calc(100dvh - 14rem)`, min
+  560px); mobile log viewport 44dvh (min 300px). Terminal chrome owns
+  stream/pause/autoscroll/download/clear; filters wrap instead of hiding chips
+  on desktop; blood error strip above logs with “show errors”; 15px mono
+  command bar, rust prompt, 44px send, quick-command strip and attached status
+  footer.
+- **Players**: four summary cards (tracked, online, slots, RCON link), compact
+  filter bar, 48px table rows / mobile action cards, labeled action menus with
+  blood kick/ban hover, dossier drawer and consequence-aware ban modal.
+- **Mods**: four summary cards; dedicated load-order panel with numbered rows,
+  thumbnail, status badges, description, metadata, toggle, reorder pair and
+  overflow menu; sticky quick-add card with Workshop ID input and Steam search;
+  restart and metadata warnings use amber incident bands.
+- **Config**: 240px category sidebar at XL (48px rows, blood active rail),
+  horizontal category strip below; 14px category labels, 15px field labels,
+  360px controls, inset list editor; blood validation states, blood dirty
+  markers; raw editor inset well with 14px mono, file tabs and line numbers;
+  sticky save tray and route/unload guards.
+- **Backups**: four state-railed summary cards + visible blood safety strip;
+  desktop table with readable filenames/checksums and labeled overflow menu
+  (restore blood-tinted); mobile cards with restore/danger styling; create,
+  policy and restore modals use inset wells and a blood incident warning.
+- **Server settings**: operational runtime strip + action buttons; section
+  index chips (including blood danger link); inset network/RCON cards with 40px
+  copy/reveal controls; inset automation blocks; blood-deep danger panel with
+  typed confirmation; sticky save bar.
+- **System**: four condition summary cards (panel, Docker, storage, Steam);
+  Docker incident banner when unavailable; storage thresholds amber ≥80% /
+  blood ≥90%; inset diagnostics, copyable operator commands; settings form with
+  dirty guard; audit log with section marker, 13–14px rows, empty/error states.
+- **Welcome / 404**: centered operational identity card with blood marker/hatch
+  and one clear action.
 
 ## Rules
 
 - Every destructive action confirms and states the consequence.
 - Every async action shows pending → success/error (no silent clicks).
-- No dead buttons. If a feature needs Steam key/Docker, show why and how to fix.
+- No dead buttons. Missing Steam key/Docker shows why and how to fix.
 - All API errors surface human-readable localized messages, not raw JSON.
-- Keyboard: Ctrl/Cmd+K palette, `/` focus search, `g d` dashboard, `g c` console.
-- Accessibility: visible focus rings, focus traps in sidebar/modals/drawers/
-  palette, aria labels, live announcements, prefers-reduced-motion respected.
-- Responsive 360px → 4K. Test at 1440×900, 1024×768, 768×1024, 390×844, 360×800.
+- Keyboard: Ctrl/Cmd+K palette, `/` search, `g d/c/p/m/f/b/s/i` navigation.
+- Accessibility: visible focus rings, focus traps, ARIA labels/live regions,
+  `aria-activedescendant` palette, reduced-motion support.
+- Responsive 360px → 4K; verified at 1440×900, 390×844 and 360×800 with zero
+  horizontal overflow and zero console errors.
 - Brand assets are code/SVG (raccoon mark), no raster dependency.

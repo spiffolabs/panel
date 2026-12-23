@@ -32,7 +32,7 @@ const dots: Record<string, string> = {
 
 <template>
   <span
-    class="inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium leading-[18px] tracking-[0.04em]"
+    class="inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[12px] font-medium leading-[20px] tracking-[0.03em]"
     :class="tones[tone]"
   >
     <span v-if="dot" class="h-1 w-1 rounded-full" :class="dots[tone]" />

@@ -17,9 +17,9 @@ defineEmits<{ click: [event: MouseEvent] }>();
 
 const classes = computed(() => {
   const sizes = {
-    sm: 'h-10 w-10 sm:h-8 sm:w-8 [&>svg]:h-3.5 [&>svg]:w-3.5',
-    md: 'h-10 w-10 [&>svg]:h-4 [&>svg]:w-4',
-    lg: 'h-11 w-11 [&>svg]:h-[18px] [&>svg]:w-[18px]',
+    sm: 'h-10 w-10 [&>svg]:h-4 [&>svg]:w-4',
+    md: 'h-10 w-10 [&>svg]:h-[18px] [&>svg]:w-[18px]',
+    lg: 'h-12 w-12 [&>svg]:h-5 [&>svg]:w-5',
   };
   const variants = {
     ghost: 'text-muted hover:bg-panel2 hover:text-ink',

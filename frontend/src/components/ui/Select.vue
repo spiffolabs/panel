@@ -37,7 +37,7 @@ const describedBy = computed(() => {
 
 <template>
   <div class="w-full">
-    <label v-if="label" :for="selectId" class="mb-1.5 block text-[13px] font-medium leading-[1.35] text-muted">
+    <label v-if="label" :for="selectId" class="mb-2 block text-[14px] font-medium leading-[1.35] text-muted">
       {{ label }}
     </label>
     <div class="relative">
@@ -48,7 +48,7 @@ const describedBy = computed(() => {
         :aria-invalid="error ? 'true' : undefined"
         :aria-describedby="describedBy"
         class="input-base appearance-none pr-8"
-        :class="[mono ? 'font-mono text-[13px]' : '', error ? 'border-red/70' : '']"
+        :class="[mono ? 'font-mono text-[14px]' : '', error ? 'border-red/70' : '']"
         v-bind="$attrs"
         @change="$emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
       >
@@ -67,8 +67,8 @@ const describedBy = computed(() => {
         class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-faint"
       />
     </div>
-    <p v-if="hint && !error" :id="`${selectId}-hint`" class="mt-1.5 text-[12px] leading-relaxed text-muted">{{ hint }}</p>
-    <p v-if="error" :id="`${selectId}-error`" class="mt-1.5 flex items-start gap-1.5 text-[12px] leading-relaxed text-red-hi">
+    <p v-if="hint && !error" :id="`${selectId}-hint`" class="mt-2 text-[13px] leading-relaxed text-muted">{{ hint }}</p>
+    <p v-if="error" :id="`${selectId}-error`" class="mt-2 flex items-start gap-1.5 text-[13px] leading-relaxed text-red-hi">
       <AlertCircle :size="12" class="mt-0.5 shrink-0" />
       {{ error }}
     </p>

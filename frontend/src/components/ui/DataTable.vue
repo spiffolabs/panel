@@ -48,15 +48,15 @@ function hideClass(hide?: TableColumn['hideBelow']) {
 
 <template>
   <div class="relative">
-    <div class="overflow-x-auto scroll-thin">
-      <table class="w-full border-collapse text-[13px]" :style="{ minWidth }" :aria-label="ariaLabel ?? t('ui.table.defaultLabel')">
+    <div v-if="loading || rows.length" class="overflow-x-auto scroll-thin">
+      <table class="w-full border-collapse text-[14px]" :style="{ minWidth }" :aria-label="ariaLabel ?? t('ui.table.defaultLabel')">
         <thead>
           <tr class="border-b border-line bg-inset/70">
             <th
               v-for="(column, index) in columns"
               :key="column.key"
               scope="col"
-              class="table-head whitespace-nowrap px-3 py-2.5 font-medium"
+              class="table-head whitespace-nowrap px-3 py-3 font-semibold"
               :class="[
                 alignClass(column.align),
                 hideClass(column.hideBelow),
@@ -93,7 +93,7 @@ function hideClass(hide?: TableColumn['hideBelow']) {
             <td
               v-for="(column, index) in columns"
               :key="column.key"
-              class="px-3 py-3 align-middle"
+              class="px-3 py-3.5 align-middle"
               :class="[
                 alignClass(column.align),
                 hideClass(column.hideBelow),
@@ -118,11 +118,11 @@ function hideClass(hide?: TableColumn['hideBelow']) {
       </table>
     </div>
 
-    <div v-if="!loading && !rows.length" class="border-t border-line/60 bg-elev/20 px-6 py-12 text-center">
+    <div v-if="!loading && !rows.length" class="bg-elev/10 px-6 py-10 text-center">
       <slot name="empty">
         <Inbox :size="22" class="mx-auto mb-3 text-faint" :stroke-width="1.4" />
-        <p class="text-[13px] font-medium text-ink">{{ emptyTitle ?? t('ui.table.emptyTitle') }}</p>
-        <p class="mx-auto mt-1 max-w-sm text-[12px] text-muted">{{ emptyDescription ?? t('ui.table.emptyDescription') }}</p>
+        <p class="text-[15px] font-semibold text-ink">{{ emptyTitle ?? t('ui.table.emptyTitle') }}</p>
+        <p class="mx-auto mt-1.5 max-w-md text-[14px] leading-relaxed text-muted">{{ emptyDescription ?? t('ui.table.emptyDescription') }}</p>
         <div v-if="$slots.emptyAction" class="mt-4">
           <slot name="emptyAction" />
         </div>

@@ -380,6 +380,13 @@ onBeforeRouteLeave(async (to) => {
   });
 });
 
+function jumpTo(id: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+}
+
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', onBeforeUnload);
   ui.setBottomActionBar(false);
@@ -391,34 +398,35 @@ onBeforeUnmount(() => {
     <PageHeader :title="t('serverSettings.title')">
       <template #actions>
         <Button variant="ghost" size="sm" :loading="refreshing" @click="refresh">
-          <template #icon><RefreshCw :size="13" /></template>
+          <template #icon><RefreshCw :size="15" /></template>
           {{ t('serverSettings.refresh') }}
         </Button>
         <Button variant="secondary" size="sm" @click="router.push(`/servers/${serverId}/config`)">
-          <template #icon><Settings2 :size="13" /></template>
+          <template #icon><Settings2 :size="15" /></template>
           {{ t('serverSettings.gameConfig') }}
         </Button>
         <Button variant="secondary" size="sm" @click="router.push(`/servers/${serverId}/console`)">
-          <template #icon><Terminal :size="13" /></template>
+          <template #icon><Terminal :size="15" /></template>
           {{ t('serverSettings.console') }}
         </Button>
       </template>
     </PageHeader>
 
     <!-- Runtime strip -->
-    <div class="mb-4 flex flex-col gap-3 rounded-lg border border-line bg-panel p-3 shadow-card sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex min-w-0 flex-wrap items-center gap-2.5">
+    <div class="operational-header relative mb-4 flex flex-col gap-4 p-4 pl-6 sm:flex-row sm:items-center sm:justify-between sm:p-5 sm:pl-7">
+      <span class="control-rail hidden animate-rail-draw sm:block" :class="serverRunning ? 'bg-blood' : server?.status === 'error' ? 'bg-blood' : 'bg-amber'" aria-hidden="true" />
+      <div class="flex min-w-0 flex-wrap items-center gap-3">
         <StatusPill v-if="server" :status="server.status" :pulse="serverRunning" />
         <StatusPill v-if="server" :status="server.health" />
-        <span class="font-mono text-[11px] tracking-[0.06em] text-faint">
+        <span class="font-mono text-[13px] tracking-[0.02em] text-faint">
           {{ server?.containerName ?? '—' }}
         </span>
-        <span class="hidden h-3 w-px bg-line sm:block" />
-        <span class="font-mono text-[11px] tracking-[0.06em] text-faint">
+        <span class="hidden h-4 w-px bg-line sm:block" />
+        <span class="font-mono text-[13px] tracking-[0.02em] text-faint">
           {{ t('serverSettings.uptime', { time: servers.stats ? formatUptime(servers.stats.uptimeSec) : '—' }) }}
         </span>
       </div>
-      <div class="flex flex-wrap items-center gap-1.5">
+      <div class="flex flex-wrap items-center gap-2">
         <Button
           v-if="server?.status === 'stopped' || server?.status === 'error'"
           variant="primary"
@@ -427,7 +435,7 @@ onBeforeUnmount(() => {
           :disabled="actionBusy"
           @click="act('start')"
         >
-          <template #icon><Play :size="12" /></template>
+          <template #icon><Play :size="14" /></template>
           {{ t('serverSettings.start') }}
         </Button>
         <Button
@@ -437,7 +445,7 @@ onBeforeUnmount(() => {
           :loading="servers.actionLoading === 'stop'"
           @click="act('stop')"
         >
-          <template #icon><Square :size="11" /></template>
+          <template #icon><Square :size="13" /></template>
           {{ t('serverSettings.stop') }}
         </Button>
         <Button
@@ -447,7 +455,7 @@ onBeforeUnmount(() => {
           :loading="servers.actionLoading === 'restart'"
           @click="act('restart')"
         >
-          <template #icon><RotateCw :size="12" /></template>
+          <template #icon><RotateCw :size="14" /></template>
           {{ t('serverSettings.restart') }}
         </Button>
         <Button
@@ -457,18 +465,27 @@ onBeforeUnmount(() => {
           :loading="servers.actionLoading === 'save'"
           @click="act('save')"
         >
-          <template #icon><Save :size="12" /></template>
+          <template #icon><Save :size="14" /></template>
           {{ t('serverSettings.saveWorld') }}
         </Button>
       </div>
     </div>
 
-    <div class="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-      <div class="min-w-0 space-y-4">
+    <nav class="mb-5 flex flex-wrap items-center gap-2" :aria-label="t('serverSettings.sectionsLabel')">
+      <button type="button" class="rounded-md border border-line bg-panel px-3 py-2 text-[13px] font-medium text-muted transition-colors hover:border-blood/50 hover:text-ink" @click="jumpTo('settings-identity')">{{ t('serverSettings.identity') }}</button>
+      <button type="button" class="rounded-md border border-line bg-panel px-3 py-2 text-[13px] font-medium text-muted transition-colors hover:border-blood/50 hover:text-ink" @click="jumpTo('settings-resources')">{{ t('serverSettings.resourceLimits') }}</button>
+      <button type="button" class="rounded-md border border-line bg-panel px-3 py-2 text-[13px] font-medium text-muted transition-colors hover:border-blood/50 hover:text-ink" @click="jumpTo('settings-automation')">{{ t('serverSettings.automation') }}</button>
+      <button type="button" class="rounded-md border border-line bg-panel px-3 py-2 text-[13px] font-medium text-muted transition-colors hover:border-blood/50 hover:text-ink" @click="jumpTo('settings-network')">{{ t('serverSettings.networkRcon') }}</button>
+      <button type="button" class="rounded-md border border-line bg-panel px-3 py-2 text-[13px] font-medium text-muted transition-colors hover:border-blood/50 hover:text-ink" @click="jumpTo('settings-record')">{{ t('serverSettings.serverRecord') }}</button>
+      <button type="button" class="rounded-md border border-blood/40 bg-blood/[0.08] px-3 py-2 text-[13px] font-medium text-blood-hi transition-colors hover:bg-blood/15" @click="jumpTo('settings-danger')">{{ t('serverSettings.dangerZone') }}</button>
+    </nav>
+
+    <div class="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div class="min-w-0 space-y-5">
         <!-- Identity -->
-        <Panel :title="t('serverSettings.identity')" :eyebrow="t('serverSettings.identityEyebrow')" :icon="ServerCog">
+        <Panel id="settings-identity" class="scroll-mt-24" :title="t('serverSettings.identity')" :eyebrow="t('serverSettings.identityEyebrow')" :icon="ServerCog">
           <div class="space-y-4">
-            <div class="grid gap-3 sm:grid-cols-2">
+            <div class="grid gap-4 sm:grid-cols-2">
               <Input v-model="form.name" :label="t('serverSettings.panelServerName')" required :error="errors.name" />
               <Input
                 v-model="form.publicName"
@@ -492,8 +509,8 @@ onBeforeUnmount(() => {
                 :error="errors.image"
                 :hint="t('serverSettings.containerImageHint')"
               />
-              <p v-if="form.image !== server?.image" class="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] tracking-[0.06em] text-amber">
-                <RotateCw :size="10" />
+              <p v-if="form.image !== server?.image" class="mt-2 flex items-center gap-2 font-mono text-[12px] tracking-[0.02em] text-amber">
+                <RotateCw :size="13" />
                 {{ t('serverSettings.imageRestartRequired') }}
               </p>
             </div>
@@ -501,12 +518,12 @@ onBeforeUnmount(() => {
         </Panel>
 
         <!-- Resources -->
-        <Panel :title="t('serverSettings.resourceLimits')" :eyebrow="t('serverSettings.resourceLimitsEyebrow')" :icon="Cpu">
+        <Panel id="settings-resources" class="scroll-mt-24" :title="t('serverSettings.resourceLimits')" :eyebrow="t('serverSettings.resourceLimitsEyebrow')" :icon="Cpu">
           <template #actions>
             <InfoHint :content="t('serverSettings.resourceNote')" :label="t('common.moreInfo', { topic: t('serverSettings.resourceLimits') })" />
           </template>
           <div class="space-y-4">
-            <div class="grid gap-3 sm:grid-cols-3">
+            <div class="grid gap-4 sm:grid-cols-3">
               <div>
                 <Input
                   v-model="form.cpuCores"
@@ -519,8 +536,8 @@ onBeforeUnmount(() => {
                   mono
                   :error="errors.cpuCores"
                 />
-                <div class="mt-1.5 flex items-center gap-1 font-mono text-[11px] tracking-[0.06em] text-faint">
-                  <Cpu :size="9" />
+                <div class="mt-2 flex items-center gap-2 font-mono text-[12px] tracking-[0.02em] text-faint">
+                  <Cpu :size="12" />
                   {{ t('serverSettings.hardCgroupLimit') }}
                 </div>
               </div>
@@ -535,8 +552,8 @@ onBeforeUnmount(() => {
                   mono
                   :error="errors.memoryMb"
                 />
-                <div class="mt-1.5 flex items-center gap-1 font-mono text-[11px] tracking-[0.06em] text-faint">
-                  <MemoryStick :size="9" />
+                <div class="mt-2 flex items-center gap-2 font-mono text-[12px] tracking-[0.02em] text-faint">
+                  <MemoryStick :size="12" />
                   {{ (form.memoryMb / 1024).toFixed(0) }} {{ t('units.gb') }}
                 </div>
               </div>
@@ -551,8 +568,8 @@ onBeforeUnmount(() => {
                   mono
                   :error="errors.diskGb"
                 />
-                <div class="mt-1.5 flex items-center gap-1 font-mono text-[11px] tracking-[0.06em] text-faint">
-                  <HardDrive :size="9" />
+                <div class="mt-2 flex items-center gap-2 font-mono text-[12px] tracking-[0.02em] text-faint">
+                  <HardDrive :size="12" />
                   {{ t('serverSettings.volumeQuota') }}
                 </div>
               </div>
@@ -561,15 +578,15 @@ onBeforeUnmount(() => {
         </Panel>
 
         <!-- Automation -->
-        <Panel :title="t('serverSettings.automation')" :eyebrow="t('serverSettings.automationEyebrow')" :icon="Archive">
+        <Panel id="settings-automation" class="scroll-mt-24" :title="t('serverSettings.automation')" :eyebrow="t('serverSettings.automationEyebrow')" :icon="Archive">
           <div class="space-y-5">
-            <div class="rounded border border-line bg-elev/60 p-3">
+            <div class="inset-well p-4">
               <Toggle
                 v-model="form.autoBackupEnabled"
                 :label="t('serverSettings.automaticBackups')"
                 :description="t('serverSettings.automaticBackupsDescription')"
               />
-              <div class="mt-3 grid grid-cols-2 gap-2.5 border-t border-line/60 pt-3 sm:grid-cols-4">
+              <div class="mt-4 grid grid-cols-2 gap-3 border-t border-line/60 pt-4 sm:grid-cols-4">
                 <Input
                   v-model="form.autoBackupInterval"
                   :label="t('serverSettings.every')"
@@ -612,13 +629,13 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <div class="rounded border border-line bg-elev/60 p-3">
+            <div class="inset-well p-4">
               <Toggle
                 v-model="form.autoRestartEnabled"
                 :label="t('serverSettings.dailyRestart')"
                 :description="t('serverSettings.dailyRestartDescription')"
               />
-              <div class="mt-3 grid gap-2.5 border-t border-line/60 pt-3 sm:grid-cols-2">
+              <div class="mt-4 grid gap-3 border-t border-line/60 pt-4 sm:grid-cols-2">
                 <Input
                   v-model="form.autoRestartAt"
                   :label="t('serverSettings.restartAt')"
@@ -637,80 +654,80 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <p class="flex items-center gap-1.5 font-mono text-[11px] tracking-[0.06em] text-faint">
-              <Archive :size="10" />
+            <p class="flex items-center gap-2 font-mono text-[12px] tracking-[0.01em] text-faint">
+              <Archive :size="13" />
               {{ t('serverSettings.scheduleNote') }}
             </p>
           </div>
         </Panel>
       </div>
 
-      <div class="min-w-0 space-y-4">
+      <div class="min-w-0 space-y-5">
         <!-- Network & RCON -->
-        <Panel :title="t('serverSettings.networkRcon')" :eyebrow="t('serverSettings.networkRconEyebrow')" :icon="Wifi">
+        <Panel id="settings-network" class="scroll-mt-24" :title="t('serverSettings.networkRcon')" :eyebrow="t('serverSettings.networkRconEyebrow')" :icon="Wifi">
           <template #actions>
             <InfoHint :content="t('serverSettings.portsNote')" :label="t('common.moreInfo', { topic: t('serverSettings.networkRcon') })" />
           </template>
-          <div class="space-y-3">
-            <div class="grid grid-cols-2 gap-2">
-              <div class="rounded border border-line bg-elev px-2.5 py-2">
-                <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.gamePort') }}</p>
-                <p class="mt-1 flex items-center gap-1 font-mono text-[11px] text-ink">
+          <div class="space-y-4">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="rounded-md border border-line bg-inset px-3 py-2.5">
+                <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('serverSettings.gamePort') }}</p>
+                <p class="mt-1.5 flex items-center gap-1.5 font-mono text-[14px] text-ink">
                   {{ server?.game.port ?? '—' }}
                   <CopyButton v-if="server" :value="String(server.game.port)" :label="t('serverSettings.copyGamePort')" />
                 </p>
               </div>
-              <div class="rounded border border-line bg-elev px-2.5 py-2">
-                <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.udpQuery') }}</p>
-                <p class="mt-1 flex items-center gap-1 font-mono text-[11px] text-ink">
+              <div class="rounded-md border border-line bg-inset px-3 py-2.5">
+                <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('serverSettings.udpQuery') }}</p>
+                <p class="mt-1.5 flex items-center gap-1.5 font-mono text-[14px] text-ink">
                   {{ server?.game.udpPort ?? '—' }}
                   <CopyButton v-if="server" :value="String(server.game.udpPort)" :label="t('serverSettings.copyUdpPort')" />
                 </p>
               </div>
-              <div class="rounded border border-line bg-elev px-2.5 py-2">
-                <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.rconPort') }}</p>
-                <p class="mt-1 flex items-center gap-1 font-mono text-[11px] text-ink">
+              <div class="rounded-md border border-line bg-inset px-3 py-2.5">
+                <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('serverSettings.rconPort') }}</p>
+                <p class="mt-1.5 flex items-center gap-1.5 font-mono text-[14px] text-ink">
                   {{ server?.game.rconPort ?? '—' }}
                   <CopyButton v-if="server" :value="String(server.game.rconPort)" :label="t('serverSettings.copyRconPort')" />
                 </p>
               </div>
-              <div class="rounded border border-line bg-elev px-2.5 py-2">
-                <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.access') }}</p>
-                <p class="mt-1 font-mono text-[11px] " :class="server?.game.passwordProtected ? 'text-amber' : 'text-lime'">
+              <div class="rounded-md border border-line bg-inset px-3 py-2.5">
+                <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('serverSettings.access') }}</p>
+                <p class="mt-1.5 font-mono text-[14px]" :class="server?.game.passwordProtected ? 'text-amber' : 'text-lime'">
                   {{ server?.game.passwordProtected ? t('serverSettings.password') : t('serverSettings.open') }}
                 </p>
               </div>
             </div>
 
-            <div class="rounded border border-line bg-elev p-2.5">
+            <div class="inset-well p-3.5">
               <div class="flex items-center justify-between gap-2">
-                <p class="flex items-center gap-1.5 font-mono text-[11px] tracking-[0.06em] text-faint">
-                  <KeyRound :size="10" />
+                <p class="flex items-center gap-2 font-mono text-[12px] tracking-[0.02em] text-faint">
+                  <KeyRound :size="13" />
                   {{ t('serverSettings.rconSecret') }}
                 </p>
                 <div class="flex items-center gap-1">
                   <button
                     type="button"
-                    class="flex h-5 w-5 items-center justify-center rounded text-faint transition-colors hover:text-ink"
+                    class="flex h-10 w-10 items-center justify-center rounded-md text-faint transition-colors hover:bg-panel2 hover:text-ink"
                     :aria-label="rconRevealed ? t('serverSettings.hideRconSecret') : t('serverSettings.revealRconSecret')"
                     @click="rconRevealed = !rconRevealed"
                   >
-                    <EyeOff v-if="rconRevealed" :size="12" />
-                    <Eye v-else :size="12" />
+                    <EyeOff v-if="rconRevealed" :size="16" />
+                    <Eye v-else :size="16" />
                   </button>
                   <CopyButton v-if="rconSecret" :value="rconSecret" :label="t('serverSettings.copyRconSecret')" />
                 </div>
               </div>
-              <p v-if="rconLoading" class="mt-1.5 font-mono text-[11px] text-faint">{{ t('serverSettings.readingConfig') }}</p>
-              <p v-else-if="rconSecret" class="mt-1.5 break-all font-mono text-[11px] text-ink">
+              <p v-if="rconLoading" class="mt-2.5 font-mono text-[13px] text-faint">{{ t('serverSettings.readingConfig') }}</p>
+              <p v-else-if="rconSecret" class="mt-2.5 break-all font-mono text-[14px] text-ink">
                 {{ rconRevealed ? rconSecret : '••••••••••••••••' }}
               </p>
-              <p v-else class="mt-1.5 text-[11px] leading-relaxed text-faint">
+              <p v-else class="mt-2.5 text-[13px] leading-relaxed text-faint">
                 {{ rconError || t('serverSettings.noRconPassword') }}
               </p>
             </div>
 
-            <div class="flex items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-2">
               <Badge tone="muted">{{ t('serverSettings.readOnly') }}</Badge>
               <Button variant="ghost" size="sm" @click="router.push(`/servers/${serverId}/config`)">
                 {{ t('serverSettings.editIni') }}
@@ -720,59 +737,59 @@ onBeforeUnmount(() => {
         </Panel>
 
         <!-- Server record -->
-        <Panel :title="t('serverSettings.serverRecord')" :eyebrow="t('serverSettings.serverRecordEyebrow')" :icon="Database">
-          <dl class="space-y-2.5">
+        <Panel id="settings-record" class="scroll-mt-24" :title="t('serverSettings.serverRecord')" :eyebrow="t('serverSettings.serverRecordEyebrow')" :icon="Database">
+          <dl class="space-y-3">
             <div class="flex items-center justify-between gap-2">
-              <dt class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.slug') }}</dt>
-              <dd class="flex items-center gap-1 font-mono text-[11px] text-ink">
+              <dt class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('serverSettings.slug') }}</dt>
+              <dd class="flex items-center gap-1.5 font-mono text-[14px] text-ink">
                 {{ server?.slug ?? '—' }}
                 <CopyButton v-if="server" :value="server.slug" :label="t('serverSettings.copySlug')" />
               </dd>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <dt class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.runtime') }}</dt>
-              <dd class="font-mono text-[11px] text-ink">{{ server?.runtime ?? '—' }}</dd>
+              <dt class="font-mono text-[12px] tracking-[0.06em] text-faint">{{ t('serverSettings.runtime') }}</dt>
+              <dd class="font-mono text-[14px] text-ink">{{ server?.runtime ?? '—' }}</dd>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <dt class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.build') }}</dt>
-              <dd class="font-mono text-[11px] text-ink">{{ server?.game.version ?? '—' }}</dd>
+              <dt class="font-mono text-[12px] tracking-[0.06em] text-faint">{{ t('serverSettings.build') }}</dt>
+              <dd class="font-mono text-[12px] text-ink">{{ server?.game.version ?? '—' }}</dd>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <dt class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.created') }}</dt>
-              <dd class="font-mono text-[11px] text-ink">{{ server ? formatDate(server.createdAt) : '—' }}</dd>
+              <dt class="font-mono text-[12px] tracking-[0.06em] text-faint">{{ t('serverSettings.created') }}</dt>
+              <dd class="font-mono text-[12px] text-ink">{{ server ? formatDate(server.createdAt) : '—' }}</dd>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <dt class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.lastStarted') }}</dt>
-              <dd class="font-mono text-[11px] text-ink">{{ formatRelative(server?.lastStartedAt) }}</dd>
+              <dt class="font-mono text-[12px] tracking-[0.06em] text-faint">{{ t('serverSettings.lastStarted') }}</dt>
+              <dd class="font-mono text-[12px] text-ink">{{ formatRelative(server?.lastStartedAt) }}</dd>
             </div>
           </dl>
         </Panel>
 
         <!-- Danger zone -->
-        <Panel :title="t('serverSettings.dangerZone')" :eyebrow="t('serverSettings.dangerEyebrow')" :icon="AlertTriangle" class="!border-red/25">
+        <Panel id="settings-danger" class="scroll-mt-24 !border-blood/55 !bg-blood-deep/20" :title="t('serverSettings.dangerZone')" :eyebrow="t('serverSettings.dangerEyebrow')" :icon="AlertTriangle">
           <template #actions>
             <InfoHint :content="t('serverSettings.dangerDescription')" :label="t('common.moreInfo', { topic: t('serverSettings.dangerZone') })" />
           </template>
           <div class="space-y-3">
             <div
               v-if="serverRunning"
-              class="rounded border border-amber/20 bg-amber/[0.05] px-3 py-2 font-mono text-[11px] tracking-[0.06em] text-amber"
+              class="relative overflow-hidden rounded-md border border-amber/35 bg-amber/[0.06] py-3 pl-4 pr-3 font-mono text-[12px] tracking-[0.01em] text-amber"
             >
               {{ t('serverSettings.stopBeforeDelete') }}
             </div>
             <Tooltip v-if="serverRunning" :content="t('serverSettings.deleteTooltip')" side="top">
               <span>
                 <Button variant="danger-outline" size="sm" disabled>
-                  <template #icon><Trash2 :size="12" /></template>
+                  <template #icon><Trash2 :size="14" /></template>
                   {{ t('serverSettings.deleteServer') }}
                 </Button>
               </span>
             </Tooltip>
             <Button v-else variant="danger-outline" size="sm" :loading="deleting" @click="deleteServer">
-              <template #icon><Trash2 :size="12" /></template>
+              <template #icon><Trash2 :size="14" /></template>
               {{ t('serverSettings.deleteServer') }}
             </Button>
-            <p class="font-mono text-[11px] tracking-[0.06em] text-faint">
+            <p class="font-mono text-[12px] tracking-[0.01em] text-faint">
               {{ t('serverSettings.requiresTypingName') }}
             </p>
           </div>
@@ -787,21 +804,21 @@ onBeforeUnmount(() => {
       leave-active-class="transition duration-100 ease-in"
       leave-to-class="translate-y-2 opacity-0"
     >
-      <div v-if="dirty" class="fixed inset-x-3 bottom-3 z-40 lg:left-[240px] lg:right-6">
-        <div class="mx-auto flex max-w-[1392px] flex-wrap items-center gap-2 rounded-lg border border-orange/30 bg-panel/95 p-2.5 shadow-lift backdrop-blur">
-          <span class="ml-1 flex h-5 w-5 items-center justify-center rounded-full bg-orange/15">
-            <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-orange" />
+      <div v-if="dirty" class="fixed inset-x-3 bottom-3 z-40 lg:left-[264px] lg:right-6">
+        <div class="mx-auto flex max-w-[1392px] flex-wrap items-center gap-3 rounded-lg border border-orange/45 bg-panel/95 p-3.5 shadow-lift backdrop-blur">
+          <span class="ml-1 flex h-7 w-7 items-center justify-center rounded-full bg-orange/15">
+            <span class="h-2 w-2 animate-pulse rounded-full bg-orange" />
           </span>
           <div class="min-w-0 flex-1">
-            <p class="text-[12px] font-medium text-ink">{{ t('serverSettings.unsavedTitle') }}</p>
-            <p class="mt-0.5 font-mono text-[11px] tracking-[0.06em]" :class="restartNeeded ? 'text-amber' : 'text-faint'">
+            <p class="text-[14px] font-semibold text-ink">{{ t('serverSettings.unsavedTitle') }}</p>
+            <p class="mt-1 font-mono text-[12px] tracking-[0.02em]" :class="restartNeeded ? 'text-amber' : 'text-faint'">
               {{ restartNeeded ? t('serverSettings.dirtyRestartNeeded') : t('serverSettings.dirtySaveImmediate') }}
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <Button variant="ghost" size="sm" :disabled="savingMode !== null" @click="discardChanges">{{ t('serverSettings.discard') }}</Button>
             <Button variant="secondary" size="sm" :loading="savingMode === 'save'" :disabled="savingMode !== null" @click="save(false)">
-              <template #icon><Save :size="12" /></template>
+              <template #icon><Save :size="14" /></template>
               {{ t('serverSettings.save') }}
             </Button>
             <Button
@@ -812,7 +829,7 @@ onBeforeUnmount(() => {
               :title="!serverRunning ? t('serverSettings.startForSaveRestart') : undefined"
               @click="save(true)"
             >
-              <template #icon><RotateCw :size="12" /></template>
+              <template #icon><RotateCw :size="14" /></template>
               {{ t('serverSettings.saveAndRestart') }}
             </Button>
           </div>

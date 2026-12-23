@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import {
   AlertTriangle,
   ArrowDownToLine,
-  ArrowUpToLine,
   ChevronRight,
   CircleSlash,
   Download,
@@ -35,7 +34,6 @@ import { formatClock } from '@/lib/format';
 import type { LogLevel, LogLine, LogSource } from '@/types/api';
 
 const route = useRoute();
-const router = useRouter();
 const logs = useLogsStore();
 const servers = useServersStore();
 const ui = useUiStore();
@@ -80,6 +78,7 @@ const levelCounts = computed(() => {
 });
 
 const allLevels = computed(() => selectedLevels.value.size === levels.value.length);
+const errorCount = computed(() => levelCounts.value.error ?? 0);
 
 const filtered = computed(() => {
   const needle = search.value.trim().toLowerCase();
@@ -182,6 +181,10 @@ function toggleLevel(level: LogLevel) {
 
 function selectAllLevels() {
   selectedLevels.value = new Set(levels.value.map((level) => level.value));
+}
+
+function showErrorsOnly() {
+  selectedLevels.value = new Set<LogLevel>(['error']);
 }
 
 function scrollToBottom(behavior: ScrollBehavior = 'auto') {
@@ -442,95 +445,62 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <PageHeader :title="t('console.title')">
-      <template #actions>
-        <Tooltip :content="t('console.downloadLog')">
-          <IconButton
-            :label="t('console.downloadLog')"
-            variant="outline"
-            size="md"
-            :disabled="!filtered.length"
-            @click="downloadLog"
-          >
-            <Download :size="14" />
-          </IconButton>
-        </Tooltip>
-        <Tooltip :content="t('console.clearHint')">
-          <IconButton
-            :label="t('console.clear')"
-            variant="danger"
-            size="md"
-            :disabled="!logs.lines.length"
-            @click="clearConsole"
-          >
-            <Trash2 :size="14" />
-          </IconButton>
-        </Tooltip>
-        <Tooltip :content="t('console.dashboard')">
-          <IconButton
-            :label="t('console.dashboard')"
-            variant="ghost"
-            size="md"
-            @click="router.push(`/servers/${serverId}/dashboard`)"
-          >
-            <ArrowUpToLine :size="14" />
-          </IconButton>
-        </Tooltip>
-      </template>
-    </PageHeader>
+    <PageHeader :title="t('console.title')" />
 
     <div
       v-if="logs.error"
-      class="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red/30 bg-red/[0.06] px-4 py-2.5"
+      class="incident-band relative mb-4 flex animate-incident-in flex-wrap items-center justify-between gap-3 py-3 pl-5 pr-4"
       role="alert"
     >
-      <p class="flex items-center gap-2 text-[12px] text-red">
-        <AlertTriangle :size="13" />
+      <span class="control-rail control-rail-blood" aria-hidden="true" />
+      <p class="flex items-center gap-2.5 text-[14px] text-blood-hi">
+        <AlertTriangle :size="16" />
         {{ logs.error }}
       </p>
       <Button variant="ghost" size="sm" @click="reloadHistory">{{ t('console.retryHistory') }}</Button>
     </div>
 
-    <section class="overflow-hidden rounded-lg border border-line bg-panel shadow-card">
+    <section class="flex flex-col overflow-hidden rounded-lg border border-line bg-panel shadow-card lg:h-[calc(100dvh-14rem)] lg:min-h-[560px]">
       <!-- Terminal chrome -->
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-elev/80 px-3 py-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-elev/80 px-4 py-2">
         <div class="flex min-w-0 items-center gap-2.5">
-          <Terminal :size="12" class="shrink-0 text-faint" />
-          <p class="truncate font-mono text-[11px] text-muted">
+          <Terminal :size="15" class="shrink-0 text-blood-hi" />
+          <p class="truncate font-mono text-[13px] text-muted">
             pz://{{ server?.slug ?? t('common.server') }}/console
           </p>
-          <span class="hidden font-mono text-[11px] text-faint sm:inline">
+          <span class="hidden font-mono text-[13px] text-faint sm:inline">
             · {{ server?.game.serverName ?? 'servertest' }}
           </span>
         </div>
-        <div class="flex items-center gap-1.5">
+        <div class="flex items-center gap-1">
           <span
-            class="flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-[11px] tracking-[0.08em]"
+            class="mr-1 flex items-center gap-2 whitespace-nowrap rounded-md border px-2.5 py-1.5 font-mono text-[12px] tracking-[0.03em]"
             :class="{
-              'border-cyan/30 bg-cyan/[0.08] text-cyan': connectionTone === 'live',
-              'border-amber/30 bg-amber/[0.08] text-amber': connectionTone === 'pending',
-              'border-red/30 bg-red/[0.08] text-red': connectionTone === 'offline',
+              'border-cyan/35 bg-cyan/[0.08] text-cyan': connectionTone === 'live',
+              'border-amber/35 bg-amber/[0.08] text-amber': connectionTone === 'pending',
+              'border-blood/50 bg-blood/[0.1] text-blood-hi': connectionTone === 'offline',
               'border-line bg-elev text-faint': connectionTone === 'idle',
             }"
           >
-            <span class="relative flex h-1.5 w-1.5">
+            <span class="relative flex h-2 w-2">
               <span
                 v-if="connectionTone === 'live'"
                 class="absolute inset-0 animate-pulse-ring rounded-full bg-cyan"
               />
               <span
-                class="relative h-1.5 w-1.5 rounded-full"
+                class="relative h-2 w-2 rounded-full"
                 :class="
                   connectionTone === 'live'
                     ? 'bg-cyan'
                     : connectionTone === 'offline'
-                      ? 'bg-red'
+                      ? 'bg-blood-hi'
                       : connectionTone === 'idle'
                         ? 'bg-faint'
                         : 'bg-amber'
                 "
               />
             </span>
+            <span v-if="connectionTone === 'live'" :key="logs.lines.length" class="heartbeat-mark hidden sm:inline-block" aria-hidden="true" />
             {{ connectionLabel }}
           </span>
           <Tooltip
@@ -543,7 +513,7 @@ onBeforeUnmount(() => {
               size="md"
               @click="sse.retryNow()"
             >
-              <RefreshCw :size="12" />
+              <RefreshCw :size="15" />
             </IconButton>
           </Tooltip>
           <Tooltip :content="t('console.autoscrollHint')">
@@ -555,7 +525,7 @@ onBeforeUnmount(() => {
               :aria-pressed="autoscroll"
               @click="toggleAutoscroll"
             >
-              <ArrowDownToLine :size="12" />
+              <ArrowDownToLine :size="15" />
             </IconButton>
           </Tooltip>
           <Tooltip :content="logs.paused ? t('console.resumeHint') : t('console.pauseHint')">
@@ -567,31 +537,53 @@ onBeforeUnmount(() => {
               :aria-pressed="logs.paused"
               @click="togglePause"
             >
-              <Play v-if="logs.paused" :size="12" />
-              <Pause v-else :size="12" />
+              <Play v-if="logs.paused" :size="15" />
+              <Pause v-else :size="15" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip :content="t('console.downloadLog')">
+            <IconButton
+              :label="t('console.downloadLog')"
+              variant="outline"
+              size="md"
+              :disabled="!filtered.length"
+              @click="downloadLog"
+            >
+              <Download :size="15" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip :content="t('console.clearHint')">
+            <IconButton
+              :label="t('console.clear')"
+              variant="danger"
+              size="md"
+              :disabled="!logs.lines.length"
+              @click="clearConsole"
+            >
+              <Trash2 :size="15" />
             </IconButton>
           </Tooltip>
         </div>
       </div>
 
       <!-- Filters -->
-      <div class="border-b border-line bg-inset/60 px-3 py-2.5">
-        <div class="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
-          <div class="scroll-thin flex min-w-0 items-center gap-1 overflow-x-auto pb-0.5">
+      <div class="border-b border-line bg-inset/55 px-4 py-3">
+        <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div class="scroll-thin flex min-w-0 items-center gap-1.5 overflow-x-auto pb-1 xl:flex-wrap xl:overflow-visible xl:pb-0">
             <button
               type="button"
-              class="flex min-h-10 shrink-0 items-center rounded border px-2 py-1 font-mono text-[11px] tracking-[0.06em] transition-colors sm:min-h-0 sm:px-1.5 sm:py-0.5"
-              :class="allLevels ? 'border-orange/35 bg-orange/[0.08] text-orange' : 'border-line bg-panel text-faint hover:text-muted'"
+              class="flex min-h-9 shrink-0 items-center rounded-md border px-3 py-1 font-mono text-[12px] font-medium tracking-[0.02em] transition-colors"
+              :class="allLevels ? 'border-blood/55 bg-blood/[0.14] text-ink' : 'border-line bg-panel text-faint hover:text-muted'"
               @click="selectAllLevels"
             >
               {{ t('common.all') }}
-              <span class="ml-0.5 text-current">{{ logs.lines.length }}</span>
+              <span class="ml-1.5 text-current opacity-80">{{ logs.lines.length }}</span>
             </button>
             <button
               v-for="level in levels"
               :key="level.value"
               type="button"
-              class="flex min-h-10 shrink-0 items-center gap-1.5 rounded border px-2 py-1 font-mono text-[11px] tracking-[0.06em] transition-colors sm:min-h-0 sm:px-1.5 sm:py-0.5"
+              class="flex min-h-9 shrink-0 items-center gap-2 rounded-md border px-3 py-1 font-mono text-[12px] font-medium tracking-[0.02em] transition-colors"
               :class="
                 selectedLevels.has(level.value)
                   ? `${level.border} ${level.bg} ${level.text}`
@@ -600,82 +592,100 @@ onBeforeUnmount(() => {
               :aria-pressed="selectedLevels.has(level.value)"
               @click="toggleLevel(level.value)"
             >
-              <span class="h-1 w-1 rounded-full" :class="level.dot" />
+              <span class="h-1.5 w-1.5 rounded-full" :class="level.dot" />
               {{ level.label }}
-              <span class="text-current">{{ levelCounts[level.value] ?? 0 }}</span>
+              <span class="text-current opacity-80">{{ levelCounts[level.value] ?? 0 }}</span>
             </button>
           </div>
 
-          <div class="flex items-center gap-2">
-            <div class="w-32 shrink-0">
+          <div class="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+            <div class="w-40 shrink-0">
               <Select
                 v-model="source"
                 :options="sourceOptions"
                 :aria-label="t('console.filterBySource')"
-                class="!h-10 !py-0 !text-[11px] sm:!h-[30px]"
+                class="!h-11 !py-0 !text-[13px] sm:!h-10"
               />
             </div>
-            <div class="relative min-w-0 flex-1 xl:w-56 xl:flex-none">
-              <Search :size="12" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
+            <div class="relative min-w-0 flex-1 xl:w-64 xl:flex-none">
+              <Search :size="15" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
               <input
                 v-model="search"
                 type="text"
                 data-search-input
                 :placeholder="t('console.searchPlaceholder')"
                 :aria-label="t('console.searchLabel')"
-                class="h-10 w-full rounded border border-line bg-elev pl-8 pr-8 font-mono text-[11px] text-ink outline-none placeholder:text-faint focus:border-linehi focus:ring-1 focus:ring-orange/30 sm:h-[30px] sm:pr-7"
+                class="h-11 w-full rounded-md border border-line bg-elev pl-9 pr-9 font-mono text-[14px] text-ink outline-none placeholder:text-faint focus:border-linehi focus:ring-2 focus:ring-orange/25 sm:h-10"
               />
               <button
                 v-if="search"
                 type="button"
-                class="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded text-faint hover:text-ink sm:h-5 sm:w-5"
+                class="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded text-faint hover:text-ink"
                 :aria-label="t('console.clearSearch')"
                 @click="search = ''"
               >
-                <X :size="11" />
+                <X :size="14" />
               </button>
             </div>
           </div>
         </div>
 
-        <div v-if="logs.paused" class="mt-2 flex items-center justify-between rounded border border-amber/20 bg-amber/[0.05] px-2 py-1">
-          <p class="font-mono text-[11px] tracking-[0.06em] text-amber">
+        <div v-if="logs.paused" class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber/30 bg-amber/[0.07] px-3 py-2">
+          <p class="font-mono text-[12px] tracking-[0.02em] text-amber">
             {{ t('console.pausedBannerLines', { count: logs.buffer.length }, logs.buffer.length) }}
           </p>
-          <button type="button" class="font-mono text-[11px] tracking-[0.06em] text-amber hover:text-amber-hi" @click="togglePause">
+          <button type="button" class="font-mono text-[12px] font-medium text-amber hover:text-amber-hi" @click="togglePause">
             {{ t('console.resumeTail') }}
           </button>
         </div>
       </div>
 
+      <div
+        v-if="errorCount"
+        class="relative flex flex-wrap items-center justify-between gap-2 border-b border-blood/35 bg-blood-deep/30 py-2.5 pl-5 pr-4"
+      >
+        <span class="control-rail control-rail-blood" aria-hidden="true" />
+        <p class="flex items-center gap-2 text-[13px] font-medium text-blood-hi">
+          <AlertTriangle :size="15" />
+          {{ t('console.errorStrip', { count: errorCount }) }}
+        </p>
+        <button
+          type="button"
+          class="font-mono text-[12px] font-medium text-blood-hi underline decoration-blood-hi/40 underline-offset-2 hover:decoration-blood-hi"
+          @click="showErrorsOnly"
+        >
+          {{ t('console.showErrors') }}
+        </button>
+      </div>
+
       <!-- Log stream -->
       <div
         ref="scrollEl"
-        class="console-scroll scroll-thin relative overflow-y-auto bg-inset"
+        class="scroll-thin relative h-[44dvh] min-h-[300px] shrink-0 overflow-y-auto bg-inset lg:h-auto lg:min-h-0 lg:flex-1 lg:shrink"
         role="log"
         aria-live="off"
         :aria-label="t('console.logLabel')"
         @scroll="onScroll"
       >
-        <div v-if="logs.loading && !logs.lines.length" class="space-y-1 p-3">
+        <div v-if="logs.loading && !logs.lines.length" class="space-y-2 p-4">
           <Spinner v-for="n in 14" :key="n" class="h-4" :class="n % 4 === 0 ? 'w-2/3' : n % 3 === 0 ? 'w-5/6' : 'w-full'" />
         </div>
 
         <div
           v-else-if="!filtered.length"
-          class="flex h-full min-h-[280px] flex-col items-center justify-center gap-2 px-6 text-center"
+          class="flex h-full min-h-[240px] flex-col items-center justify-center gap-2.5 px-6 text-center"
         >
-          <CircleSlash :size="24" class="text-faint" :stroke-width="1.3" />
-          <p class="text-[12px] font-medium text-muted">
+          <CircleSlash :size="30" class="text-faint" :stroke-width="1.3" />
+          <p class="text-[15px] font-medium text-muted">
             {{ logs.lines.length ? t('console.noMatches') : t('console.noHistory') }}
           </p>
-          <p class="max-w-xs text-[11px] leading-relaxed text-faint">
+          <p class="max-w-sm text-[13px] leading-relaxed text-faint">
             {{ logs.lines.length ? t('console.noMatchesHint') : t('console.noHistoryHint') }}
           </p>
           <button
             v-if="logs.lines.length"
             type="button"
-            class="mt-1 font-mono text-[11px] tracking-[0.06em] text-orange hover:text-orange-hi"
+            class="mt-1 font-mono text-[13px] text-blood-hi hover:text-orange-hi"
             @click="search = ''; source = 'all'; selectAllLevels()"
           >
             {{ t('console.resetFilters') }}
@@ -685,11 +695,11 @@ onBeforeUnmount(() => {
         <div v-else class="min-w-full py-1 font-mono">
           <div
             v-if="logs.nextCursor"
-            class="flex justify-center border-b border-line/50 py-1.5"
+            class="flex justify-center border-b border-line/50 py-2"
           >
             <button
               type="button"
-              class="font-mono text-[11px] tracking-[0.06em] text-faint transition-colors hover:text-orange"
+              class="font-mono text-[12px] tracking-[0.02em] text-faint transition-colors hover:text-orange"
               :disabled="logs.loadingMore"
               @click="logs.loadOlder(currentFilters())"
             >
@@ -699,17 +709,17 @@ onBeforeUnmount(() => {
           <div
             v-for="line in filtered"
             :key="line.id"
-            class="log-line flex items-start gap-2 px-3 py-1 text-[12px] leading-[1.5] transition-colors duration-150 hover:bg-white/[0.03]"
+            class="log-line flex items-start gap-3 px-4 py-1.5 text-[13px] leading-[1.55] transition-colors duration-150 hover:bg-white/[0.035]"
             :class="[rowTint(line), liveIds.has(line.id) ? 'log-line-live' : '']"
           >
-            <span class="w-[62px] shrink-0 select-none pt-px text-[11px] tabular-nums text-faint">{{ formatClock(line.ts) }}</span>
-            <span class="w-[48px] shrink-0 pt-px text-[11px] font-medium tracking-[0.04em]" :class="levelClass(line.level)">
+            <span class="w-[72px] shrink-0 select-none pt-px text-[12px] tabular-nums text-faint">{{ formatClock(line.ts) }}</span>
+            <span class="w-[56px] shrink-0 pt-px text-[12px] font-semibold tracking-[0.02em]" :class="levelClass(line.level)">
               {{ line.level }}
             </span>
-            <span class="hidden w-[44px] shrink-0 pt-px text-[11px] text-faint sm:block">{{ line.source }}</span>
-            <span class="min-w-0 flex-1 break-words text-ink/90">
+            <span class="hidden w-[52px] shrink-0 pt-px text-[12px] text-faint sm:block">{{ line.source }}</span>
+            <span class="min-w-0 flex-1 break-words text-ink">
               <template v-for="(part, index) in highlight(line.message)" :key="index">
-                <mark v-if="part.match" class="rounded-sm bg-orange/25 px-0.5 text-orange-hi">{{ part.text }}</mark>
+                <mark v-if="part.match" class="rounded-sm bg-blood/35 px-0.5 text-blood-hi">{{ part.text }}</mark>
                 <template v-else>{{ part.text }}</template>
               </template>
             </span>
@@ -718,9 +728,9 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Command -->
-      <div class="border-t border-line bg-elev/40">
-        <div class="flex items-center gap-2 px-3 py-2.5">
-          <ChevronRight :size="14" class="shrink-0" :class="canCommand ? 'text-orange' : 'text-faint'" />
+      <div class="border-t border-line bg-elev/60">
+        <div class="flex items-center gap-2.5 px-4 py-3">
+          <ChevronRight :size="18" class="shrink-0" :class="canCommand ? 'text-orange' : 'text-faint'" />
           <CommandInput
             ref="commandInputRef"
             v-model="commandInput"
@@ -732,15 +742,15 @@ onBeforeUnmount(() => {
             @history-prev="historyPrev"
             @history-next="historyNext"
           />
-          <span v-if="commandRunning" class="shrink-0 font-mono text-[11px] tracking-[0.06em] text-amber">{{ t('console.running') }}</span>
+          <span v-if="commandRunning" class="shrink-0 font-mono text-[12px] tracking-[0.02em] text-amber">{{ t('console.running') }}</span>
           <Tooltip v-else :content="historyTooltip">
             <span
               tabindex="0"
               role="note"
               :aria-label="t('console.historyHintLabel')"
-              class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded text-faint transition-colors hover:text-muted sm:h-8 sm:w-8"
+              class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-faint transition-colors hover:bg-panel2 hover:text-muted"
             >
-              <History :size="13" />
+              <History :size="16" />
             </span>
           </Tooltip>
           <Tooltip :content="t('console.sendCommand')">
@@ -748,15 +758,16 @@ onBeforeUnmount(() => {
               :label="t('console.sendCommand')"
               variant="outline"
               size="md"
+              class="!h-11 !w-11 !border-orange/60 !text-orange-hi"
               :disabled="!canCommand || !commandInput.trim() || commandRunning"
               @click="sendCommand()"
             >
-              <Send :size="13" />
+              <Send :size="16" />
             </IconButton>
           </Tooltip>
         </div>
 
-        <div class="flex flex-wrap items-center gap-1.5 border-t border-line/60 px-3 py-2">
+        <div class="flex flex-wrap items-center gap-1.5 border-t border-line/70 px-4 py-2.5">
           <button
             v-for="quick in [
               { cmd: 'save', label: 'save' },
@@ -767,8 +778,8 @@ onBeforeUnmount(() => {
             ]"
             :key="quick.cmd"
             type="button"
-            class="min-h-10 rounded border px-2 py-1 font-mono text-[11px] transition-colors disabled:opacity-40 sm:min-h-0 sm:px-1.5 sm:py-0.5"
-            :class="quick.cmd === 'quit' ? 'border-red/25 text-red/70 hover:bg-red/10 hover:text-red' : 'border-line text-faint hover:border-linehi hover:text-ink'"
+            class="min-h-9 rounded-md border px-2.5 py-1 font-mono text-[12px] transition-colors disabled:opacity-40"
+            :class="quick.cmd === 'quit' ? 'border-blood/45 text-blood-hi hover:bg-blood/15' : 'border-line text-muted hover:border-linehi hover:bg-panel2 hover:text-ink'"
             :disabled="!canCommand || commandRunning"
             @click="quickCommand(quick.cmd)"
           >
@@ -776,48 +787,36 @@ onBeforeUnmount(() => {
           </button>
           <span
             v-if="lastResult"
-            class="ml-auto flex max-w-full items-center gap-1 truncate font-mono text-[11px]"
-            :class="lastResult.ok ? 'text-lime' : 'text-red-hi'"
+            class="ml-auto flex max-w-full items-center gap-2 truncate font-mono text-[12px]"
+            :class="lastResult.ok ? 'text-lime' : 'text-blood-hi'"
             role="status"
           >
-            <span class="h-1 w-1 rounded-full" :class="lastResult.ok ? 'bg-lime' : 'bg-red'" />
+            <span class="h-1.5 w-1.5 rounded-full" :class="lastResult.ok ? 'bg-lime' : 'bg-blood-hi'" />
             {{ lastResult.text }}
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 bg-inset/65 px-4 py-2 font-mono text-[12px] tracking-[0.02em] text-faint">
+          <span>
+            {{ t('console.showing', { shown: filtered.length.toLocaleString(locale === 'ru' ? 'ru-RU' : 'en-US'), total: logs.lines.length.toLocaleString(locale === 'ru' ? 'ru-RU' : 'en-US') }) }}
+            <span class="mx-1.5 text-linehi">·</span>
+            {{ t('console.lineCap') }}
+            <span v-if="logs.droppedCount" class="ml-1.5 text-amber">· {{ t('console.trimmed', { count: logs.droppedCount }) }}</span>
+          </span>
+          <span class="flex items-center gap-2">
+            <span>{{ t('console.sessionBuffer') }}</span>
+            <span class="h-3 w-px bg-line" />
+            <span>{{ streamStatus === 'connected' ? t('console.tailAttached') : t('console.tailDetached') }}</span>
           </span>
         </div>
       </div>
     </section>
-
-    <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1 font-mono text-[11px] tracking-[0.06em] text-faint">
-      <span>
-        {{ t('console.showing', { shown: filtered.length.toLocaleString(locale === 'ru' ? 'ru-RU' : 'en-US'), total: logs.lines.length.toLocaleString(locale === 'ru' ? 'ru-RU' : 'en-US') }) }}
-        <span class="mx-1 text-linehi">·</span>
-        {{ t('console.lineCap') }}
-        <span v-if="logs.droppedCount" class="ml-1 text-amber">· {{ t('console.trimmed', { count: logs.droppedCount }) }}</span>
-      </span>
-      <span class="flex items-center gap-2">
-        <span>{{ t('console.sessionBuffer') }}</span>
-        <span class="h-2.5 w-px bg-line" />
-        <span>{{ streamStatus === 'connected' ? t('console.tailAttached') : t('console.tailDetached') }}</span>
-      </span>
-    </div>
   </div>
 </template>
 
 <style scoped>
 .log-line {
   content-visibility: auto;
-  contain-intrinsic-size: 22px;
-}
-
-.console-scroll {
-  height: 40dvh;
-  min-height: 280px;
-}
-
-@media (min-width: 1024px) {
-  .console-scroll {
-    height: clamp(340px, calc(100dvh - 27rem), 680px);
-    min-height: 340px;
-  }
+  contain-intrinsic-size: 26px;
 }
 </style>

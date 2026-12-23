@@ -435,16 +435,16 @@ onBeforeUnmount(() => {
           role="dialog"
           aria-modal="true"
           :aria-label="t('palette.dialogLabel')"
-          class="relative w-full max-w-[640px] animate-slide-up overflow-hidden rounded-xl border border-linehi bg-panel shadow-lift"
+          class="relative w-full max-w-[680px] animate-slide-up overflow-hidden rounded-xl border border-linehi bg-panel shadow-lift"
         >
-          <div class="flex items-center gap-3 border-b border-line px-4">
-            <Search :size="16" class="shrink-0 text-orange" />
+          <div class="flex items-center gap-3 border-b border-line px-5">
+            <Search :size="20" class="shrink-0 text-blood-hi" />
             <input
               ref="inputRef"
               v-model="query"
               type="text"
               :placeholder="t('palette.placeholder')"
-              class="h-12 w-full bg-transparent font-sans text-[14px] text-ink outline-none placeholder:text-faint"
+              class="h-14 w-full bg-transparent font-sans text-[16px] text-ink outline-none placeholder:text-faint"
               :aria-label="t('palette.searchLabel')"
               :aria-activedescendant="flatItems[activeIndex] ? `palette-option-${activeIndex}` : undefined"
               autocomplete="off"
@@ -453,14 +453,14 @@ onBeforeUnmount(() => {
             <span class="kbd shrink-0">ESC</span>
           </div>
 
-          <div ref="listRef" class="max-h-[54vh] overflow-y-auto p-1.5 scroll-thin" role="listbox" :aria-label="t('palette.listLabel')">
-            <div v-if="!flatItems.length" class="px-4 py-10 text-center">
-              <p class="text-[13px] font-medium text-ink">{{ t('palette.noMatches') }}</p>
-              <p class="mt-1 text-[11px] text-faint">{{ t('palette.noMatchesHint') }}</p>
+          <div ref="listRef" class="max-h-[56vh] overflow-y-auto p-2 scroll-thin" role="listbox" :aria-label="t('palette.listLabel')">
+            <div v-if="!flatItems.length" class="px-4 py-12 text-center">
+              <p class="text-[15px] font-semibold text-ink">{{ t('palette.noMatches') }}</p>
+              <p class="mt-1.5 text-[13px] text-faint">{{ t('palette.noMatchesHint') }}</p>
             </div>
 
             <template v-for="group in indexedGroups" :key="group.label">
-              <p class="px-2.5 pb-1 pt-2.5 font-mono text-[11px] tracking-[0.08em] text-faint">
+              <p class="px-3 pb-1.5 pt-3 font-mono text-[12px] font-semibold tracking-[0.04em] text-faint">
                 {{ group.groupLabel }}
               </p>
               <button
@@ -471,54 +471,54 @@ onBeforeUnmount(() => {
                 role="option"
                 :aria-selected="index === activeIndex"
                 :data-palette-index="index"
-                class="flex w-full items-center gap-3 rounded px-2.5 py-2 text-left transition-colors"
+                class="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors"
                 :class="
                   index === activeIndex
-                    ? 'bg-panel2 text-ink'
-                    : 'text-muted hover:bg-panel2/60 hover:text-ink'
+                    ? 'bg-blood/[0.12] text-ink'
+                    : 'text-muted hover:bg-panel2/70 hover:text-ink'
                 "
                 @mouseenter="activeIndex = index"
                 @click="execute(item)"
               >
                 <span
-                  class="flex h-7 w-7 shrink-0 items-center justify-center rounded border"
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border"
                   :class="
                     index === activeIndex
-                      ? 'border-orange/40 bg-orange/10 text-orange-hi'
+                      ? 'border-blood/50 bg-blood/10 text-blood-hi'
                       : 'border-line bg-elev'
                   "
                 >
-                  <component :is="item.icon" :size="14" :stroke-width="1.8" />
+                  <component :is="item.icon" :size="16" :stroke-width="1.8" />
                 </span>
                 <span class="min-w-0 flex-1">
                   <span class="flex items-center gap-2">
-                    <span class="truncate text-[13px] font-medium">{{ item.label }}</span>
+                    <span class="truncate text-[15px] font-medium">{{ item.label }}</span>
                     <span
                       v-if="item.id === `server-${servers.currentId}`"
-                      class="font-mono text-[11px] tracking-[0.08em] text-orange"
+                      class="font-mono text-[12px] font-semibold tracking-[0.04em] text-blood-hi"
                     >
                       {{ t('palette.current') }}
                     </span>
                   </span>
-                  <span class="mt-0.5 block truncate text-[11px] text-faint">{{ item.description }}</span>
+                  <span class="mt-0.5 block truncate text-[13px] text-muted">{{ item.description }}</span>
                 </span>
-                <kbd v-if="item.hint" class="hidden shrink-0 font-mono text-[11px] text-faint sm:block">
+                <kbd v-if="item.hint" class="hidden shrink-0 font-mono text-[12px] text-faint sm:block">
                   {{ item.hint }}
                 </kbd>
                 <ArrowRight
                   v-else
-                  :size="12"
+                  :size="14"
                   class="shrink-0 transition-opacity"
-                  :class="index === activeIndex ? 'text-orange opacity-100' : 'opacity-0'"
+                  :class="index === activeIndex ? 'text-blood-hi opacity-100' : 'opacity-0'"
                 />
               </button>
             </template>
           </div>
 
-          <div class="flex items-center justify-between border-t border-line bg-inset/50 px-4 py-2">
-            <div class="flex items-center gap-3 font-mono text-[11px] tracking-[0.06em] text-faint">
+          <div class="flex items-center justify-between border-t border-line bg-inset/50 px-5 py-3">
+            <div class="flex flex-wrap items-center gap-4 font-mono text-[12px] tracking-[0.03em] text-faint">
               <span class="flex items-center gap-1"><span class="kbd">↑</span><span class="kbd">↓</span> {{ t('palette.navigate') }}</span>
-              <span class="flex items-center gap-1"><CornerDownLeft :size="10" /> {{ t('palette.select') }}</span>
+              <span class="flex items-center gap-1.5"><CornerDownLeft :size="12" /> {{ t('palette.select') }}</span>
             </div>
           </div>
         </div>

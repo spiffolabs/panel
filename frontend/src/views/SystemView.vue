@@ -343,11 +343,11 @@ onBeforeUnmount(() => {
     <PageHeader :title="t('system.title')">
       <template #actions>
         <Button variant="ghost" size="sm" @click="copyDiagnostics">
-          <template #icon><ClipboardCheck :size="13" /></template>
+          <template #icon><ClipboardCheck :size="15" /></template>
           {{ t('system.copyDiagnostics') }}
         </Button>
         <Button variant="secondary" size="sm" :loading="refreshing" @click="refreshAll">
-          <template #icon><RefreshCw :size="13" /></template>
+          <template #icon><RefreshCw :size="15" /></template>
           {{ t('system.refresh') }}
         </Button>
       </template>
@@ -355,87 +355,108 @@ onBeforeUnmount(() => {
 
     <div
       v-if="systemError"
-      class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red/30 bg-red/[0.06] px-4 py-3"
+      class="incident-band relative mb-5 flex animate-incident-in flex-wrap items-center justify-between gap-3 py-3 pl-5 pr-4"
       role="alert"
     >
-      <p class="flex items-center gap-2 text-[12px] text-red-hi">
-        <AlertTriangle :size="13" />
+      <span class="control-rail control-rail-blood" aria-hidden="true" />
+      <p class="flex items-center gap-2.5 text-[14px] text-blood-hi">
+        <AlertTriangle :size="16" />
         {{ systemError }}
       </p>
       <Button variant="ghost" size="sm" @click="loadSystem()">{{ t('common.tryAgain') }}</Button>
     </div>
 
+    <div
+      v-if="system && !system.docker.available"
+      class="incident-band relative mb-5 flex animate-incident-in flex-wrap items-center justify-between gap-3 py-3.5 pl-5 pr-4"
+      role="alert"
+    >
+      <span class="control-rail control-rail-blood" aria-hidden="true" />
+      <div class="flex items-start gap-3">
+        <AlertTriangle :size="18" class="mt-0.5 shrink-0 text-blood-hi" />
+        <div>
+          <p class="text-[14px] font-semibold text-ink">{{ t('system.dockerTitle') }}</p>
+          <p class="mt-1 text-[13px] text-muted">{{ t('system.dockerUnavailableNote') }}</p>
+        </div>
+      </div>
+      <Button variant="secondary" size="sm" :loading="refreshing" @click="refreshAll">{{ t('system.refresh') }}</Button>
+    </div>
+
     <!-- Runtime summary -->
-    <div class="mb-4 overflow-hidden rounded-lg border border-line bg-panel shadow-card">
+    <div class="mb-6 overflow-hidden rounded-lg border border-line bg-panel shadow-card">
       <div v-if="systemLoading && !system" class="grid grid-cols-2 divide-x divide-y divide-line/60 md:grid-cols-4 md:divide-y-0">
-        <div v-for="n in 4" :key="n" class="p-4">
+        <div v-for="n in 4" :key="n" class="p-5">
           <Skeleton class="h-3 w-16" />
           <Skeleton class="mt-3 h-6 w-24" />
           <Skeleton class="mt-2 h-3 w-20" />
         </div>
       </div>
       <div v-else-if="system" class="grid grid-cols-2 divide-x divide-y divide-line/60 md:grid-cols-4 md:divide-y-0">
-        <div class="p-4">
+        <div class="relative p-5">
+          <span class="absolute inset-x-0 top-0 h-[3px] bg-blood" aria-hidden="true" />
           <div class="flex items-center justify-between">
-            <p class="font-mono text-[11px] tracking-[0.08em] text-faint">{{ t('system.summaryPanel') }}</p>
-            <Activity :size="12" class="text-cyan" />
+            <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('system.summaryPanel') }}</p>
+            <Activity :size="15" class="text-blood-hi" />
           </div>
-          <p class="mt-2 flex items-baseline gap-1.5">
-            <span class="text-[20px] font-semibold leading-none tracking-tight text-ink">v{{ system.version }}</span>
+          <p class="mt-2.5 flex items-baseline gap-2">
+            <span class="text-[24px] font-semibold leading-none tracking-tight text-ink">v{{ system.version }}</span>
             <Badge :tone="system.runtime === 'mock' ? 'cyan' : 'lime'">{{ system.runtime }}</Badge>
           </p>
-          <p class="mt-1.5 font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('system.summaryUptime', { time: formatUptime(system.uptimeSec) }) }}</p>
+          <p class="mt-2 font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('system.summaryUptime', { time: formatUptime(system.uptimeSec) }) }}</p>
         </div>
-        <div class="p-4">
+        <div class="relative p-5">
+          <span class="absolute inset-x-0 top-0 h-[3px]" :class="system.docker.available ? 'bg-lime' : 'bg-blood'" aria-hidden="true" />
           <div class="flex items-center justify-between">
-            <p class="font-mono text-[11px] tracking-[0.08em] text-faint">{{ t('system.summaryDocker') }}</p>
-            <Container :size="12" :class="system.docker.available ? 'text-lime' : 'text-red-hi'" />
+            <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('system.summaryDocker') }}</p>
+            <Container :size="15" :class="system.docker.available ? 'text-lime' : 'text-blood-hi'" />
           </div>
-          <p class="mt-2 flex items-baseline gap-1.5">
-            <span class="text-[20px] font-semibold leading-none tracking-tight" :class="system.docker.available ? 'text-lime' : 'text-red-hi'">
+          <p class="mt-2.5 flex items-baseline gap-2">
+            <span class="text-[24px] font-semibold leading-none tracking-tight" :class="system.docker.available ? 'text-lime' : 'text-blood-hi'">
               {{ system.docker.available ? t('system.summaryOnline') : t('system.summaryOffline') }}
             </span>
-            <span class="font-mono text-[11px] text-faint">{{ system.docker.serverVersion ?? t('system.noVersion') }}</span>
+            <span class="font-mono text-[12px] text-faint">{{ system.docker.serverVersion ?? t('system.noVersion') }}</span>
           </p>
-          <p class="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] tracking-[0.06em] text-faint">
+          <p class="mt-2 flex items-center gap-2 font-mono text-[12px] tracking-[0.02em] text-faint">
             {{ t('system.containersCount', { count: system.docker.containers }) }}
             <Badge v-if="system.docker.isDind" tone="violet">DinD</Badge>
           </p>
         </div>
-        <div class="p-4">
+        <div class="relative p-5">
+          <span class="absolute inset-x-0 top-0 h-[3px]" :class="storagePercent >= 90 ? 'bg-blood' : storagePercent >= 80 ? 'bg-amber' : 'bg-rust'" aria-hidden="true" />
           <div class="flex items-center justify-between">
-            <p class="font-mono text-[11px] tracking-[0.08em] text-faint">{{ t('system.summaryStorage') }}</p>
-            <HardDrive :size="12" class="text-orange" />
+            <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('system.summaryStorage') }}</p>
+            <HardDrive :size="15" :class="storagePercent >= 90 ? 'text-blood-hi' : storagePercent >= 80 ? 'text-amber' : 'text-orange-hi'" />
           </div>
-          <p class="mt-2 flex items-baseline gap-1.5">
-            <span class="text-[20px] font-semibold leading-none tracking-tight text-ink">{{ storageUsed.toFixed(1) }}</span>
-            <span class="font-mono text-[11px] text-faint">/ {{ system.storage.totalGb.toFixed(1) }} {{ t('units.gb') }}</span>
+          <p class="mt-2.5 flex items-baseline gap-2">
+            <span class="text-[24px] font-semibold leading-none tracking-tight text-ink">{{ storageUsed.toFixed(1) }}</span>
+            <span class="font-mono text-[12px] text-faint">/ {{ system.storage.totalGb.toFixed(1) }} {{ t('units.gb') }}</span>
           </p>
-          <div class="mt-2 flex h-1 overflow-hidden rounded-full bg-inset">
+          <div class="mt-2.5 flex h-2 overflow-hidden rounded-full bg-inset">
             <div class="h-full bg-orange/80" :style="{ width: `${Math.min(100, usedByOther / system.storage.totalGb * 100)}%` }" />
             <div class="h-full bg-lime/70" :style="{ width: `${Math.min(100, backupsPercent)}%` }" />
           </div>
-          <p class="mt-1 font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('system.freeGb', { size: system.storage.freeGb.toFixed(1) }) }}</p>
+          <p class="mt-2 font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('system.freeGb', { size: system.storage.freeGb.toFixed(1) }) }}</p>
         </div>
-        <div class="p-4">
+        <div class="relative p-5">
+          <span class="absolute inset-x-0 top-0 h-[3px]" :class="system.steam.configured ? 'bg-olive' : 'bg-amber'" aria-hidden="true" />
           <div class="flex items-center justify-between">
-            <p class="font-mono text-[11px] tracking-[0.08em] text-faint">{{ t('system.summarySteam') }}</p>
-            <KeyRound :size="12" :class="system.steam.configured ? 'text-lime' : 'text-amber'" />
+            <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('system.summarySteam') }}</p>
+            <KeyRound :size="15" :class="system.steam.configured ? 'text-lime' : 'text-amber'" />
           </div>
-          <p class="mt-2 flex items-baseline gap-1.5">
-            <span class="text-[20px] font-semibold leading-none tracking-tight" :class="system.steam.configured ? 'text-lime' : 'text-amber'">
+          <p class="mt-2.5 flex items-baseline gap-2">
+            <span class="text-[24px] font-semibold leading-none tracking-tight" :class="system.steam.configured ? 'text-lime' : 'text-amber'">
               {{ system.steam.configured ? t('system.summaryConnected') : t('system.summaryNoKey') }}
             </span>
           </p>
-          <p class="mt-1.5 font-mono text-[11px] tracking-[0.06em] text-faint">
+          <p class="mt-2 font-mono text-[12px] tracking-[0.02em] text-faint">
             {{ system.steam.configured ? t('system.workshopOnline') : t('system.workshopFallback') }}
           </p>
         </div>
       </div>
     </div>
 
-    <div class="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-      <div class="min-w-0 space-y-4">
+    <div class="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <div class="min-w-0 space-y-6">
         <!-- Docker -->
         <Panel :title="t('system.dockerTitle')" :eyebrow="t('system.dockerEyebrow')" :icon="Container">
           <template #actions>
@@ -445,58 +466,58 @@ onBeforeUnmount(() => {
             <Skeleton v-for="n in 5" :key="n" class="h-5" />
           </div>
           <div v-else-if="system" class="space-y-3">
-            <div class="grid gap-2 sm:grid-cols-2">
-              <div class="rounded border border-line bg-elev px-3 py-2.5">
-                <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('system.daemonHost') }}</p>
-                <p class="mt-1 flex items-center gap-1 break-all font-mono text-[11px] text-ink">
+            <div class="grid gap-3 sm:grid-cols-2">
+              <div class="inset-well px-3.5 py-3">
+                <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('system.daemonHost') }}</p>
+                <p class="mt-1.5 flex items-center gap-1.5 break-all font-mono text-[14px] text-ink">
                   {{ system.docker.host }}
                   <CopyButton :value="system.docker.host" :label="t('system.dockerHost')" />
                 </p>
               </div>
-              <div class="rounded border border-line bg-elev px-3 py-2.5">
-                <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('system.engineVersion') }}</p>
-                <p class="mt-1 font-mono text-[11px] text-ink">{{ system.docker.serverVersion ?? t('system.notReported') }}</p>
+              <div class="inset-well px-3.5 py-3">
+                <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('system.engineVersion') }}</p>
+                <p class="mt-1.5 font-mono text-[14px] text-ink">{{ system.docker.serverVersion ?? t('system.notReported') }}</p>
               </div>
-              <div class="rounded border border-line bg-elev px-3 py-2.5">
-                <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('system.mode') }}</p>
-                <p class="mt-1 flex items-center gap-1.5 font-mono text-[11px] text-ink">
+              <div class="inset-well px-3.5 py-3">
+                <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('system.mode') }}</p>
+                <p class="mt-1.5 flex items-center gap-2 font-mono text-[14px] text-ink">
                   {{ system.docker.isDind ? t('system.dockerInDocker') : t('system.hostSocket') }}
                   <Badge :tone="system.docker.isDind ? 'violet' : 'muted'">{{ system.runtime }}</Badge>
                 </p>
               </div>
-              <div class="rounded border border-line bg-elev px-3 py-2.5">
-                <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('system.containers') }}</p>
-                <p class="mt-1 font-mono text-[11px] text-ink">{{ t('system.managedCount', { count: system.docker.containers }) }}</p>
+              <div class="inset-well px-3.5 py-3">
+                <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('system.containers') }}</p>
+                <p class="mt-1.5 font-mono text-[14px] text-ink">{{ t('system.managedCount', { count: system.docker.containers }) }}</p>
               </div>
             </div>
             <div>
-              <p class="mb-1.5 font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('system.daemonLimits') }}</p>
-              <div class="grid grid-cols-2 gap-2">
-                <div class="flex items-center justify-between rounded border border-line bg-panel/60 px-3 py-2">
-                  <span class="flex items-center gap-1.5 font-mono text-[11px] tracking-[0.06em] text-faint">
-                    <Cpu :size="10" /> {{ t('system.cpu') }}
+              <p class="mb-2 font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('system.daemonLimits') }}</p>
+              <div class="grid grid-cols-2 gap-3">
+                <div class="flex items-center justify-between rounded-md border border-line bg-panel/60 px-3.5 py-3">
+                  <span class="flex items-center gap-2 font-mono text-[12px] tracking-[0.02em] text-faint">
+                    <Cpu :size="13" /> {{ t('system.cpu') }}
                   </span>
-                  <span class="font-mono text-[11px] text-ink">{{ system.docker.limits.cpuCores ?? t('system.unlimited') }}</span>
+                  <span class="font-mono text-[14px] text-ink">{{ system.docker.limits.cpuCores ?? t('system.unlimited') }}</span>
                 </div>
-                <div class="flex items-center justify-between rounded border border-line bg-panel/60 px-3 py-2">
-                  <span class="flex items-center gap-1.5 font-mono text-[11px] tracking-[0.06em] text-faint">
-                    <Database :size="10" /> {{ t('system.ram') }}
+                <div class="flex items-center justify-between rounded-md border border-line bg-panel/60 px-3.5 py-3">
+                  <span class="flex items-center gap-2 font-mono text-[12px] tracking-[0.02em] text-faint">
+                    <Database :size="13" /> {{ t('system.ram') }}
                   </span>
-                  <span class="font-mono text-[11px] text-ink">{{ system.docker.limits.memoryMb ? `${system.docker.limits.memoryMb} MB` : t('system.unlimited') }}</span>
+                  <span class="font-mono text-[14px] text-ink">{{ system.docker.limits.memoryMb ? `${system.docker.limits.memoryMb} MB` : t('system.unlimited') }}</span>
                 </div>
               </div>
             </div>
-            <p v-if="!system.docker.available" class="rounded border border-red/25 bg-red/[0.05] px-3 py-2.5 text-[11px] leading-relaxed text-red-hi">
+            <p v-if="!system.docker.available" class="incident-band relative py-3 pl-4 pr-3.5 text-[13px] leading-relaxed text-blood-hi">
               {{ t('system.dockerUnavailableNote') }}
             </p>
-            <div class="flex flex-wrap items-center gap-2 border-t border-line/60 pt-3">
-              <code class="rounded border border-line bg-bg px-2 py-1 font-mono text-[11px] text-muted">docker info</code>
+            <div class="flex flex-wrap items-center gap-3 border-t border-line/60 pt-4">
+              <code class="rounded-md border border-line bg-inset px-2.5 py-1.5 font-mono text-[13px] text-muted">docker info</code>
               <button
                 type="button"
-                class="flex items-center gap-1 font-mono text-[11px] tracking-[0.06em] text-faint hover:text-ink"
+                class="flex min-h-10 items-center gap-2 rounded px-1 font-mono text-[12px] tracking-[0.02em] text-faint hover:text-ink"
                 @click="copyCommand(`docker info --format '{{ .ServerVersion }}'`, t('system.dockerCommand'))"
               >
-                <Copy :size="10" />
+                <Copy :size="13" />
                 {{ t('system.copy') }}
               </button>
             </div>
@@ -506,39 +527,39 @@ onBeforeUnmount(() => {
         <!-- Storage -->
         <Panel :title="t('system.storageTitle')" :eyebrow="t('system.storageEyebrow')" :icon="HardDrive">
           <div v-if="system" class="space-y-4">
-            <div class="flex items-center justify-between gap-3 rounded border border-line bg-elev px-3 py-2.5">
+            <div class="inset-well flex items-center justify-between gap-3 px-3.5 py-3">
               <div class="min-w-0">
-                <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('system.dataDirectory') }}</p>
-                <p class="mt-1 truncate font-mono text-[11px] text-ink">{{ system.storage.dataDir }}</p>
+                <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('system.dataDirectory') }}</p>
+                <p class="mt-1.5 truncate font-mono text-[14px] text-ink">{{ system.storage.dataDir }}</p>
               </div>
               <CopyButton :value="system.storage.dataDir" :label="t('system.dataDirCopy')" />
             </div>
             <div>
-              <div class="mb-2 flex items-baseline justify-between">
-                <span class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('system.capacity') }}</span>
-                <span class="font-mono text-[11px] text-ink">
+              <div class="mb-2.5 flex items-baseline justify-between">
+                <span class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('system.capacity') }}</span>
+                <span class="font-mono text-[13px] text-ink">
                   {{ storageUsed.toFixed(1) }} / {{ system.storage.totalGb.toFixed(1) }} {{ t('units.gb') }}
                   <span class="text-faint">· {{ formatPercent(storagePercent, 1) }}</span>
                 </span>
               </div>
-              <div class="flex h-2 overflow-hidden rounded-sm bg-inset">
-                <div class="h-full bg-orange/80" :style="{ width: `${Math.min(100, (usedByOther / system.storage.totalGb) * 100)}%` }" />
+              <div class="flex h-2.5 overflow-hidden rounded-full bg-inset">
+                <div class="h-full" :class="storagePercent >= 90 ? 'bg-blood' : storagePercent >= 80 ? 'bg-amber' : 'bg-orange/80'" :style="{ width: `${Math.min(100, (usedByOther / system.storage.totalGb) * 100)}%` }" />
                 <div class="h-full bg-lime/70" :style="{ width: `${Math.min(100, backupsPercent)}%` }" />
               </div>
-              <div class="mt-2 flex flex-wrap items-center gap-3 font-mono text-[11px] tracking-[0.06em] text-faint">
-                <span class="flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-sm bg-orange/80" /> {{ t('system.worldAndData') }}</span>
-                <span class="flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-sm bg-lime/70" /> {{ t('system.backups') }}</span>
+              <div class="mt-2.5 flex flex-wrap items-center gap-3 font-mono text-[12px] tracking-[0.02em] text-faint">
+                <span class="flex items-center gap-1.5"><span class="h-1.5 w-1.5 rounded-sm bg-orange/80" /> {{ t('system.worldAndData') }}</span>
+                <span class="flex items-center gap-1.5"><span class="h-1.5 w-1.5 rounded-sm bg-lime/70" /> {{ t('system.backups') }}</span>
                 <span class="ml-auto">{{ t('system.freeGb', { size: system.storage.freeGb.toFixed(1) }) }}</span>
               </div>
             </div>
-            <div class="grid grid-cols-2 gap-2">
-              <div class="rounded border border-line bg-panel/60 px-3 py-2">
-                <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('system.backups') }}</p>
-                <p class="mt-1 font-mono text-[12px] text-ink">{{ system.storage.backupsGb.toFixed(1) }} {{ t('units.gb') }}</p>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="rounded-md border border-line bg-panel/60 px-3.5 py-3">
+                <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('system.backups') }}</p>
+                <p class="mt-1.5 font-mono text-[14px] text-ink">{{ system.storage.backupsGb.toFixed(1) }} {{ t('units.gb') }}</p>
               </div>
-              <div class="rounded border border-line bg-panel/60 px-3 py-2">
-                <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('system.free') }}</p>
-                <p class="mt-1 font-mono text-[12px] text-lime">{{ system.storage.freeGb.toFixed(1) }} {{ t('units.gb') }}</p>
+              <div class="rounded-md border border-line bg-panel/60 px-3.5 py-3">
+                <p class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('system.free') }}</p>
+                <p class="mt-1.5 font-mono text-[14px] text-lime">{{ system.storage.freeGb.toFixed(1) }} {{ t('units.gb') }}</p>
               </div>
             </div>
           </div>
@@ -564,13 +585,13 @@ onBeforeUnmount(() => {
                 href="https://steamcommunity.com/dev/apikey"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex items-center gap-1.5 font-mono text-[11px] tracking-[0.06em] text-orange hover:text-orange-hi"
+                class="inline-flex items-center gap-1.5 font-mono text-[13px] tracking-[0.02em] text-blood-hi underline decoration-blood-hi/30 underline-offset-2 hover:decoration-blood-hi"
               >
                 {{ t('system.getSteamKey') }}
-                <ExternalLink :size="10" />
+                <ExternalLink :size="13" />
               </a>
-              <span class="h-3 w-px bg-line" />
-              <code class="font-mono text-[11px] text-faint">SPIFFO_STEAM_API_KEY</code>
+              <span class="h-4 w-px bg-line" />
+              <code class="font-mono text-[13px] text-faint">SPIFFO_STEAM_API_KEY</code>
               <CopyButton value="SPIFFO_STEAM_API_KEY" :label="t('system.steamKeyVariable')" />
             </div>
           </div>
@@ -579,43 +600,43 @@ onBeforeUnmount(() => {
         <!-- Docs hints -->
         <Panel :title="t('system.operatorNotes')" :eyebrow="t('system.operatorNotesEyebrow')" :icon="BookOpen">
           <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2 rounded border border-line bg-elev px-3 py-2">
-              <code class="truncate font-mono text-[11px] text-muted">docker compose --profile dind up -d</code>
+            <div class="inset-well flex items-center justify-between gap-2 px-3.5 py-2.5">
+              <code class="truncate font-mono text-[13px] text-muted">docker compose --profile dind up -d</code>
               <CopyButton :value="`docker compose --profile dind up -d`" :label="t('system.dindCommandCopy')" />
             </div>
-            <div class="flex items-center justify-between gap-2 rounded border border-line bg-elev px-3 py-2">
-              <code class="truncate font-mono text-[11px] text-muted">curl -s /api/v1/health</code>
+            <div class="inset-well flex items-center justify-between gap-2 px-3.5 py-2.5">
+              <code class="truncate font-mono text-[13px] text-muted">curl -s /api/v1/health</code>
               <CopyButton :value="'curl -s /api/v1/health'" :label="t('system.healthCheckCopy')" />
             </div>
             <a
               href="/api/v1/health"
               target="_blank"
               rel="noopener noreferrer"
-              class="flex items-center justify-between gap-2 rounded border border-line bg-panel px-3 py-2 text-[11px] text-muted transition-colors hover:border-linehi hover:text-ink"
+              class="flex items-center justify-between gap-3 rounded-md border border-line bg-panel px-3.5 py-3 text-[13px] text-muted transition-colors hover:border-linehi hover:text-ink"
             >
               {{ t('system.openHealthJson') }}
-              <ExternalLink :size="11" class="text-faint" />
+              <ExternalLink :size="14" class="text-faint" />
             </a>
           </div>
         </Panel>
       </div>
 
       <!-- Panel settings -->
-      <div class="min-w-0 space-y-4">
+      <div class="min-w-0 space-y-6">
         <Panel :title="t('system.panelSettings')" :eyebrow="t('system.panelSettingsEyebrow')" :icon="ServerCog">
           <div v-if="settingsLoading" class="space-y-3">
             <Skeleton v-for="n in 5" :key="n" class="h-9" />
           </div>
-          <div v-else-if="settingsError" class="rounded border border-red/25 bg-red/[0.05] px-3 py-2.5 text-[11px] text-red-hi">
+          <div v-else-if="settingsError" class="incident-band relative py-3 pl-4 pr-3.5 text-[13px] text-blood-hi">
             {{ settingsError }}
           </div>
           <div v-else class="space-y-4">
             <Input v-model="panelName" :label="t('system.panelName')" :error="formErrors.panelName" />
             <Select v-model="timezone" :label="t('system.timezone')" :options="timezoneOptions" :hint="t('system.timezoneHint')" />
 
-            <div class="border-t border-line/60 pt-3">
-              <div class="mb-2 flex items-center justify-between">
-                <p class="text-[12px] font-medium text-ink">{{ t('system.steamApiKey') }}</p>
+            <div class="border-t border-line/60 pt-4">
+              <div class="mb-2.5 flex items-center justify-between">
+                <p class="text-[14px] font-medium text-ink">{{ t('system.steamApiKey') }}</p>
                 <Badge :tone="settings?.steamApiKeySet ? 'lime' : 'muted'" dot>
                   {{ settings?.steamApiKeySet ? t('system.configuredBadge') : t('system.emptyBadge') }}
                 </Badge>
@@ -631,9 +652,9 @@ onBeforeUnmount(() => {
               />
             </div>
 
-            <div class="border-t border-line/60 pt-3">
-              <p class="mb-2 text-[12px] font-medium text-ink">{{ t('system.defaultBackupPolicy') }}</p>
-              <div class="grid grid-cols-2 gap-2.5">
+            <div class="border-t border-line/60 pt-4">
+              <p class="mb-3 text-[14px] font-medium text-ink">{{ t('system.defaultBackupPolicy') }}</p>
+              <div class="grid grid-cols-2 gap-3">
                 <Input
                   v-model="backupDays"
                   :label="t('system.retention')"
@@ -672,20 +693,20 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <div class="flex items-center justify-between gap-2 border-t border-line/60 pt-3">
-              <span class="flex items-center gap-1.5 font-mono text-[11px] tracking-[0.06em]" :class="settingsDirty ? 'text-amber' : 'text-faint'">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-4">
+              <span class="flex items-center gap-2 font-mono text-[12px] tracking-[0.01em]" :class="settingsDirty ? 'text-amber' : 'text-faint'">
                 <span class="h-1.5 w-1.5 rounded-full" :class="settingsDirty ? 'bg-amber' : 'bg-lime/70'" />
                 {{ settingsDirty ? t('system.unsavedChanges') : t('system.allSaved') }}
               </span>
               <div class="flex items-center gap-2">
                 <Button v-if="settingsDirty" variant="ghost" size="sm" :disabled="savingSettings" @click="resetSettingsForm">{{ t('system.reset') }}</Button>
                 <Button variant="primary" size="sm" :loading="savingSettings" :disabled="!settingsDirty" @click="saveSettings">
-                  <template #icon><Check :size="12" /></template>
+                  <template #icon><Check :size="14" /></template>
                   {{ t('system.saveSettings') }}
                 </Button>
               </div>
             </div>
-            <p class="font-mono text-[11px] tracking-[0.06em] text-faint">
+            <p class="font-mono text-[12px] tracking-[0.02em] text-faint">
               {{ t('system.lastUpdated', { time: formatRelative(settings?.updatedAt), version: system?.version ?? '—' }) }}
             </p>
           </div>
@@ -699,14 +720,14 @@ onBeforeUnmount(() => {
               { label: t('system.factUptime'), value: system ? formatUptime(system.uptimeSec) : '—' },
               { label: t('system.factServers'), value: String(servers.items.length) },
             ]" :key="fact.label" class="flex items-center justify-between gap-2">
-              <span class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ fact.label }}</span>
-              <span class="font-mono text-[11px] text-ink">{{ fact.value }}</span>
+              <span class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ fact.label }}</span>
+              <span class="font-mono text-[14px] text-ink">{{ fact.value }}</span>
             </div>
-            <div class="flex items-center justify-between gap-2 border-t border-line/60 pt-2.5">
-              <span class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('system.factHealth') }}</span>
-              <a href="/api/v1/health" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1 font-mono text-[11px] text-orange hover:text-orange-hi">
+            <div class="flex items-center justify-between gap-2 border-t border-line/60 pt-3">
+              <span class="font-mono text-[12px] tracking-[0.02em] text-faint">{{ t('system.factHealth') }}</span>
+              <a href="/api/v1/health" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1.5 font-mono text-[13px] text-blood-hi hover:text-orange-hi">
                 /api/v1/health
-                <ExternalLink :size="9" />
+                <ExternalLink :size="13" />
               </a>
             </div>
           </div>
@@ -715,19 +736,21 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Audit log -->
-    <div class="mt-5">
-      <div class="mb-2.5 flex flex-wrap items-end justify-between gap-2">
+    <div class="mt-8">
+      <div class="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 class="mt-1 text-[16px] font-semibold tracking-[-0.01em] text-ink">{{ t('system.auditLog') }}</h2>
-          <p class="mt-0.5 text-[11px] text-muted">{{ t('system.auditDescription', { timezone: auth.timezone }) }}</p>
+          <span class="section-marker mb-2.5 block" aria-hidden="true" />
+          <h2 class="section-heading">{{ t('system.auditLog') }}</h2>
+          <p class="mt-1.5 text-[13px] text-muted">{{ t('system.auditDescription', { timezone: auth.timezone }) }}</p>
         </div>
         <div class="flex items-center gap-2">
-          <span class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('system.eventsCount', { count: formatNumber(auditTotal) }) }}</span>
+          <span class="font-mono text-[12px] tracking-[0.06em] text-faint">{{ t('system.eventsCount', { count: formatNumber(auditTotal) }) }}</span>
           <Button variant="ghost" size="sm" :loading="auditLoading" @click="loadAudit">{{ t('system.refreshLog') }}</Button>
         </div>
       </div>
 
-      <div v-if="auditError" class="mb-3 flex items-center justify-between gap-3 rounded border border-red/30 bg-red/[0.06] px-4 py-2.5 text-[11px] text-red-hi">
+      <div v-if="auditError" class="incident-band relative mb-4 flex items-center justify-between gap-3 py-3 pl-5 pr-4 text-[13px] text-blood-hi">
+        <span class="control-rail control-rail-blood" aria-hidden="true" />
         <span>{{ auditError }}</span>
         <Button variant="ghost" size="sm" @click="loadAudit">{{ t('system.retry') }}</Button>
       </div>
@@ -743,52 +766,52 @@ onBeforeUnmount(() => {
           :aria-label="t('system.tableLabel')"
         >
           <template #cell-time="{ row }">
-            <div class="font-mono text-[11px] leading-relaxed">
+            <div class="font-mono text-[13px] leading-relaxed">
               <p class="text-muted">{{ formatRelative(row.ts) }}</p>
-              <p class="text-[11px] text-faint">{{ formatDate(row.ts) }}</p>
+              <p class="text-[12px] text-faint">{{ formatDate(row.ts) }}</p>
             </div>
           </template>
           <template #cell-actor="{ row }">
-            <span class="font-mono text-[11px]" :class="row.actor === 'scheduler' ? 'text-cyan' : 'text-ink'">{{ row.actor }}</span>
+            <span class="font-mono text-[13px]" :class="row.actor === 'scheduler' ? 'text-cyan' : 'text-ink'">{{ row.actor }}</span>
           </template>
           <template #cell-action="{ row }">
             <div>
-              <p class="text-[11px] text-ink">{{ humanizeAction(row.action) }}</p>
-              <p class="mt-0.5 font-mono text-[11px] text-faint">{{ row.action }}</p>
+              <p class="text-[14px] text-ink">{{ humanizeAction(row.action) }}</p>
+              <p class="mt-0.5 font-mono text-[12px] text-faint">{{ row.action }}</p>
             </div>
           </template>
           <template #cell-target="{ row }">
-            <span class="text-[11px] text-muted">{{ row.target }}</span>
+            <span class="text-[14px] text-muted">{{ row.target }}</span>
           </template>
           <template #cell-status="{ row }">
             <StatusPill :status="row.status" compact />
           </template>
           <template #cell-details="{ row }">
-            <span class="block max-w-[280px] truncate text-[11px] text-muted" :title="row.details ?? ''">
+            <span class="block max-w-[280px] truncate text-[13px] text-muted" :title="row.details ?? ''">
               {{ row.details ?? '—' }}
             </span>
           </template>
           <template #cell-ip="{ row }">
-            <span class="font-mono text-[11px] text-faint">{{ row.ip ?? t('system.localActor') }}</span>
+            <span class="font-mono text-[12px] text-faint">{{ row.ip ?? t('system.localActor') }}</span>
           </template>
           <template #empty>
             <div class="flex flex-col items-center py-4">
-              <Terminal :size="22" class="mb-3 text-faint" :stroke-width="1.4" />
-              <p class="text-[13px] font-medium text-ink">{{ t('system.noAuditTitle') }}</p>
-              <p class="mt-1 text-[11px] text-muted">{{ t('system.noAuditDescription') }}</p>
+              <span class="mb-4 flex h-12 w-12 items-center justify-center rounded-lg border border-line bg-panel text-blood-hi"><Terminal :size="24" :stroke-width="1.5" /></span>
+              <p class="text-[16px] font-semibold text-ink">{{ t('system.noAuditTitle') }}</p>
+              <p class="mt-2 text-[14px] text-muted">{{ t('system.noAuditDescription') }}</p>
             </div>
           </template>
         </DataTable>
 
-        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line/70 bg-elev/40 px-4 py-3">
-          <p class="font-mono text-[11px] tracking-[0.06em] text-faint">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line/70 bg-elev/40 px-4 py-3.5">
+          <p class="font-mono text-[12px] tracking-[0.02em] text-faint">
             {{ t('system.pageSummary', { start: auditStart, end: auditEnd, total: auditTotal, page: auditPage, pages: auditPageCount }) }}
           </p>
           <div class="flex items-center gap-1">
             <IconButton :label="t('system.previousPage')" size="sm" :disabled="auditPage <= 1 || auditLoading" @click="goAuditPage(auditPage - 1)">
               <ChevronLeft />
             </IconButton>
-            <span class="px-2 font-mono text-[11px] text-muted">{{ auditPage }} / {{ auditPageCount }}</span>
+            <span class="px-2 font-mono text-[13px] text-muted">{{ auditPage }} / {{ auditPageCount }}</span>
             <IconButton :label="t('system.nextPage')" size="sm" :disabled="auditPage >= auditPageCount || auditLoading" @click="goAuditPage(auditPage + 1)">
               <ChevronRight />
             </IconButton>
