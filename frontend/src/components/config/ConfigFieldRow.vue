@@ -94,10 +94,10 @@ const enumOptions = computed(() =>
   >
     <div class="min-w-0">
       <div class="flex flex-wrap items-center gap-2">
-        <p class="text-[12px] font-medium leading-5 text-ink">
+        <p class="text-[13px] font-medium leading-5 text-ink">
           {{ fieldLabel }}
         </p>
-        <span v-if="field.advanced" class="rounded border border-line px-1 font-mono text-[8px] uppercase tracking-wider text-faint">
+        <span v-if="field.advanced" class="rounded border border-line px-1 font-mono text-[11px] tracking-[0.06em] text-faint">
           {{ t('config.advancedBadge') }}
         </span>
         <InfoHint
@@ -107,9 +107,9 @@ const enumOptions = computed(() =>
         />
         <span v-if="dirty" class="h-1.5 w-1.5 rounded-full bg-orange" :title="t('config.unsavedChangeTitle')" />
       </div>
-      <p class="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[9px] text-faint">
+      <p class="mt-1.5 flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted">
         <span>{{ field.key }}</span>
-        <span v-if="field.unit" class="rounded bg-panel2 px-1 py-0.5 text-[8px] uppercase tracking-wider">
+        <span v-if="field.unit" class="rounded bg-panel2 px-1.5 py-0.5 text-[11px] tracking-[0.04em]">
           {{ field.unit }}
         </span>
       </p>
@@ -124,7 +124,7 @@ const enumOptions = computed(() =>
           :aria-label="fieldLabel"
           @update:model-value="(value) => emit('update', value)"
         />
-        <span class="ml-2 font-mono text-[10px] uppercase tracking-wider" :class="field.value ? 'text-lime' : 'text-faint'">
+        <span class="ml-2 font-mono text-[12px] tracking-[0.04em]" :class="field.value ? 'text-lime' : 'text-muted'">
           {{ field.value ? t('config.enabledLabel') : t('config.disabledLabel') }}
         </span>
       </div>
@@ -146,7 +146,7 @@ const enumOptions = computed(() =>
               @update:model-value="setNumber"
             />
           </div>
-          <span class="font-mono text-[9px] text-faint">
+          <span class="font-mono text-[12px] text-muted">
             {{ field.min }} — {{ field.max }}{{ field.unit ? ` ${field.unit}` : '' }}
           </span>
         </div>
@@ -174,12 +174,12 @@ const enumOptions = computed(() =>
       />
 
       <!-- List -->
-      <div v-else-if="field.type === 'list'" class="rounded border border-line bg-elev p-2">
+      <div v-else-if="field.type === 'list'" class="rounded border border-line bg-inset p-2">
         <div v-if="listItems.length" class="mb-1.5 flex flex-wrap gap-1">
           <span
             v-for="(item, index) in listItems"
             :key="`${item}-${index}`"
-            class="inline-flex max-w-full items-center gap-1 rounded border border-linehi/60 bg-panel2 px-1.5 py-0.5 font-mono text-[10px] text-ink"
+            class="inline-flex max-w-full items-center gap-1 rounded border border-linehi/60 bg-panel2 px-1.5 py-0.5 font-mono text-[11px] text-ink"
           >
             <span class="truncate">{{ item }}</span>
             <button
@@ -198,14 +198,14 @@ const enumOptions = computed(() =>
             type="text"
             :disabled="disabled"
             :placeholder="t('config.addValuePlaceholder')"
-            class="h-7 min-w-0 flex-1 rounded border border-line bg-panel px-2 font-mono text-[10.5px] text-ink outline-none placeholder:text-faint focus:border-linehi"
+            class="h-9 min-w-0 flex-1 rounded border border-line bg-panel px-2.5 font-mono text-[12px] text-ink outline-none placeholder:text-faint transition-colors focus:border-linehi"
             :aria-label="t('config.addValueAria', { label: fieldLabel })"
             @keydown.enter.prevent="addListItem"
             @keydown="(event) => { if (event.key === ',' || event.key === ';') { event.preventDefault(); addListItem(); } }"
           />
           <button
             type="button"
-            class="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-line bg-panel text-muted transition-colors hover:text-orange disabled:opacity-40"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-line bg-panel text-muted transition-colors hover:border-linehi hover:text-orange disabled:opacity-55"
             :disabled="disabled || !listInput.trim()"
             :aria-label="t('config.addListValue')"
             @click="addListItem"
@@ -213,7 +213,7 @@ const enumOptions = computed(() =>
             <Plus :size="12" />
           </button>
         </div>
-        <p class="mt-1.5 font-mono text-[8px] uppercase tracking-wider text-faint">
+        <p class="mt-1.5 font-mono text-[11px] tracking-[0.04em] text-muted">
           {{ t('config.listDelimiter', { delimiter: listDelimiter === ';' ? t('config.delimiterSemicolon') : t('config.delimiterComma'), count: listItems.length }) }}
         </p>
       </div>
@@ -254,8 +254,8 @@ const enumOptions = computed(() =>
         @update:model-value="(value) => emit('update', value)"
       />
 
-      <p v-if="error" class="mt-1.5 flex items-start gap-1 text-[10.5px] leading-relaxed text-red-hi">
-        <AlertCircle :size="11" class="mt-0.5 shrink-0" />
+      <p v-if="error" class="mt-1.5 flex items-start gap-1.5 text-[12px] leading-relaxed text-red-hi">
+        <AlertCircle :size="12" class="mt-0.5 shrink-0" />
         {{ error }}
       </p>
     </div>

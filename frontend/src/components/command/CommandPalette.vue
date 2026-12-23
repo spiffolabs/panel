@@ -403,9 +403,9 @@ function groupIconTone(group: string) {
 <template>
   <Teleport to="body">
     <Transition
-      enter-active-class="transition duration-150 ease-out"
+      enter-active-class="transition duration-[140ms] ease-standard"
       enter-from-class="opacity-0"
-      leave-active-class="transition duration-100 ease-in"
+      leave-active-class="transition duration-100 ease-exit"
       leave-to-class="opacity-0"
     >
       <div
@@ -413,13 +413,13 @@ function groupIconTone(group: string) {
         class="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto p-4 pt-[10vh] sm:pt-[14vh]"
         @keydown="onKeydown"
       >
-        <div class="fixed inset-0 bg-[rgba(8,9,7,0.78)]" aria-hidden="true" @click="close" />
+        <div class="fixed inset-0 bg-overlay" aria-hidden="true" @click="close" />
         <div
           ref="dialogRef"
           role="dialog"
           aria-modal="true"
           :aria-label="t('palette.dialogLabel')"
-          class="relative w-full max-w-[640px] overflow-hidden rounded-xl border border-linehi bg-panel shadow-lift"
+          class="relative w-full max-w-[640px] animate-slide-up overflow-hidden rounded-xl border border-linehi bg-panel shadow-lift"
         >
           <div class="flex items-center gap-3 border-b border-line px-4">
             <Search :size="16" class="shrink-0 text-orange" />
@@ -443,7 +443,7 @@ function groupIconTone(group: string) {
             </div>
 
             <template v-for="group in indexedGroups" :key="group.label">
-              <p class="px-2.5 pb-1 pt-2.5 font-mono text-[9px] uppercase tracking-[0.18em] text-faint">
+              <p class="px-2.5 pb-1 pt-2.5 font-mono text-[11px] tracking-[0.08em] text-faint">
                 {{ group.groupLabel }}
               </p>
               <button
@@ -474,17 +474,17 @@ function groupIconTone(group: string) {
                 </span>
                 <span class="min-w-0 flex-1">
                   <span class="flex items-center gap-2">
-                    <span class="truncate text-[12.5px] font-medium">{{ item.label }}</span>
+                    <span class="truncate text-[13px] font-medium">{{ item.label }}</span>
                     <span
                       v-if="item.id === `server-${servers.currentId}`"
-                      class="font-mono text-[8px] uppercase tracking-widest text-orange"
+                      class="font-mono text-[11px] tracking-[0.08em] text-orange"
                     >
                       {{ t('palette.current') }}
                     </span>
                   </span>
-                  <span class="mt-0.5 block truncate text-[10.5px] text-faint">{{ item.description }}</span>
+                  <span class="mt-0.5 block truncate text-[11px] text-faint">{{ item.description }}</span>
                 </span>
-                <kbd v-if="item.hint" class="hidden shrink-0 font-mono text-[9px] text-faint sm:block">
+                <kbd v-if="item.hint" class="hidden shrink-0 font-mono text-[11px] text-faint sm:block">
                   {{ item.hint }}
                 </kbd>
                 <ArrowRight
@@ -497,8 +497,8 @@ function groupIconTone(group: string) {
             </template>
           </div>
 
-          <div class="flex items-center justify-between border-t border-line bg-bg/50 px-4 py-2">
-            <div class="flex items-center gap-3 font-mono text-[9px] uppercase tracking-wider text-faint">
+          <div class="flex items-center justify-between border-t border-line bg-inset/50 px-4 py-2">
+            <div class="flex items-center gap-3 font-mono text-[11px] tracking-[0.06em] text-faint">
               <span class="flex items-center gap-1"><span class="kbd">↑</span><span class="kbd">↓</span> {{ t('palette.navigate') }}</span>
               <span class="flex items-center gap-1"><CornerDownLeft :size="10" /> {{ t('palette.select') }}</span>
             </div>

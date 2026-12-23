@@ -3,29 +3,40 @@
 @tailwind utilities;
 
 :root {
-  /* Project Zomboid-inspired charcoal / olive / rust palette */
-  --pz-bg: #171815;
-  --pz-surface: #20221c;
-  --pz-surface-raised: #292b22;
-  --pz-surface-inset: #11130f;
-  --pz-border: #3a3b2f;
-  --pz-border-strong: #555541;
-  --pz-text: #e6e2cf;
-  --pz-text-muted: #b4b19c;
-  --pz-text-faint: #858575;
-  --pz-olive: #74784d;
-  --pz-olive-hi: #929761;
-  --pz-rust: #b85d36;
-  --pz-rust-hi: #d47a4d;
-  --pz-success: #8b9b62;
-  --pz-info: #829b94;
-  --pz-warning: #c39a55;
-  --pz-blood: #9f4743;
-  --pz-blood-hi: #c0645b;
-  --pz-danger: #9f4743;
-  --pz-admin: #9a8067;
-  --pz-overlay: rgba(8, 9, 7, 0.78);
-  --pz-focus: #d47a4d;
+  /* Project Zomboid-inspired graphite / rust / dried blood palette */
+  --pz-bg: #0f1414;
+  --pz-surface: #171d1d;
+  --pz-surface-raised: #202727;
+  --pz-surface-inset: #0b1010;
+  --pz-border: #34403f;
+  --pz-border-strong: #52605d;
+  --pz-text: #f2eee3;
+  --pz-text-muted: #c1c8bf;
+  --pz-text-faint: #9aa59d;
+  --pz-olive: #879e58;
+  --pz-olive-hi: #a8c96f;
+  --pz-rust: #d4673b;
+  --pz-rust-hi: #f08a56;
+  --pz-success: #a8c96f;
+  --pz-info: #8fc4c1;
+  --pz-warning: #e5b85d;
+  --pz-blood: #b94b4b;
+  --pz-blood-hi: #f27a76;
+  --pz-danger: #b94b4b;
+  --pz-admin: #c7a27b;
+  --pz-overlay: rgba(5, 9, 9, 0.82);
+  --pz-focus: #f08a56;
+
+  /* Motion tokens */
+  --motion-instant: 100ms;
+  --motion-fast: 140ms;
+  --motion-base: 180ms;
+  --motion-panel: 220ms;
+  --motion-page: 260ms;
+  --motion-slow: 400ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
 
   /* Compatibility aliases used by existing components */
   --bg: var(--pz-bg);
@@ -62,9 +73,9 @@
     @apply min-h-full bg-bg font-sans text-ink antialiased;
     background: var(--pz-bg);
     text-rendering: optimizeLegibility;
-    font-feature-settings: 'ss01' on, 'ss03' on;
     font-size: 14px;
-    line-height: 1.45;
+    line-height: 1.5;
+    font-weight: 400;
   }
 
   #app {
@@ -110,24 +121,24 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #3a3b2f;
+    background: var(--pz-border);
     border-radius: 6px;
     border: 3px solid var(--pz-bg);
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #555541;
+    background: var(--pz-border-strong);
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #3a3b2f transparent;
+    scrollbar-color: var(--pz-border) transparent;
   }
 }
 
 @layer components {
   .eyebrow {
-    @apply font-mono text-2xs uppercase tracking-[0.12em] text-faint;
+    @apply font-mono text-2xs font-medium tracking-[0.07em] text-faint;
   }
 
   .mono {
@@ -139,7 +150,7 @@
   }
 
   .surface-raised {
-    @apply rounded-lg border border-linehi bg-panel2;
+    @apply rounded-lg border border-linehi/70 bg-panel2;
   }
 
   .hairline {
@@ -165,15 +176,22 @@
   .skeleton::after {
     content: '';
     @apply absolute inset-0 -translate-x-full animate-shimmer;
-    background: linear-gradient(90deg, transparent, rgba(230, 226, 207, 0.05), transparent);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--pz-text) 8%, transparent),
+      transparent
+    );
   }
 
   .log-row-error {
-    background: rgba(159, 71, 67, 0.1);
+    background: color-mix(in srgb, var(--pz-blood) 12%, transparent);
+    box-shadow: inset 2px 0 0 color-mix(in srgb, var(--pz-blood) 65%, transparent);
   }
 
   .log-row-warn {
-    background: rgba(195, 154, 85, 0.07);
+    background: color-mix(in srgb, var(--pz-warning) 9%, transparent);
+    box-shadow: inset 2px 0 0 color-mix(in srgb, var(--pz-warning) 55%, transparent);
   }
 
   .mark {
@@ -181,23 +199,57 @@
   }
 
   .kbd {
-    @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-line bg-bg px-1.5 font-mono text-[10px] font-medium text-muted;
+    @apply inline-flex h-5 min-w-5 items-center justify-center rounded border border-line bg-inset px-1.5 font-mono text-[11px] font-medium text-muted;
   }
 
   .input-base {
-    @apply w-full rounded border border-line bg-bg px-3 py-2 text-sm text-ink placeholder:text-faint transition-colors focus:border-linehi focus:outline-none focus:ring-1 focus:ring-orange/50 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply w-full rounded border border-line bg-inset px-3 py-2 text-sm text-ink placeholder:text-faint transition-[border-color,box-shadow,background-color] duration-150 ease-standard focus:border-linehi focus:outline-none focus:ring-2 focus:ring-orange/25 disabled:cursor-not-allowed disabled:opacity-55;
   }
 
   .table-head {
-    @apply font-mono text-2xs uppercase tracking-[0.1em] text-faint;
+    @apply font-mono text-2xs font-semibold tracking-[0.06em] text-faint;
   }
 
   .link {
-    @apply text-orange-hi underline decoration-orange/30 underline-offset-2 transition-colors hover:decoration-orange-hi;
+    @apply text-orange-hi underline decoration-orange/30 underline-offset-2 transition-colors duration-150 hover:decoration-orange-hi;
   }
 
   .halftone {
     background-image: none;
+  }
+
+  /* Staggered reveal for short lists and summary grids. */
+  .stagger-grid > * {
+    animation: reveal-up 180ms var(--ease-emphasized) both;
+  }
+
+  .stagger-grid > *:nth-child(1) {
+    animation-delay: 0ms;
+  }
+  .stagger-grid > *:nth-child(2) {
+    animation-delay: 24ms;
+  }
+  .stagger-grid > *:nth-child(3) {
+    animation-delay: 48ms;
+  }
+  .stagger-grid > *:nth-child(4) {
+    animation-delay: 72ms;
+  }
+  .stagger-grid > *:nth-child(5) {
+    animation-delay: 96ms;
+  }
+  .stagger-grid > *:nth-child(6) {
+    animation-delay: 120ms;
+  }
+  .stagger-grid > *:nth-child(7) {
+    animation-delay: 144ms;
+  }
+  .stagger-grid > *:nth-child(n + 8) {
+    animation-delay: 160ms;
+  }
+
+  .log-line-live {
+    animation: log-arrive 600ms var(--ease-standard) both;
   }
 }
 

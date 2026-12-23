@@ -61,11 +61,11 @@ async function logout() {
 
 <template>
   <header
-    class="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-bg/95 px-3 backdrop-blur-sm sm:px-5"
+    class="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-bg px-3 sm:px-5"
   >
     <button
       type="button"
-      class="flex h-10 w-10 items-center justify-center rounded border border-line bg-panel text-muted transition-colors hover:text-ink lg:hidden"
+      class="flex h-10 w-10 items-center justify-center rounded border border-line bg-panel text-muted transition-colors duration-150 hover:border-linehi hover:text-ink lg:hidden"
       :aria-label="t('nav.openNavigation')"
       aria-controls="primary-sidebar"
       :aria-expanded="ui.mobileNavOpen"
@@ -76,17 +76,17 @@ async function logout() {
     </button>
 
     <div class="min-w-0 flex-1">
-      <nav :aria-label="t('topbar.breadcrumb')" class="hidden items-center gap-1.5 text-[11px] sm:flex">
+      <nav :aria-label="t('topbar.breadcrumb')" class="hidden items-center gap-1.5 text-[12px] sm:flex">
         <RouterLink
           v-if="!onSystem && !notFound && servers.current"
           :to="`/servers/${servers.current.id}/dashboard`"
-          class="truncate font-mono text-[11px] text-faint transition-colors hover:text-muted"
+          class="truncate font-mono text-[12px] text-muted transition-colors hover:text-ink"
         >
           {{ servers.current.name }}
         </RouterLink>
-        <span v-else class="font-mono text-[11px] text-faint">{{ t('app.panel') }}</span>
+        <span v-else class="font-mono text-[12px] text-muted">{{ t('app.panel') }}</span>
         <ChevronRight :size="11" class="shrink-0 text-faint" />
-        <span class="truncate text-[12px] font-medium text-ink">{{ pageTitle }}</span>
+        <span class="truncate text-[13px] font-medium text-ink">{{ pageTitle }}</span>
       </nav>
       <div class="flex items-center gap-2 sm:hidden">
         <span class="truncate text-[13px] font-semibold text-ink">{{ pageTitle }}</span>
@@ -108,7 +108,7 @@ async function logout() {
             />
             <span class="relative h-1.5 w-1.5 rounded-full" :class="live.dot" />
           </span>
-          <span class="hidden font-mono text-[10px] uppercase tracking-[0.08em] sm:inline" :class="live.tone">
+          <span class="hidden font-mono text-[11px] font-medium tracking-[0.02em] sm:inline" :class="live.tone">
             {{ live.label }}
           </span>
         </div>
@@ -117,12 +117,12 @@ async function logout() {
       <Tooltip :content="`${t('topbar.openCommandPalette')} · ${shortcutLabel}`" side="bottom">
         <button
           type="button"
-          class="flex h-10 w-10 items-center justify-center rounded border border-line bg-panel text-faint transition-colors hover:border-linehi hover:text-ink sm:w-auto sm:gap-2 sm:px-2.5"
+          class="flex h-10 w-10 items-center justify-center rounded border border-line bg-panel text-muted transition-colors duration-150 hover:border-linehi hover:bg-panel2 hover:text-ink sm:w-auto sm:gap-2 sm:px-2.5"
           :aria-label="t('topbar.openCommandPalette')"
           @click="ui.togglePalette(true)"
         >
           <Search :size="13" />
-          <span class="hidden text-[11px] sm:inline">{{ t('topbar.jumpTo') }}</span>
+          <span class="hidden text-[12px] sm:inline">{{ t('topbar.jumpTo') }}</span>
         </button>
       </Tooltip>
 
@@ -140,23 +140,23 @@ async function logout() {
             @click="toggle"
           >
             <span
-              class="flex h-7 w-7 items-center justify-center rounded border border-linehi bg-panel2 font-mono text-[10px] font-semibold text-orange-hi"
+              class="flex h-8 w-8 items-center justify-center rounded border border-linehi bg-panel2 font-mono text-[11px] font-semibold text-orange-hi"
             >
               {{ userInitials }}
             </span>
-            <span class="hidden max-w-[90px] truncate text-[11px] font-medium text-ink md:block">
+            <span class="hidden max-w-[90px] truncate text-[12px] font-medium text-ink md:block">
               {{ auth.user?.username ?? t('topbar.admin') }}
             </span>
           </button>
         </template>
         <template #content>
           <div class="px-2 py-2">
-            <p class="truncate text-[12px] font-medium text-ink">{{ auth.user?.username }}</p>
+            <p class="truncate text-[13px] font-medium text-ink">{{ auth.user?.username }}</p>
           </div>
           <div class="my-1 h-px bg-line" />
           <RouterLink
             to="/system"
-            class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-[12px] text-muted transition-colors hover:bg-panel2 hover:text-ink"
+            class="flex w-full items-center gap-2 rounded px-2 py-2 text-[13px] text-muted transition-colors duration-150 hover:bg-panel2 hover:text-ink"
           >
             <Settings2 :size="13" />
             {{ t('topbar.systemSettings') }}
@@ -164,7 +164,7 @@ async function logout() {
           <div class="my-1 h-px bg-line" />
           <button
             type="button"
-            class="flex w-full items-center gap-2 rounded px-2 py-1.5 text-[12px] text-muted transition-colors hover:bg-red/10 hover:text-red-hi"
+            class="flex w-full items-center gap-2 rounded px-2 py-2 text-[13px] text-muted transition-colors duration-150 hover:bg-red/10 hover:text-red-hi"
             @click="logout"
           >
             <LogOut :size="13" />

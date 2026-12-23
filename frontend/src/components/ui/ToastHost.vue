@@ -16,11 +16,11 @@ const { t } = useI18n();
       :aria-label="t('ui.toastHost.label')"
     >
       <TransitionGroup
-        enter-active-class="transition duration-200 ease-out"
+        enter-active-class="transition duration-[180ms] ease-standard"
         enter-from-class="translate-y-2 opacity-0"
-        leave-active-class="transition duration-150 ease-in"
+        leave-active-class="transition duration-[120ms] ease-exit"
         leave-to-class="translate-x-4 opacity-0"
-        move-class="transition duration-200"
+        move-class="transition duration-[180ms] ease-standard"
       >
         <ToastCard
           v-for="toast in ui.toasts"

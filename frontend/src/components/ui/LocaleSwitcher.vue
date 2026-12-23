@@ -18,13 +18,13 @@ function choose(code: AppLocale) {
   <div
     role="group"
     :aria-label="t('locale.label')"
-    class="inline-flex shrink-0 items-center rounded border border-line bg-panel p-0.5 font-mono text-[9px] font-medium uppercase tracking-wider"
+    class="inline-flex shrink-0 items-center rounded border border-line bg-panel p-0.5 font-mono text-[11px] font-medium tracking-[0.06em]"
   >
     <button
       v-for="option in options"
       :key="option.code"
       type="button"
-      class="rounded px-1.5 py-0.5 transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-orange"
+      class="rounded px-2 py-1 transition-colors duration-150 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-orange"
       :class="
         locale === option.code
           ? 'bg-orange/15 text-orange-hi'

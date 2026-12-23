@@ -382,12 +382,12 @@ onBeforeUnmount(() => {
       <div class="flex items-start gap-2.5">
         <AlertTriangle :size="14" class="mt-0.5 shrink-0 text-amber" />
         <div class="min-w-0 flex-1">
-          <p class="text-[11.5px] font-medium text-ink">{{ t('mods.warningTitle', { count: modWarnings.length }, modWarnings.length) }}</p>
-          <p class="mt-0.5 text-[10.5px] leading-relaxed text-muted">
+          <p class="text-[12px] font-medium text-ink">{{ t('mods.warningTitle', { count: modWarnings.length }, modWarnings.length) }}</p>
+          <p class="mt-0.5 text-[11px] leading-relaxed text-muted">
             {{ t('mods.warningDescription') }}
           </p>
           <ul class="mt-1.5 space-y-0.5">
-            <li v-for="warning in modWarnings" :key="warning" class="font-mono text-[9.5px] leading-relaxed text-amber/90">
+            <li v-for="warning in modWarnings" :key="warning" class="font-mono text-[11px] leading-relaxed text-amber/90">
               {{ warning }}
             </li>
           </ul>
@@ -426,7 +426,7 @@ onBeforeUnmount(() => {
       class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red/30 bg-red/[0.06] px-4 py-3"
       role="alert"
     >
-      <p class="flex items-center gap-2 text-[11.5px] text-red-hi">
+      <p class="flex items-center gap-2 text-[12px] text-red-hi">
         <AlertTriangle :size="13" />
         {{ error }}
       </p>
@@ -436,23 +436,23 @@ onBeforeUnmount(() => {
     <!-- Summary strip -->
     <div class="mb-4 grid grid-cols-2 divide-x divide-line overflow-hidden rounded-lg border border-line bg-panel shadow-card lg:grid-cols-4">
       <div class="px-4 py-3">
-        <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">{{ t('mods.summaryInstalled') }}</p>
+        <p class="font-mono text-[11px] tracking-[0.08em] text-faint">{{ t('mods.summaryInstalled') }}</p>
         <p class="mt-1 text-[15px] font-semibold text-ink">{{ formatNumber(mods.length) }}</p>
       </div>
       <div class="px-4 py-3">
-        <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">{{ t('mods.summaryActive') }}</p>
+        <p class="font-mono text-[11px] tracking-[0.08em] text-faint">{{ t('mods.summaryActive') }}</p>
         <p class="mt-1 flex items-baseline gap-1 text-[15px] font-semibold text-lime">
           {{ enabledMods.length }}
-          <span class="font-mono text-[9px] font-normal text-faint">/ {{ mods.length }}</span>
+          <span class="font-mono text-[11px] font-normal text-faint">/ {{ mods.length }}</span>
         </p>
       </div>
       <div class="px-4 py-3">
-        <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">{{ t('mods.summarySize') }}</p>
+        <p class="font-mono text-[11px] tracking-[0.08em] text-faint">{{ t('mods.summarySize') }}</p>
         <p class="mt-1 text-[15px] font-semibold text-ink">{{ formatBytes(totalSize) }}</p>
       </div>
       <div class="px-4 py-3">
-        <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">{{ t('mods.summarySteam') }}</p>
-        <p class="mt-1 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider" :class="steamConfigured ? 'text-lime' : 'text-amber'">
+        <p class="font-mono text-[11px] tracking-[0.08em] text-faint">{{ t('mods.summarySteam') }}</p>
+        <p class="mt-1 flex items-center gap-1.5 font-mono text-[11px] tracking-[0.06em]" :class="steamConfigured ? 'text-lime' : 'text-amber'">
           <span class="h-1.5 w-1.5 rounded-full" :class="steamConfigured ? 'bg-lime' : 'bg-amber'" />
           {{ steamConfigured ? t('mods.connected') : t('mods.keyMissing') }}
         </p>
@@ -482,7 +482,7 @@ onBeforeUnmount(() => {
           <div v-else class="relative flex h-full w-full items-center justify-center overflow-hidden">
             <div class="relative flex flex-col items-center gap-2 text-faint">
               <SpiffoMark :size="42" class="opacity-60" />
-              <span class="flex items-center gap-1 font-mono text-[9px] uppercase tracking-wider">
+              <span class="flex items-center gap-1 font-mono text-[11px] tracking-[0.06em]">
                 <ImageOff :size="10" />
                 {{ t('mods.noPreview') }}
               </span>
@@ -492,12 +492,12 @@ onBeforeUnmount(() => {
           <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-panel via-transparent to-black/20" />
           <div class="absolute left-3 top-3 flex items-center gap-1.5">
             <span
-              class="rounded border px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-[0.12em] backdrop-blur"
-              :class="mod.enabled ? 'border-lime/30 bg-bg/80 text-lime' : 'border-line bg-bg/80 text-faint'"
+              class="rounded border px-1.5 py-0.5 font-mono text-[11px] tracking-[0.07em] backdrop-blur"
+              :class="mod.enabled ? 'border-lime/30 bg-inset/80 text-lime' : 'border-line bg-inset/80 text-faint'"
             >
               {{ mod.enabled ? t('mods.enabled') : t('mods.disabled') }}
             </span>
-            <span class="rounded border border-line bg-bg/80 px-1.5 py-0.5 font-mono text-[8px] uppercase tracking-wider text-muted backdrop-blur">
+            <span class="rounded border border-line bg-inset/80 px-1.5 py-0.5 font-mono text-[11px] tracking-[0.06em] text-muted backdrop-blur">
               v{{ mod.version }}
             </span>
           </div>
@@ -506,7 +506,7 @@ onBeforeUnmount(() => {
               :label="t('mods.moveUp')"
               size="sm"
               variant="outline"
-              class="!h-6 !w-6 !border-linehi/70 !bg-bg/80"
+              class="!h-6 !w-6 !border-linehi/70 !bg-inset/80"
               :disabled="index === 0 || reordering"
               @click="moveMod(index, -1)"
             >
@@ -516,7 +516,7 @@ onBeforeUnmount(() => {
               :label="t('mods.moveDown')"
               size="sm"
               variant="outline"
-              class="!h-6 !w-6 !border-linehi/70 !bg-bg/80"
+              class="!h-6 !w-6 !border-linehi/70 !bg-inset/80"
               :disabled="index === mods.length - 1 || reordering"
               @click="moveMod(index, 1)"
             >
@@ -525,7 +525,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="flex items-center justify-between gap-2 border-b border-line/60 bg-elev/60 px-4 py-1.5 font-mono text-[9px] uppercase tracking-[0.12em] text-faint">
+        <div class="flex items-center justify-between gap-2 border-b border-line/60 bg-elev/60 px-4 py-1.5 font-mono text-[11px] tracking-[0.07em] text-faint">
           <span>#{{ String(index + 1).padStart(2, '0') }} · {{ mod.workshopId }}</span>
           <a
             class="flex items-center gap-1 text-muted transition-colors hover:text-orange"
@@ -543,7 +543,7 @@ onBeforeUnmount(() => {
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
               <h2 class="truncate text-[14px] font-semibold tracking-[-0.01em] text-ink">{{ mod.name }}</h2>
-              <p class="mt-1 truncate font-mono text-[9px] uppercase tracking-wide text-faint">
+              <p class="mt-1 truncate font-mono text-[11px] tracking-wide text-faint">
                 {{ mod.author }} · {{ mod.modId }}
               </p>
             </div>
@@ -566,7 +566,7 @@ onBeforeUnmount(() => {
           <p class="mt-2 line-clamp-2 min-h-[2.6em] text-[11px] leading-relaxed text-muted">
             {{ mod.description }}
           </p>
-          <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line/60 pt-2.5 font-mono text-[9px] uppercase tracking-wider text-faint">
+          <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line/60 pt-2.5 font-mono text-[11px] tracking-[0.06em] text-faint">
             <span>{{ formatBytes(mod.sizeBytes) }}</span>
             <span class="text-linehi">·</span>
             <span>{{ t('mods.updated', { time: formatRelative(mod.updatedAt) }) }}</span>
@@ -645,7 +645,7 @@ onBeforeUnmount(() => {
       <div v-else class="space-y-3">
         <div v-if="!steamConfigured" class="rounded border border-amber/25 bg-amber/[0.06] px-4 py-6 text-center">
           <Wrench :size="20" class="mx-auto mb-2 text-amber" />
-          <p class="text-[12.5px] font-medium text-ink">{{ t('mods.searchNeedsKeyTitle') }}</p>
+          <p class="text-[13px] font-medium text-ink">{{ t('mods.searchNeedsKeyTitle') }}</p>
           <p class="mx-auto mt-1 max-w-sm text-[11px] leading-relaxed text-muted">
             {{ t('mods.searchNeedsKeyDescription') }}
           </p>
@@ -695,7 +695,7 @@ onBeforeUnmount(() => {
               </div>
               <div class="min-w-0 flex-1">
                 <p class="truncate text-[12px] font-medium text-ink">{{ item.title }}</p>
-                <p class="mt-0.5 truncate font-mono text-[9px] text-faint">
+                <p class="mt-0.5 truncate font-mono text-[11px] text-faint">
                   {{ item.creator }} · {{ t('mods.subscriptions', { count: formatNumber(item.subscriptions) }) }} · {{ formatBytes(item.fileSize) }}
                 </p>
               </div>
@@ -712,7 +712,7 @@ onBeforeUnmount(() => {
               </Button>
             </div>
           </div>
-          <p class="flex items-center justify-between font-mono text-[9px] uppercase tracking-wider text-faint">
+          <p class="flex items-center justify-between font-mono text-[11px] tracking-[0.06em] text-faint">
             <span>{{ t('mods.resultsPage', { count: searchTotal }) }}</span>
             <span>{{ t('mods.steamWebApi') }}</span>
           </p>

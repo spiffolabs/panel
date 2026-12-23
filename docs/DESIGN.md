@@ -14,36 +14,43 @@ English; Russian is the primary product locale. No lorem ipsum.
 
 ## Palette (CSS variables, Tailwind theme)
 
+The neutral base is cool graphite — deep enough to separate page, cards, inputs
+and menus — while rust, dried blood, olive and khaki carry the Project Zomboid
+identity as accents. Never return to a warm olive background where surfaces
+blend together.
+
 ```
---pz-bg             #171815   page charcoal
---pz-surface        #20221c   cards and controls
---pz-surface-raised #292b22   hover / nested / menus
---pz-surface-inset  #11130f   inputs, terminal wells
---pz-border         #3a3b2f
---pz-border-strong  #555541
---pz-text           #e6e2cf
---pz-text-muted     #b4b19c
---pz-text-faint     #858575
---pz-olive          #74784d   selected/neutral accent
---pz-olive-hi       #929761
---pz-rust           #b85d36   primary action / brand
---pz-rust-hi        #d47a4d
---pz-success        #8b9b62   healthy / running
---pz-info           #829b94   live / informational
---pz-warning        #c39a55   warning / pending
---pz-blood          #9f4743   dried blood: destructive / lethal / critical
---pz-blood-hi       #c0645b   hover, focus and readable danger text
---pz-danger         #9f4743   semantic alias for blood
---pz-admin          #9a8067   rare admin/mod indicator
---pz-overlay        rgba(8, 9, 7, 0.78)
---pz-focus          #d47a4d
+--pz-bg             #0f1414   page graphite / shell
+--pz-surface        #171d1d   cards, panels, sidebar
+--pz-surface-raised #202727   hover / nested / menus
+--pz-surface-inset  #0b1010   inputs, terminal wells, editors
+--pz-border         #34403f
+--pz-border-strong  #52605d
+--pz-text           #f2eee3
+--pz-text-muted     #c1c8bf
+--pz-text-faint     #9aa59d
+--pz-olive          #879e58   selected/neutral accent
+--pz-olive-hi       #a8c96f
+--pz-rust           #d4673b   primary action / brand
+--pz-rust-hi        #f08a56
+--pz-success        #a8c96f   healthy / running
+--pz-info           #8fc4c1   live / informational
+--pz-warning        #e5b85d   warning / pending
+--pz-blood          #b94b4b   dried blood: destructive / lethal / critical
+--pz-blood-hi       #f27a76   hover, focus and readable danger text
+--pz-danger         #b94b4b   semantic alias for blood
+--pz-admin          #c7a27b   rare admin/mod indicator
+--pz-overlay        rgba(5, 9, 9, 0.82)
+--pz-focus          #f08a56
 ```
 
 Compatibility aliases remain mapped in `frontend/src/style.css` and
 `frontend/tailwind.config.ts`: `orange`/`rust` → rust, `lime`/`success` →
 olive-green, `cyan`/`info` → muted blue-green, `amber`/`warning` → amber,
-`red`/`blood`/`danger` → dried blood, `violet`/`admin` → khaki-brown.
-`red-hi` / `blood-hi` is used for normal-size danger text and hover states.
+`red`/`blood`/`danger` → dried blood, `violet`/`admin` → khaki. Primary rust
+buttons use dark ink `#101515`; danger buttons use `#fff4ee`. `text-faint` is
+only for genuine metadata (timestamps, suffixes), never essential labels or
+errors; hints and secondary copy use `text-muted`.
 
 Semantic rules:
 
@@ -54,13 +61,44 @@ Semantic rules:
 - Amber is warning/pending; olive-green is healthy; muted blue-green is info/live.
 - Use `--pz-blood` for borders, dots, icons, fills and tinted backgrounds;
   use `--pz-blood-hi` for readable text and hover/focus.
+- Boundaries and surface lightness carry hierarchy first; shadows are subtle
+  depth only (`0 1px 2px rgba(0,0,0,.28)` cards, `0 16px 40px rgba(0,0,0,.42)`
+  overlays). Never use permanent glow, decorative grid/noise, or glassmorphism.
 
-Details: 1px borders, 4px control radius, 6px cards, 8px dialogs/drawers. No
-background grid/noise, no halftone, no glow or hazard stripes. Shadows are
-subtle depth only (`0 1px 2px` cards, `0 10px 30px` overlays). Monospace
-(`JetBrains Mono`) for logs, IDs, ports, config keys, command input; sans
-(`Space Grotesk`) for UI. Both bundled via `@fontsource-variable/*` so the panel
-works offline.
+Details: 1px borders, 4px control radius, 6px cards, 8px dialogs/drawers.
+Monospace (`JetBrains Mono Variable`, Cyrillic-capable) for logs, IDs, ports,
+config keys, command input; UI sans (`Inter Variable`, full Cyrillic) for all
+copy and headings; `Space Grotesk Variable` only for the Latin brand wordmark.
+All bundled via `@fontsource-variable/*` so the panel works offline.
+
+Type scale: page title 24px/650/`-0.02em`, section 16px/650, card title
+14px/600, body 14px/1.5, form labels 13px/500, secondary 12px, technical values
+13px mono tabular-nums, eyebrow/table head 11px, log lines 12px/1.5, badges
+11px. Never use type below 11px for readable content; do not apply `uppercase`
+to localized Russian copy or excessive letter-spacing (>0.08em) to labels.
+
+## Motion
+
+Motion is functional and restrained: short, composited transforms/opacity only,
+no parallax, background loops, bounce, or animation of live metric updates.
+Tokens: `--motion-instant 100ms`, `--motion-fast 140ms`, `--motion-base 180ms`,
+`--motion-panel 220ms`, `--motion-page 260ms`; easings `--ease-standard
+cubic-bezier(0.2,0,0,1)`, `--ease-emphasized cubic-bezier(0.16,1,0.3,1)`,
+`--ease-exit cubic-bezier(0.4,0,1,1)`.
+
+- Page transition: opacity + `translateY(6px)` → 0 over 220ms, leave 100ms.
+- Staggered reveal (`stagger-grid`): opacity + `translateY(6px)` over 180ms,
+  24ms stagger capped at 160ms, only for short summary grids/cards on first load.
+- Sidebar active indicator scales `scaleY(0→1)` over 150ms; active item uses
+  olive tint `olive/15` and rust icon/bar.
+- Mobile drawer/overlay: 220ms emphasized transform, overlay 160ms; modals and
+  command palette 180ms slide/scale `.985→1`; dropdown/tooltip 100–140ms.
+- Button hover 150ms, active `translateY(1px)` + slight brightness; toggles
+  150ms; live status ring pulses once per 2.4s (max 2.2×, opacity ≤0.45);
+  skeleton shimmer 1.8s; live console rows get a 600ms transient background
+  arrival tint (`log-line-live`) without per-row transform.
+- `prefers-reduced-motion: reduce` disables animations/transitions/smooth scroll
+  while keeping focus and state colors.
 
 ## Layout
 

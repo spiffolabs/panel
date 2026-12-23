@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { AlertCircle } from 'lucide-vue-next';
+import { AlertCircle, Eye, EyeOff } from 'lucide-vue-next';
 import { useId } from 'vue';
 
 const props = withDefaults(
@@ -59,7 +59,7 @@ function onInput(event: Event) {
     <label
       v-if="label"
       :for="inputId"
-      class="mb-1.5 flex items-center justify-between gap-2 text-[12px] font-medium text-muted"
+      class="mb-1.5 flex items-center justify-between gap-2 text-[13px] font-medium leading-[1.35] text-muted"
     >
       <span>{{ label }} <span v-if="required" class="text-orange">*</span></span>
       <slot name="labelAction" />
@@ -85,7 +85,7 @@ function onInput(event: Event) {
         :aria-describedby="describedBy"
         class="input-base"
         :class="[
-          mono ? 'font-mono text-[12px] tabular-nums' : '',
+          mono ? 'font-mono text-[13px] tabular-nums' : '',
           error ? 'border-red/70 focus:border-red focus:ring-red/30' : '',
           prefix ? 'pl-9' : '',
           suffix ? 'pr-14' : '',
@@ -96,7 +96,7 @@ function onInput(event: Event) {
       />
       <span
         v-if="suffix"
-        class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[10px] uppercase tracking-wider text-faint"
+        class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] tracking-wide text-faint"
       >{{ suffix }}</span>
       <button
         v-if="revealable"
@@ -105,13 +105,14 @@ function onInput(event: Event) {
         :aria-label="revealed ? t('common.hidePassword') : t('common.showPassword')"
         @click="revealed = !revealed"
       >
-        <span class="font-mono text-[9px] uppercase">{{ revealed ? t('common.hide') : t('common.show') }}</span>
+        <EyeOff v-if="revealed" :size="15" aria-hidden="true" />
+        <Eye v-else :size="15" aria-hidden="true" />
       </button>
     </div>
-    <p v-if="hint && !error" :id="`${inputId}-hint`" class="mt-1.5 text-[11px] leading-relaxed text-faint">
+    <p v-if="hint && !error" :id="`${inputId}-hint`" class="mt-1.5 text-[12px] leading-relaxed text-muted">
       {{ hint }}
     </p>
-    <p v-if="error" :id="`${inputId}-error`" class="mt-1.5 flex items-start gap-1 text-[11px] leading-relaxed text-red-hi">
+    <p v-if="error" :id="`${inputId}-error`" class="mt-1.5 flex items-start gap-1.5 text-[12px] leading-relaxed text-red-hi">
       <AlertCircle :size="12" class="mt-0.5 shrink-0" />
       {{ error }}
     </p>

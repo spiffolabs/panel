@@ -156,7 +156,7 @@ onMounted(() => {
                   :class="n <= strength ? strengthColor : 'bg-line'"
                 />
               </div>
-              <span class="w-12 text-right font-mono text-[10px] uppercase" :class="strength >= 3 ? 'text-lime' : strength === 2 ? 'text-amber' : 'text-faint'">
+              <span class="w-12 text-right font-mono text-[11px] " :class="strength >= 3 ? 'text-lime' : strength === 2 ? 'text-amber' : 'text-faint'">
                 {{ strengthLabel }}
               </span>
             </div>
@@ -172,7 +172,7 @@ onMounted(() => {
             @blur="touched = true"
           />
 
-          <div class="rounded border border-line bg-bg/50 px-3 py-2.5">
+          <div class="rounded border border-line bg-inset/50 px-3 py-2.5">
             <p class="mb-1.5 text-[11px] font-medium text-muted">
               {{ t('setup.passwordRequirements') }}
             </p>

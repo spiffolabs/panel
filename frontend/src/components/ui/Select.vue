@@ -31,7 +31,7 @@ const selectId = computed(() => `select-${uid}`);
 
 <template>
   <div class="w-full">
-    <label v-if="label" :for="selectId" class="mb-1.5 block text-[12px] font-medium text-muted">
+    <label v-if="label" :for="selectId" class="mb-1.5 block text-[13px] font-medium leading-[1.35] text-muted">
       {{ label }}
     </label>
     <div class="relative">
@@ -40,7 +40,7 @@ const selectId = computed(() => `select-${uid}`);
         :value="modelValue"
         :disabled="disabled"
         class="input-base appearance-none pr-8"
-        :class="[mono ? 'font-mono text-[12px]' : '', error ? 'border-red/70' : '']"
+        :class="[mono ? 'font-mono text-[13px]' : '', error ? 'border-red/70' : '']"
         v-bind="$attrs"
         @change="$emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
       >
@@ -59,8 +59,8 @@ const selectId = computed(() => `select-${uid}`);
         class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-faint"
       />
     </div>
-    <p v-if="hint && !error" class="mt-1.5 text-[11px] leading-relaxed text-faint">{{ hint }}</p>
-    <p v-if="error" class="mt-1.5 flex items-start gap-1 text-[11px] leading-relaxed text-red-hi">
+    <p v-if="hint && !error" class="mt-1.5 text-[12px] leading-relaxed text-muted">{{ hint }}</p>
+    <p v-if="error" class="mt-1.5 flex items-start gap-1.5 text-[12px] leading-relaxed text-red-hi">
       <AlertCircle :size="12" class="mt-0.5 shrink-0" />
       {{ error }}
     </p>

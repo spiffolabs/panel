@@ -191,16 +191,16 @@ onBeforeUnmount(() => {
 
       <div
         v-if="connectionError"
-        class="border-b border-amber/20 bg-amber/[0.05] px-4 py-2 sm:px-6 lg:px-8"
+        class="border-b border-amber/25 bg-amber/[0.07] px-4 py-2 sm:px-6 lg:px-8"
       >
         <div class="mx-auto flex max-w-[1440px] items-center justify-between gap-3">
-          <p class="flex min-w-0 items-center gap-2 text-[11px] text-amber">
+          <p class="flex min-w-0 items-center gap-2 text-[12px] text-amber">
             <AlertTriangle :size="13" class="shrink-0" />
             <span class="truncate">{{ connectionError }}</span>
           </p>
           <button
             type="button"
-            class="flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-amber hover:text-amber-hi"
+            class="flex shrink-0 items-center gap-1 font-mono text-[11px] font-medium text-amber transition-colors hover:text-amber-hi"
             @click="servers.loadServers(true)"
           >
             <RefreshCw :size="11" />
@@ -223,15 +223,15 @@ onBeforeUnmount(() => {
 <style scoped>
 .page-enter-active {
   transition:
-    opacity 180ms ease-out,
-    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    opacity 220ms cubic-bezier(0.2, 0, 0, 1),
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .page-leave-active {
-  transition: opacity 100ms ease-in;
+  transition: opacity 100ms cubic-bezier(0.4, 0, 1, 1);
 }
 .page-enter-from {
   opacity: 0;
-  transform: translateY(5px);
+  transform: translateY(6px);
 }
 .page-leave-to {
   opacity: 0;

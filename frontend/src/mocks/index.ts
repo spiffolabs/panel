@@ -1626,7 +1626,7 @@ export function installMockApi(): void {
     },
   };
 
-  const style = 'background:#b85d36;color:#171815;padding:2px 6px;border-radius:2px;font-weight:700';
+  const style = 'background:#d4673b;color:#101515;padding:2px 6px;border-radius:2px;font-weight:700';
   console.info(
     `%c SPIFFO MOCK %c dev fixture API · sign in with admin / spiffo-admin`,
     style,

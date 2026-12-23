@@ -17,11 +17,11 @@ withDefaults(
     <div class="min-w-0">
       <div class="flex items-center gap-2">
         <component v-if="icon" :is="icon" :size="17" class="shrink-0 text-orange" />
-        <h1 class="text-[22px] font-semibold leading-tight tracking-[-0.015em] text-ink sm:text-[24px]">
+        <h1 class="text-[22px] font-semibold leading-[1.2] tracking-[-0.02em] text-ink sm:text-[24px]">
           {{ title }}
         </h1>
       </div>
-      <p v-if="description" class="mt-1 max-w-2xl text-[12px] leading-relaxed text-muted">
+      <p v-if="description" class="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted">
         {{ description }}
       </p>
     </div>

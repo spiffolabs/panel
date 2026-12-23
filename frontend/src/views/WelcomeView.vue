@@ -32,7 +32,7 @@ function onCreated(server: Server) {
         {{ t('welcome.headingLine1') }}
         <span class="block text-orange-hi">{{ t('welcome.headingLine2') }}</span>
       </h1>
-      <p class="mx-auto mt-3 max-w-md text-[12.5px] leading-relaxed text-muted">
+      <p class="mx-auto mt-3 max-w-md text-[13px] leading-relaxed text-muted">
         {{ t('welcome.description') }}
       </p>
 

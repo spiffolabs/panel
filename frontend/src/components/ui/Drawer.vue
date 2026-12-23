@@ -97,13 +97,13 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <Transition
-      enter-active-class="transition-opacity duration-200 ease-out"
+      enter-active-class="transition-opacity duration-[160ms] ease-standard"
       enter-from-class="opacity-0"
-      leave-active-class="transition-opacity duration-150 ease-in"
+      leave-active-class="transition-opacity duration-[120ms] ease-exit"
       leave-to-class="opacity-0"
     >
       <div v-if="open" class="fixed inset-0 z-[75]">
-        <div class="absolute inset-0 bg-[rgba(8,9,7,0.78)]" aria-hidden="true" @click="$emit('close')" />
+        <div class="absolute inset-0 bg-overlay" aria-hidden="true" @click="$emit('close')" />
         <aside
           ref="panelRef"
           role="dialog"
@@ -116,7 +116,7 @@ onBeforeUnmount(() => {
           <header class="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
             <div class="min-w-0">
               <h2 class="text-[15px] font-semibold tracking-[-0.01em] text-ink">{{ title }}</h2>
-              <p v-if="description" class="mt-1 text-[12px] leading-relaxed text-muted">{{ description }}</p>
+              <p v-if="description" class="mt-1 text-[13px] leading-relaxed text-muted">{{ description }}</p>
             </div>
             <IconButton :label="t('ui.drawer.closePanel')" size="sm" @click="$emit('close')"><X /></IconButton>
           </header>

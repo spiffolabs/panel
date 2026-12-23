@@ -40,11 +40,11 @@ function onKeydown(event: KeyboardEvent) {
 
 <template>
   <div
-    class="relative flex h-full overflow-hidden rounded-md border border-line bg-inset font-mono text-[12px] leading-5 focus-within:border-linehi"
+    class="relative flex h-full overflow-hidden rounded-md border border-line bg-inset font-mono text-[13px] leading-5 transition-colors focus-within:border-linehi"
   >
-    <div class="w-11 shrink-0 overflow-hidden border-r border-line/60 bg-bg py-3 text-right" aria-hidden="true">
+    <div class="w-11 shrink-0 overflow-hidden border-r border-line/60 bg-inset py-3 text-right" aria-hidden="true">
       <div :style="{ transform: `translateY(-${scrollTop}px)` }">
-        <div v-for="number in lineNumbers" :key="number" class="pr-2 text-[10px] leading-5 text-faint">
+        <div v-for="number in lineNumbers" :key="number" class="pr-2 text-[11px] leading-5 text-faint">
           {{ number }}
         </div>
       </div>

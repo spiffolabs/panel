@@ -15,7 +15,7 @@ withDefaults(
 
 <template>
   <div
-    class="relative flex flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed border-line bg-bg/40 text-center"
+    class="relative flex flex-col items-center justify-center overflow-hidden rounded-lg border border-dashed border-line bg-inset/40 text-center"
     :class="compact ? 'px-5 py-8' : 'px-6 py-14'"
   >
     <div class="relative mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-panel text-faint">

@@ -91,13 +91,13 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <Transition
-      enter-active-class="transition-opacity duration-150 ease-out"
+      enter-active-class="transition-opacity duration-[140ms] ease-standard"
       enter-from-class="opacity-0"
-      leave-active-class="transition-opacity duration-100 ease-in"
+      leave-active-class="transition-opacity duration-100 ease-exit"
       leave-to-class="opacity-0"
     >
       <div v-if="open" class="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto p-4 pb-16 pt-[8vh] sm:pt-[12vh]">
-        <div class="fixed inset-0 bg-[rgba(8,9,7,0.78)]" aria-hidden="true" @click="onBackdrop" />
+        <div class="fixed inset-0 bg-overlay" aria-hidden="true" @click="onBackdrop" />
         <div
           ref="panelRef"
           role="dialog"
@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
               <h2 :id="titleId" class="text-[15px] font-semibold tracking-[-0.01em] text-ink">
                 {{ title }}
               </h2>
-              <p v-if="description" class="mt-1 text-[12px] leading-relaxed text-muted">
+              <p v-if="description" class="mt-1 text-[13px] leading-relaxed text-muted">
                 {{ description }}
               </p>
             </div>
@@ -124,7 +124,7 @@ onBeforeUnmount(() => {
           <div class="px-5 py-5">
             <slot />
           </div>
-          <footer v-if="$slots.footer" class="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-bg/40 px-5 py-3">
+          <footer v-if="$slots.footer" class="flex flex-wrap items-center justify-end gap-2 border-t border-line/70 bg-inset/50 px-5 py-3">
             <slot name="footer" />
           </footer>
         </div>

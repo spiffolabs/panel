@@ -15,7 +15,7 @@ const tones: Record<string, string> = {
   amber: 'border-amber/25 bg-amber/10 text-amber',
   red: 'border-red/30 bg-red/10 text-red-hi',
   violet: 'border-violet/30 bg-violet/10 text-violet',
-  muted: 'border-line bg-elev text-faint',
+  muted: 'border-line bg-panel2 text-muted',
 };
 
 const dots: Record<string, string> = {
@@ -32,7 +32,7 @@ const dots: Record<string, string> = {
 
 <template>
   <span
-    class="inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase leading-4 tracking-[0.08em]"
+    class="inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium leading-[18px] tracking-[0.04em]"
     :class="tones[tone]"
   >
     <span v-if="dot" class="h-1 w-1 rounded-full" :class="dots[tone]" />

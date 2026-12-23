@@ -29,21 +29,21 @@ const consolePath = computed(() =>
       <h1 class="mt-2 text-[24px] font-semibold tracking-[-0.02em] text-ink">
         {{ t('notFound.heading') }}
       </h1>
-      <p class="mx-auto mt-2 max-w-sm text-[12.5px] leading-relaxed text-muted">
+      <p class="mx-auto mt-2 max-w-sm text-[13px] leading-relaxed text-muted">
         {{ t('notFound.description') }}
       </p>
 
       <div class="mt-6 flex flex-col items-center justify-center gap-2 sm:flex-row">
         <RouterLink
           :to="dashboardPath"
-          class="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-orange bg-orange px-4 text-[13px] font-medium text-[#171815] transition-colors hover:bg-orange-hi"
+          class="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-orange bg-orange px-4 text-[13px] font-medium text-on-accent transition-colors duration-150 hover:bg-orange-hi"
         >
           <ArrowLeft :size="14" />
           {{ t('notFound.returnDashboard') }}
         </RouterLink>
         <RouterLink
           :to="consolePath"
-          class="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-linehi bg-panel2 px-4 text-[13px] font-medium text-ink transition-colors hover:bg-[#33362a]"
+          class="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-linehi bg-panel2 px-4 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-line/40"
         >
           <Terminal :size="14" />
           {{ t('notFound.openConsole') }}

@@ -293,7 +293,7 @@ defineExpose({ focus });
     <div class="relative flex min-w-0 items-center">
       <div
         aria-hidden="true"
-        class="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre font-mono text-[12px] leading-5"
+        class="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre font-mono text-[13px] leading-5"
       >
         <span
           class="shrink-0"
@@ -320,7 +320,7 @@ defineExpose({ focus });
         autocapitalize="off"
         autocorrect="off"
         spellcheck="false"
-        class="relative min-w-0 w-full bg-transparent p-0 font-mono text-[12px] leading-5 text-ink outline-none placeholder:text-faint disabled:cursor-not-allowed"
+        class="relative min-w-0 w-full bg-transparent p-0 font-mono text-[13px] leading-5 text-ink outline-none placeholder:text-faint disabled:cursor-not-allowed"
         @input="onInput"
         @keydown="onKeydown"
         @keyup="onKeyup"
@@ -348,7 +348,7 @@ defineExpose({ focus });
         :key="item.key"
         role="option"
         :aria-selected="index === activeIndex"
-        class="flex min-h-10 w-full cursor-pointer items-center gap-3 rounded border-l-2 px-3 py-2 text-left font-mono text-[12px] transition-colors"
+        class="flex min-h-10 w-full cursor-pointer items-center gap-3 rounded border-l-2 px-3 py-2 text-left font-mono text-[13px] transition-colors duration-150"
         :class="
           index === activeIndex
             ? 'border-orange bg-olive/[0.22] text-ink'
@@ -360,7 +360,7 @@ defineExpose({ focus });
         <span class="truncate text-ink">{{ item.value }}</span>
         <span
           v-if="item.descriptionKey"
-          class="min-w-0 flex-1 truncate text-right font-sans text-[11px] text-muted"
+          class="min-w-0 flex-1 truncate text-right font-sans text-[12px] text-muted"
         >
           {{ description(item) }}
         </span>

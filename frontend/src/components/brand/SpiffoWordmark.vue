@@ -24,15 +24,15 @@ const markSizes = { sm: 24, md: 30, lg: 44 };
     <SpiffoMark :size="markSizes[size]" title="Spiffo" />
     <span v-if="!compact" class="flex min-w-0 flex-col leading-none">
       <span
-        class="font-bold tracking-[-0.02em] text-ink"
+        class="font-brand font-bold tracking-[-0.02em] text-ink"
         :class="size === 'lg' ? 'text-2xl' : 'text-[17px]'"
       >
         SPIFFO<span class="text-orange">.</span>
       </span>
       <span class="mt-1 flex items-center gap-1.5">
-        <span class="max-w-[160px] truncate font-mono text-[9px] uppercase tracking-[0.16em] text-faint">{{ subtitle }}</span>
+        <span class="max-w-[160px] truncate font-mono text-[11px] tracking-[0.07em] text-faint">{{ subtitle }}</span>
         <span v-if="tagline" class="h-px w-4 bg-line" />
-        <span v-if="tagline" class="font-mono text-[9px] uppercase tracking-[0.12em] text-faint">
+        <span v-if="tagline" class="font-mono text-[11px] tracking-[0.07em] text-faint">
           {{ t('app.controlRoom') }}
         </span>
       </span>

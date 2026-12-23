@@ -142,14 +142,14 @@ function closeNav() {
 <template>
   <div>
     <Transition
-      enter-active-class="transition-opacity duration-200"
+      enter-active-class="transition-opacity duration-[160ms] ease-standard"
       enter-from-class="opacity-0"
-      leave-active-class="transition-opacity duration-150"
+      leave-active-class="transition-opacity duration-[120ms] ease-exit"
       leave-to-class="opacity-0"
     >
       <div
         v-if="ui.mobileNavOpen"
-        class="fixed inset-0 z-[45] bg-[rgba(8,9,7,0.78)] lg:hidden"
+        class="fixed inset-0 z-[45] bg-overlay lg:hidden"
         aria-hidden="true"
         @click="closeNav"
       />
@@ -157,14 +157,14 @@ function closeNav() {
 
     <aside
       id="primary-sidebar"
-      class="fixed inset-y-0 left-0 z-50 flex w-[216px] flex-col border-r border-line bg-panel transition-transform duration-200 ease-snap lg:translate-x-0"
+      class="fixed inset-y-0 left-0 z-50 flex w-[216px] flex-col border-r border-line bg-panel transition-transform duration-[220ms] ease-snap lg:translate-x-0"
       :class="ui.mobileNavOpen ? 'translate-x-0' : '-translate-x-full'"
       :inert="navInert ? true : undefined"
       :aria-hidden="navInert ? 'true' : undefined"
       :aria-label="t('nav.primaryNavigation')"
       @keydown="onNavKeydown"
     >
-      <div class="flex h-14 shrink-0 items-center justify-between border-b border-line px-3">
+      <div class="flex h-14 shrink-0 items-center justify-between border-b border-line/70 px-3">
         <RouterLink
           :to="sectionPath('dashboard')"
           class="rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange"
@@ -176,7 +176,7 @@ function closeNav() {
         <button
           ref="closeButton"
           type="button"
-          class="flex h-10 w-10 items-center justify-center rounded text-faint hover:bg-panel2 hover:text-ink lg:hidden"
+          class="flex h-10 w-10 items-center justify-center rounded text-muted transition-colors duration-150 hover:bg-panel2 hover:text-ink lg:hidden"
           :aria-label="t('nav.closeNavigation')"
           @click="closeNav"
         >
@@ -184,7 +184,7 @@ function closeNav() {
         </button>
       </div>
 
-      <div class="border-b border-line px-2.5 py-2.5">
+      <div class="border-b border-line/70 px-2.5 py-2.5">
         <ServerSwitcher />
       </div>
 
@@ -194,7 +194,7 @@ function closeNav() {
             v-for="item in navItems"
             :key="item.section"
             :to="sectionPath(item.section, item.global)"
-            class="group relative flex h-10 items-center gap-2.5 rounded px-2.5 lg:h-9 text-[12px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-orange"
+            class="group relative flex h-10 items-center gap-2.5 rounded px-2.5 text-[13px] font-medium transition-[background-color,color] duration-150 ease-standard focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-orange"
             :class="
               activeSection === item.section
                 ? 'bg-olive/15 text-ink'
@@ -204,8 +204,8 @@ function closeNav() {
             @click="closeNav"
           >
             <span
-              class="absolute inset-y-2 left-0 w-[2px] rounded-full bg-orange transition-opacity"
-              :class="activeSection === item.section ? 'opacity-100' : 'opacity-0'"
+              class="absolute inset-y-2 left-0 w-[2px] origin-center rounded-full bg-orange transition-transform duration-150 ease-snap"
+              :class="activeSection === item.section ? 'scale-y-100' : 'scale-y-0'"
               aria-hidden="true"
             />
             <component
@@ -213,39 +213,39 @@ function closeNav() {
               :size="15"
               :stroke-width="1.8"
               class="shrink-0 transition-colors"
-              :class="activeSection === item.section ? 'text-orange-hi' : 'text-faint group-hover:text-muted'"
+              :class="activeSection === item.section ? 'text-orange-hi' : 'text-muted group-hover:text-ink'"
             />
             <span class="flex-1">{{ item.label }}</span>
           </RouterLink>
         </div>
       </nav>
 
-      <div class="border-t border-line p-2.5">
-        <div class="rounded-md border border-line bg-bg/50 p-2.5" role="group" :aria-label="t('nav.liveResources')">
+      <div class="border-t border-line/70 p-2.5">
+        <div class="rounded-md border border-line bg-inset/70 p-2.5" role="group" :aria-label="t('nav.liveResources')">
           <div class="mb-2 flex items-center justify-between">
             <span class="flex items-center gap-1.5">
               <Gauge :size="12" class="text-muted" />
-              <span class="text-[10px] font-medium uppercase tracking-[0.08em] text-muted">{{ t('nav.liveResources') }}</span>
+              <span class="text-[11px] font-medium tracking-[0.01em] text-muted">{{ t('nav.liveResources') }}</span>
             </span>
             <span class="h-1.5 w-1.5 rounded-full bg-lime" aria-hidden="true" />
           </div>
 
           <div class="space-y-2">
             <div :title="`CPU ${formatPercent(cpuPercent)}`">
-              <div class="mb-1 flex items-center justify-between font-mono text-[10px]">
+              <div class="mb-1 flex items-center justify-between font-mono text-[11px] tabular-nums">
                 <span class="text-faint">CPU</span>
                 <span class="text-muted">{{ formatPercent(cpuPercent) }}</span>
               </div>
               <div class="h-1 overflow-hidden rounded-full bg-inset">
                 <div
-                  class="h-full rounded-full transition-all duration-700"
+                  class="h-full rounded-full transition-all duration-700 ease-standard"
                   :class="meterColor(cpuPercent)"
                   :style="{ width: `${Math.max(2, cpuPercent)}%` }"
                 />
               </div>
             </div>
             <div :title="`RAM ${stats ? (stats.memoryUsedMb / 1024).toFixed(1) : '—'}/${stats ? (stats.memoryLimitMb / 1024).toFixed(0) : '—'} ${t('units.gb')}`">
-              <div class="mb-1 flex items-center justify-between font-mono text-[10px]">
+              <div class="mb-1 flex items-center justify-between font-mono text-[11px] tabular-nums">
                 <span class="text-faint">RAM</span>
                 <span class="text-muted">
                   {{ stats ? (stats.memoryUsedMb / 1024).toFixed(1) : '—' }}/{{ stats ? (stats.memoryLimitMb / 1024).toFixed(0) : '—' }} {{ t('units.gb') }}
@@ -253,13 +253,13 @@ function closeNav() {
               </div>
               <div class="h-1 overflow-hidden rounded-full bg-inset">
                 <div
-                  class="h-full rounded-full transition-all duration-700"
+                  class="h-full rounded-full transition-all duration-700 ease-standard"
                   :class="meterColor(memoryPercent, 'bg-cyan')"
                   :style="{ width: `${Math.max(2, memoryPercent)}%` }"
                 />
               </div>
             </div>
-            <div class="flex items-center justify-between border-t border-line pt-1.5 font-mono text-[10px]">
+            <div class="flex items-center justify-between border-t border-line pt-1.5 font-mono text-[11px] tabular-nums">
               <span class="flex items-center gap-1 text-faint" :title="t('nav.disk')">
                 <HardDrive :size="10" />
                 {{ t('nav.disk') }} {{ formatPercent(diskPercent) }}
@@ -271,7 +271,7 @@ function closeNav() {
           </div>
         </div>
 
-        <div class="mt-2 flex items-center justify-between px-0.5 font-mono text-[10px] text-faint">
+        <div class="mt-2 flex items-center justify-between px-0.5 font-mono text-[11px] text-muted">
           <span>v{{ version }} · {{ runtime }}</span>
           <span class="flex items-center gap-1">
             <Server :size="10" />

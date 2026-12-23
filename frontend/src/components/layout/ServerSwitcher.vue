@@ -108,7 +108,7 @@ async function onServerCreated(server: Server) {
               class="h-1.5 w-1.5 shrink-0 rounded-full"
               :class="statusDot[current.status]"
             />
-            <span class="font-mono text-[10px] uppercase tracking-[0.06em] text-faint">
+            <span class="font-mono text-[11px] tracking-[0.06em] text-faint">
               {{ current ? statusLabel(current.status) : t('serverSwitcher.createOneToBegin') }}
             </span>
           </span>
@@ -117,7 +117,7 @@ async function onServerCreated(server: Server) {
       </button>
     </template>
     <template #content>
-      <p class="px-2 pb-1.5 pt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-faint">
+      <p class="px-2 pb-1.5 pt-1 font-mono text-[11px] tracking-[0.07em] text-faint">
         {{ t('serverSwitcher.serverCount', { count: servers.items.length }) }}
       </p>
       <button
@@ -137,7 +137,7 @@ async function onServerCreated(server: Server) {
         <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="statusDot[server.status]" />
         <span class="min-w-0 flex-1">
           <span class="block break-words text-[12px] font-medium leading-4 text-ink">{{ server.name }}</span>
-          <span class="mt-0.5 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.06em] text-faint">
+          <span class="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] tracking-[0.06em] text-faint">
             <Users :size="10" />
             {{ t('serverSwitcher.online', { count: server.game.playersOnline }) }}
             <span aria-hidden="true">·</span>

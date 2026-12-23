@@ -53,6 +53,6 @@ async function copy() {
   >
     <Check v-if="copied" :size="size === 'sm' ? 12 : 13" class="text-lime" />
     <Copy v-else :size="size === 'sm' ? 12 : 13" />
-    <span v-if="showLabel" class="text-[10px] uppercase tracking-wide">{{ copied ? t('common.copied') : t('common.copy') }}</span>
+    <span v-if="showLabel" class="text-[11px] tracking-wide">{{ copied ? t('common.copied') : t('common.copy') }}</span>
   </button>
 </template>

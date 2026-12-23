@@ -408,11 +408,11 @@ onBeforeUnmount(() => {
       <div class="flex min-w-0 flex-wrap items-center gap-2.5">
         <StatusPill v-if="server" :status="server.status" :pulse="serverRunning" />
         <StatusPill v-if="server" :status="server.health" />
-        <span class="font-mono text-[9px] uppercase tracking-wider text-faint">
+        <span class="font-mono text-[11px] tracking-[0.06em] text-faint">
           {{ server?.containerName ?? '—' }}
         </span>
         <span class="hidden h-3 w-px bg-line sm:block" />
-        <span class="font-mono text-[9px] uppercase tracking-wider text-faint">
+        <span class="font-mono text-[11px] tracking-[0.06em] text-faint">
           {{ t('serverSettings.uptime', { time: servers.stats ? formatUptime(servers.stats.uptimeSec) : '—' }) }}
         </span>
       </div>
@@ -490,7 +490,7 @@ onBeforeUnmount(() => {
                 :error="errors.image"
                 :hint="t('serverSettings.containerImageHint')"
               />
-              <p v-if="form.image !== server?.image" class="mt-1.5 flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-amber">
+              <p v-if="form.image !== server?.image" class="mt-1.5 flex items-center gap-1.5 font-mono text-[11px] tracking-[0.06em] text-amber">
                 <RotateCw :size="10" />
                 {{ t('serverSettings.imageRestartRequired') }}
               </p>
@@ -516,7 +516,7 @@ onBeforeUnmount(() => {
                   mono
                   :error="errors.cpuCores"
                 />
-                <div class="mt-1.5 flex items-center gap-1 font-mono text-[8px] uppercase tracking-wider text-faint">
+                <div class="mt-1.5 flex items-center gap-1 font-mono text-[11px] tracking-[0.06em] text-faint">
                   <Cpu :size="9" />
                   {{ t('serverSettings.hardCgroupLimit') }}
                 </div>
@@ -532,7 +532,7 @@ onBeforeUnmount(() => {
                   mono
                   :error="errors.memoryMb"
                 />
-                <div class="mt-1.5 flex items-center gap-1 font-mono text-[8px] uppercase tracking-wider text-faint">
+                <div class="mt-1.5 flex items-center gap-1 font-mono text-[11px] tracking-[0.06em] text-faint">
                   <MemoryStick :size="9" />
                   {{ (form.memoryMb / 1024).toFixed(0) }} {{ t('units.gb') }}
                 </div>
@@ -548,7 +548,7 @@ onBeforeUnmount(() => {
                   mono
                   :error="errors.diskGb"
                 />
-                <div class="mt-1.5 flex items-center gap-1 font-mono text-[8px] uppercase tracking-wider text-faint">
+                <div class="mt-1.5 flex items-center gap-1 font-mono text-[11px] tracking-[0.06em] text-faint">
                   <HardDrive :size="9" />
                   {{ t('serverSettings.volumeQuota') }}
                 </div>
@@ -634,7 +634,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <p class="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-wider text-faint">
+            <p class="flex items-center gap-1.5 font-mono text-[11px] tracking-[0.06em] text-faint">
               <Archive :size="10" />
               {{ t('serverSettings.scheduleNote') }}
             </p>
@@ -651,29 +651,29 @@ onBeforeUnmount(() => {
           <div class="space-y-3">
             <div class="grid grid-cols-2 gap-2">
               <div class="rounded border border-line bg-elev px-2.5 py-2">
-                <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('serverSettings.gamePort') }}</p>
+                <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.gamePort') }}</p>
                 <p class="mt-1 flex items-center gap-1 font-mono text-[11px] text-ink">
                   {{ server?.game.port ?? '—' }}
                   <CopyButton v-if="server" :value="String(server.game.port)" :label="t('serverSettings.copyGamePort')" />
                 </p>
               </div>
               <div class="rounded border border-line bg-elev px-2.5 py-2">
-                <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('serverSettings.udpQuery') }}</p>
+                <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.udpQuery') }}</p>
                 <p class="mt-1 flex items-center gap-1 font-mono text-[11px] text-ink">
                   {{ server?.game.udpPort ?? '—' }}
                   <CopyButton v-if="server" :value="String(server.game.udpPort)" :label="t('serverSettings.copyUdpPort')" />
                 </p>
               </div>
               <div class="rounded border border-line bg-elev px-2.5 py-2">
-                <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('serverSettings.rconPort') }}</p>
+                <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.rconPort') }}</p>
                 <p class="mt-1 flex items-center gap-1 font-mono text-[11px] text-ink">
                   {{ server?.game.rconPort ?? '—' }}
                   <CopyButton v-if="server" :value="String(server.game.rconPort)" :label="t('serverSettings.copyRconPort')" />
                 </p>
               </div>
               <div class="rounded border border-line bg-elev px-2.5 py-2">
-                <p class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('serverSettings.access') }}</p>
-                <p class="mt-1 font-mono text-[10px] uppercase" :class="server?.game.passwordProtected ? 'text-amber' : 'text-lime'">
+                <p class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.access') }}</p>
+                <p class="mt-1 font-mono text-[11px] " :class="server?.game.passwordProtected ? 'text-amber' : 'text-lime'">
                   {{ server?.game.passwordProtected ? t('serverSettings.password') : t('serverSettings.open') }}
                 </p>
               </div>
@@ -681,7 +681,7 @@ onBeforeUnmount(() => {
 
             <div class="rounded border border-line bg-elev p-2.5">
               <div class="flex items-center justify-between gap-2">
-                <p class="flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-wider text-faint">
+                <p class="flex items-center gap-1.5 font-mono text-[11px] tracking-[0.06em] text-faint">
                   <KeyRound :size="10" />
                   {{ t('serverSettings.rconSecret') }}
                 </p>
@@ -702,7 +702,7 @@ onBeforeUnmount(() => {
               <p v-else-if="rconSecret" class="mt-1.5 break-all font-mono text-[11px] text-ink">
                 {{ rconRevealed ? rconSecret : '••••••••••••••••' }}
               </p>
-              <p v-else class="mt-1.5 text-[10.5px] leading-relaxed text-faint">
+              <p v-else class="mt-1.5 text-[11px] leading-relaxed text-faint">
                 {{ rconError || t('serverSettings.noRconPassword') }}
               </p>
             </div>
@@ -720,27 +720,27 @@ onBeforeUnmount(() => {
         <Panel :title="t('serverSettings.serverRecord')" :eyebrow="t('serverSettings.serverRecordEyebrow')" :icon="Database">
           <dl class="space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('serverSettings.slug') }}</dt>
-              <dd class="flex items-center gap-1 font-mono text-[10px] text-ink">
+              <dt class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.slug') }}</dt>
+              <dd class="flex items-center gap-1 font-mono text-[11px] text-ink">
                 {{ server?.slug ?? '—' }}
                 <CopyButton v-if="server" :value="server.slug" :label="t('serverSettings.copySlug')" />
               </dd>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('serverSettings.runtime') }}</dt>
-              <dd class="font-mono text-[10px] uppercase text-ink">{{ server?.runtime ?? '—' }}</dd>
+              <dt class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.runtime') }}</dt>
+              <dd class="font-mono text-[11px] text-ink">{{ server?.runtime ?? '—' }}</dd>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('serverSettings.build') }}</dt>
-              <dd class="font-mono text-[10px] text-ink">{{ server?.game.version ?? '—' }}</dd>
+              <dt class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.build') }}</dt>
+              <dd class="font-mono text-[11px] text-ink">{{ server?.game.version ?? '—' }}</dd>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('serverSettings.created') }}</dt>
-              <dd class="font-mono text-[10px] text-ink">{{ server ? formatDate(server.createdAt) : '—' }}</dd>
+              <dt class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.created') }}</dt>
+              <dd class="font-mono text-[11px] text-ink">{{ server ? formatDate(server.createdAt) : '—' }}</dd>
             </div>
             <div class="flex items-center justify-between gap-2">
-              <dt class="font-mono text-[9px] uppercase tracking-wider text-faint">{{ t('serverSettings.lastStarted') }}</dt>
-              <dd class="font-mono text-[10px] text-ink">{{ formatRelative(server?.lastStartedAt) }}</dd>
+              <dt class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('serverSettings.lastStarted') }}</dt>
+              <dd class="font-mono text-[11px] text-ink">{{ formatRelative(server?.lastStartedAt) }}</dd>
             </div>
           </dl>
         </Panel>
@@ -753,7 +753,7 @@ onBeforeUnmount(() => {
           <div class="space-y-3">
             <div
               v-if="serverRunning"
-              class="rounded border border-amber/20 bg-amber/[0.05] px-3 py-2 font-mono text-[9px] uppercase tracking-wider text-amber"
+              class="rounded border border-amber/20 bg-amber/[0.05] px-3 py-2 font-mono text-[11px] tracking-[0.06em] text-amber"
             >
               {{ t('serverSettings.stopBeforeDelete') }}
             </div>
@@ -769,7 +769,7 @@ onBeforeUnmount(() => {
               <template #icon><Trash2 :size="12" /></template>
               {{ t('serverSettings.deleteServer') }}
             </Button>
-            <p class="font-mono text-[8px] uppercase tracking-wider text-faint">
+            <p class="font-mono text-[11px] tracking-[0.06em] text-faint">
               {{ t('serverSettings.requiresTypingName') }}
             </p>
           </div>
@@ -790,8 +790,8 @@ onBeforeUnmount(() => {
             <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-orange" />
           </span>
           <div class="min-w-0 flex-1">
-            <p class="text-[11.5px] font-medium text-ink">{{ t('serverSettings.unsavedTitle') }}</p>
-            <p class="mt-0.5 font-mono text-[9px] uppercase tracking-wider" :class="restartNeeded ? 'text-amber' : 'text-faint'">
+            <p class="text-[12px] font-medium text-ink">{{ t('serverSettings.unsavedTitle') }}</p>
+            <p class="mt-0.5 font-mono text-[11px] tracking-[0.06em]" :class="restartNeeded ? 'text-amber' : 'text-faint'">
               {{ restartNeeded ? t('serverSettings.dirtyRestartNeeded') : t('serverSettings.dirtySaveImmediate') }}
             </p>
           </div>

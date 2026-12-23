@@ -733,7 +733,7 @@ onBeforeUnmount(() => {
       class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-red/30 bg-red/[0.06] px-4 py-3"
       role="alert"
     >
-      <p class="flex items-center gap-2 text-[11.5px] text-red-hi">
+      <p class="flex items-center gap-2 text-[12px] text-red-hi">
         <AlertTriangle :size="13" />
         {{ error }}
       </p>
@@ -745,13 +745,13 @@ onBeforeUnmount(() => {
     <!-- Friendly editor -->
     <div v-if="activeTab !== 'raw'" class="mt-4">
       <div class="mb-3 flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
-        <div class="flex min-w-0 items-center gap-2 font-mono text-[9px] uppercase tracking-wider text-faint">
+        <div class="flex min-w-0 items-center gap-2 font-mono text-[11px] tracking-[0.06em] text-faint">
           <FileCode2 :size="11" class="text-orange" />
           <span class="truncate normal-case tracking-normal">{{ currentFile.path }}</span>
           <CopyButton :value="currentFile.path" :label="t('config.configPath')" />
           <span class="hidden h-3 w-px bg-line sm:block" />
           <span class="hidden sm:inline">{{ t('config.fieldsCount', { visible: visibleFields.length, total: currentFields.length }) }}</span>
-          <span v-if="preset" class="hidden rounded border border-violet/20 bg-violet/[0.06] px-1 py-0.5 text-[8px] text-violet sm:inline">
+          <span v-if="preset" class="hidden rounded border border-violet/20 bg-violet/[0.06] px-1 py-0.5 text-[11px] text-violet sm:inline">
             {{ preset }}
           </span>
         </div>
@@ -764,7 +764,7 @@ onBeforeUnmount(() => {
               data-search-input
               :placeholder="t('config.searchPlaceholder')"
               :aria-label="t('config.searchLabel')"
-              class="h-8 w-full rounded border border-line bg-panel pl-8 pr-7 text-[11.5px] text-ink outline-none placeholder:text-faint focus:border-linehi focus:ring-1 focus:ring-orange/30"
+              class="h-8 w-full rounded border border-line bg-panel pl-8 pr-7 text-[12px] text-ink outline-none placeholder:text-faint focus:border-linehi focus:ring-1 focus:ring-orange/30"
             />
             <button
               v-if="searchTerm"
@@ -778,7 +778,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="flex items-center gap-2 rounded border border-line bg-panel px-2.5 py-1">
             <Toggle v-model="showAdvanced" :label="t('config.advanced')" :aria-label="t('config.showAdvanced')" />
-            <span v-if="!showAdvanced && hiddenAdvancedCount" class="font-mono text-[9px] text-faint">
+            <span v-if="!showAdvanced && hiddenAdvancedCount" class="font-mono text-[11px] text-faint">
               +{{ hiddenAdvancedCount }}
             </span>
           </div>
@@ -789,7 +789,7 @@ onBeforeUnmount(() => {
       <div class="mb-3 flex items-center gap-1 overflow-x-auto pb-0.5 scroll-thin lg:hidden">
         <button
           type="button"
-          class="flex min-h-10 shrink-0 items-center rounded border px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider sm:min-h-0 sm:px-2"
+          class="flex min-h-10 shrink-0 items-center rounded border px-2.5 py-1 font-mono text-[11px] tracking-[0.06em] sm:min-h-0 sm:px-2"
           :class="selectedCategory === 'all' ? 'border-orange/35 bg-orange/[0.08] text-orange' : 'border-line bg-panel text-faint'"
           @click="selectedCategory = 'all'"
         >
@@ -799,7 +799,7 @@ onBeforeUnmount(() => {
           v-for="category in categories"
           :key="category.name"
           type="button"
-          class="flex min-h-10 shrink-0 items-center gap-1 rounded border px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider sm:min-h-0 sm:px-2"
+          class="flex min-h-10 shrink-0 items-center gap-1 rounded border px-2.5 py-1 font-mono text-[11px] tracking-[0.06em] sm:min-h-0 sm:px-2"
           :class="selectedCategory === category.name ? 'border-orange/35 bg-orange/[0.08] text-orange' : 'border-line bg-panel text-faint'"
           @click="selectedCategory = category.name"
         >
@@ -815,8 +815,8 @@ onBeforeUnmount(() => {
           <div class="sticky top-[72px] space-y-3">
             <div class="overflow-hidden rounded-lg border border-line bg-panel shadow-card">
               <div class="flex items-center justify-between border-b border-line px-3 py-2.5">
-                <p class="font-mono text-[9px] uppercase tracking-[0.15em] text-faint">{{ t('config.visibleCategories') }}</p>
-                <span class="font-mono text-[9px] text-faint">{{ t('config.keysCount', { count: currentFields.length }) }}</span>
+                <p class="font-mono text-[11px] tracking-[0.08em] text-faint">{{ t('config.visibleCategories') }}</p>
+                <span class="font-mono text-[11px] text-faint">{{ t('config.keysCount', { count: currentFields.length }) }}</span>
               </div>
               <div class="p-1.5">
                 <button
@@ -827,7 +827,7 @@ onBeforeUnmount(() => {
                 >
                   <Layers :size="12" class="shrink-0" />
                   <span class="flex-1">{{ t('config.allVisible') }}</span>
-                  <span class="font-mono text-[9px] text-faint">{{ visibleBaseFields.length }} / {{ currentFields.length }}</span>
+                  <span class="font-mono text-[11px] text-faint">{{ visibleBaseFields.length }} / {{ currentFields.length }}</span>
                 </button>
                 <button
                   v-for="category in categories"
@@ -839,24 +839,24 @@ onBeforeUnmount(() => {
                 >
                   <component :is="category.icon" :size="12" class="shrink-0" />
                   <span class="flex-1 truncate">{{ category.label }}</span>
-                  <span class="font-mono text-[9px] text-faint">{{ category.count }}</span>
+                  <span class="font-mono text-[11px] text-faint">{{ category.count }}</span>
                 </button>
               </div>
             </div>
 
             <div class="rounded-lg border border-line bg-panel/70 p-3">
-              <p class="font-mono text-[8px] uppercase tracking-[0.15em] text-faint">{{ t('config.fileOnDisk') }}</p>
-              <p class="mt-1.5 break-all font-mono text-[9px] leading-relaxed text-muted">{{ currentFile.path }}</p>
+              <p class="font-mono text-[11px] tracking-[0.08em] text-faint">{{ t('config.fileOnDisk') }}</p>
+              <p class="mt-1.5 break-all font-mono text-[11px] leading-relaxed text-muted">{{ currentFile.path }}</p>
               <div class="mt-2.5 flex items-center justify-between border-t border-line/60 pt-2">
-                <span class="font-mono text-[8px] uppercase tracking-wider text-faint">{{ t('config.keyCoverage') }}</span>
-                <span class="font-mono text-[9px]" :class="errorCount ? 'text-red-hi' : 'text-lime'">
+                <span class="font-mono text-[11px] tracking-[0.06em] text-faint">{{ t('config.keyCoverage') }}</span>
+                <span class="font-mono text-[11px]" :class="errorCount ? 'text-red-hi' : 'text-lime'">
                   {{ errorCount ? t('common.errors', { count: errorCount }, errorCount) : t('config.allEditable') }}
                 </span>
               </div>
             </div>
 
             <div v-if="!showAdvanced && hiddenAdvancedCount" class="rounded border border-line bg-panel/50 p-3">
-              <p class="text-[10px] leading-relaxed text-faint">
+              <p class="text-[11px] leading-relaxed text-faint">
                 {{ t('config.hiddenAdvanced', { count: hiddenAdvancedCount }, hiddenAdvancedCount) }}
               </p>
             </div>
@@ -887,13 +887,13 @@ onBeforeUnmount(() => {
 
           <div v-else class="space-y-4">
             <div class="flex items-center justify-between px-0.5">
-              <p class="font-mono text-[9px] uppercase tracking-[0.15em] text-faint">
+              <p class="font-mono text-[11px] tracking-[0.08em] text-faint">
                 {{ selectedCategoryLabel }}
                 <span class="text-linehi">/</span>
                 {{ t('config.fieldsShown', { visible: visibleFields.length, total: currentFields.length }) }}
                 <span v-if="term" class="ml-1 text-orange">{{ t('config.searchActive') }}</span>
               </p>
-              <span class="hidden items-center gap-1 font-mono text-[9px] text-faint sm:flex">
+              <span class="hidden items-center gap-1 font-mono text-[11px] text-faint sm:flex">
                 <span class="h-1.5 w-1.5 rounded-full bg-orange" />
                 {{ t('config.changesOrange') }}
               </span>
@@ -908,7 +908,7 @@ onBeforeUnmount(() => {
               :icon="group.icon"
             >
               <template #actions>
-                <span class="font-mono text-[9px] uppercase tracking-wider text-faint">
+                <span class="font-mono text-[11px] tracking-[0.06em] text-faint">
                   {{ t('config.fieldCount', { count: group.fields.length }, group.fields.length) }}
                 </span>
               </template>
@@ -925,7 +925,7 @@ onBeforeUnmount(() => {
               </div>
             </Panel>
 
-            <p class="px-1 font-mono text-[9px] uppercase leading-relaxed tracking-wider text-faint">
+            <p class="px-1 font-mono text-[11px] leading-relaxed tracking-[0.06em] text-faint">
               {{ t('config.everyKeyNote') }}
             </p>
           </div>
@@ -942,7 +942,7 @@ onBeforeUnmount(() => {
               v-for="file in ['ini', 'sandbox'] as const"
               :key="file"
               type="button"
-              class="flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-[9px] uppercase tracking-wider transition-colors"
+              class="flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-[11px] tracking-[0.06em] transition-colors"
               :class="rawFile === file ? 'border-orange/35 bg-orange/[0.08] text-orange' : 'border-line bg-panel text-faint hover:text-muted'"
               @click="rawFile = file"
             >
@@ -951,10 +951,10 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <div class="flex items-center gap-2">
-            <span class="font-mono text-[9px] uppercase tracking-wider" :class="rawDirty ? 'text-amber' : 'text-faint'">
+            <span class="font-mono text-[11px] tracking-[0.06em]" :class="rawDirty ? 'text-amber' : 'text-faint'">
               {{ rawDirty ? t('config.unsaved') : t('config.saved') }}
             </span>
-            <span class="font-mono text-[9px] text-faint">{{ t('config.linesCount', { count: rawDraft.content.split('\n').length }) }}</span>
+            <span class="font-mono text-[11px] text-faint">{{ t('config.linesCount', { count: rawDraft.content.split('\n').length }) }}</span>
             <IconButton :label="t('config.reloadRawFile')" size="sm" variant="outline" :disabled="rawDraft.loading" @click="loadRaw(rawFile, true)">
               <RefreshCw />
             </IconButton>
@@ -976,7 +976,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-1.5 font-mono text-[9px] uppercase tracking-wider text-faint">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-1.5 font-mono text-[11px] tracking-[0.06em] text-faint">
           <span class="flex min-w-0 items-center gap-1.5">
             <FileCode2 :size="10" />
             <span class="truncate normal-case tracking-normal">{{ rawFile === 'ini' ? iniPath : sandboxPath }}</span>
@@ -1004,7 +1004,7 @@ onBeforeUnmount(() => {
 
       <div class="mt-3 flex flex-wrap items-start gap-2 rounded-md border border-amber/15 bg-amber/[0.035] px-3 py-2.5">
         <AlertTriangle :size="12" class="mt-0.5 shrink-0 text-amber/70" />
-        <p class="max-w-3xl text-[10.5px] leading-relaxed text-muted">
+        <p class="max-w-3xl text-[11px] leading-relaxed text-muted">
           {{ t('config.rawWarning') }}
         </p>
       </div>
@@ -1026,7 +1026,7 @@ onBeforeUnmount(() => {
             <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-orange" />
           </span>
           <div class="min-w-0 flex-1">
-            <p class="text-[11.5px] font-medium text-ink">
+            <p class="text-[12px] font-medium text-ink">
               <template v-if="activeTab === 'raw'">
                 {{ t('config.unsavedRawEdits', { file: rawFileName }) }}
               </template>
@@ -1034,7 +1034,7 @@ onBeforeUnmount(() => {
                 {{ t('config.unsavedChangesCount', { count: changeCount }, changeCount) }}
               </template>
             </p>
-            <p class="mt-0.5 font-mono text-[9px] uppercase tracking-wider" :class="errorCount ? 'text-red-hi' : 'text-faint'">
+            <p class="mt-0.5 font-mono text-[11px] tracking-[0.06em]" :class="errorCount ? 'text-red-hi' : 'text-faint'">
               <template v-if="activeTab === 'raw'">{{ t('config.rawSaveNote') }}</template>
               <template v-else-if="errorCount">{{ t('config.validationErrors', { count: errorCount }, errorCount) }}</template>
               <template v-else>{{ t('config.restartRequiredNote') }}</template>

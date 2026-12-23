@@ -14,10 +14,10 @@ withDefaults(
   <div
     class="relative rounded-lg border"
     :class="[
-      tone === 'flat' ? 'border-line/70 bg-bg' : 'border-line bg-panel shadow-card',
-      tone === 'accent' ? 'border-orange/35' : '',
+      tone === 'flat' ? 'border-line/70 bg-inset' : 'border-line bg-panel shadow-card',
+      tone === 'accent' ? 'border-orange/45' : '',
       padded ? 'p-4' : '',
-      hover ? 'transition-colors hover:border-linehi' : '',
+      hover ? 'transition-[border-color,background-color] duration-150 ease-standard hover:border-linehi hover:bg-panel2/50' : '',
       $props.class,
     ]"
   >

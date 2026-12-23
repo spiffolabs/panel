@@ -49,9 +49,9 @@ function hideClass(hide?: TableColumn['hideBelow']) {
 <template>
   <div class="relative">
     <div class="overflow-x-auto scroll-thin">
-      <table class="w-full border-collapse text-[12px]" :style="{ minWidth }" :aria-label="ariaLabel ?? t('ui.table.defaultLabel')">
+      <table class="w-full border-collapse text-[13px]" :style="{ minWidth }" :aria-label="ariaLabel ?? t('ui.table.defaultLabel')">
         <thead>
-          <tr class="border-b border-line bg-bg/60">
+          <tr class="border-b border-line bg-inset/70">
             <th
               v-for="(column, index) in columns"
               :key="column.key"
@@ -62,7 +62,7 @@ function hideClass(hide?: TableColumn['hideBelow']) {
                 hideClass(column.hideBelow),
                 index === 0 ? 'pl-4 sm:pl-5' : '',
                 index === columns.length - 1 ? 'pr-4 sm:pr-5' : '',
-                stickyFirst && index === 0 ? 'sticky left-0 z-10 border-r border-line/50 bg-panel' : '',
+                stickyFirst && index === 0 ? 'sticky left-0 z-10 border-r border-line/50 bg-inset' : '',
               ]"
               :style="column.width ? { width: column.width } : undefined"
             >
@@ -86,14 +86,14 @@ function hideClass(hide?: TableColumn['hideBelow']) {
           <tr
             v-for="row in rows"
             :key="rowKey(row)"
-            class="group border-b border-line/50 transition-colors last:border-0 hover:bg-panel2/60"
+            class="group border-b border-line/50 transition-colors duration-150 last:border-0 hover:bg-panel2/70"
             :class="clickable ? 'cursor-pointer' : ''"
             @click="clickable && emit('rowClick', row)"
           >
             <td
               v-for="(column, index) in columns"
               :key="column.key"
-              class="px-3 py-2.5 align-middle"
+              class="px-3 py-3 align-middle"
               :class="[
                 alignClass(column.align),
                 hideClass(column.hideBelow),
@@ -122,7 +122,7 @@ function hideClass(hide?: TableColumn['hideBelow']) {
       <slot name="empty">
         <Inbox :size="22" class="mx-auto mb-3 text-faint" :stroke-width="1.4" />
         <p class="text-[13px] font-medium text-ink">{{ emptyTitle ?? t('ui.table.emptyTitle') }}</p>
-        <p class="mx-auto mt-1 max-w-sm text-[11px] text-muted">{{ emptyDescription ?? t('ui.table.emptyDescription') }}</p>
+        <p class="mx-auto mt-1 max-w-sm text-[12px] text-muted">{{ emptyDescription ?? t('ui.table.emptyDescription') }}</p>
         <div v-if="$slots.emptyAction" class="mt-4">
           <slot name="emptyAction" />
         </div>

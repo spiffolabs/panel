@@ -23,7 +23,7 @@ withDefaults(
   >
     <header
       v-if="title || eyebrow || $slots.actions"
-      class="flex flex-wrap items-start justify-between gap-3 border-b border-line/80"
+      class="flex flex-wrap items-start justify-between gap-3 border-b border-line/70"
       :class="padded ? 'px-4 py-3' : 'px-3 py-2.5'"
     >
       <div class="flex min-w-0 items-start gap-2.5">
@@ -34,7 +34,7 @@ withDefaults(
           <component :is="icon" :size="14" :stroke-width="1.8" />
         </div>
         <div class="min-w-0">
-          <h2 v-if="title" class="truncate text-[14px] font-semibold leading-5 text-ink">
+          <h2 v-if="title" class="truncate text-[14px] font-semibold leading-5 tracking-[-0.005em] text-ink">
             {{ title }}
           </h2>
           <p v-if="description" class="mt-0.5 text-[12px] leading-relaxed text-muted">
@@ -53,7 +53,7 @@ withDefaults(
       <slot />
     </div>
     <slot v-else />
-    <footer v-if="$slots.footer" class="border-t border-line px-4 py-3">
+    <footer v-if="$slots.footer" class="border-t border-line/70 px-4 py-3">
       <slot name="footer" />
     </footer>
   </section>

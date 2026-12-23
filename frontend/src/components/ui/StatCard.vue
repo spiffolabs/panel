@@ -39,7 +39,7 @@ const toneIconBox: Record<string, string> = {
   amber: 'border-amber/30 bg-amber/10 text-amber',
   red: 'border-red/40 bg-red/10 text-red-hi',
   violet: 'border-violet/30 bg-violet/10 text-violet-hi',
-  muted: 'border-line bg-bg text-muted',
+  muted: 'border-line bg-panel2 text-muted',
 };
 
 const deltaClass = computed(() => {
@@ -50,9 +50,9 @@ const deltaClass = computed(() => {
 </script>
 
 <template>
-  <div class="relative overflow-hidden rounded-lg border border-line bg-panel shadow-card transition-colors hover:border-linehi">
+  <div class="relative min-w-0 overflow-hidden rounded-lg border border-line bg-panel shadow-card">
     <div class="flex items-start justify-between gap-3 px-4 pt-3.5">
-      <p class="text-[11px] font-medium text-muted">{{ label }}</p>
+      <p class="text-[12px] font-medium leading-snug text-muted">{{ label }}</p>
       <span
         v-if="icon"
         class="flex h-6 w-6 shrink-0 items-center justify-center rounded border"
@@ -67,7 +67,7 @@ const deltaClass = computed(() => {
         <span class="text-[26px] font-semibold leading-none tracking-[-0.02em] text-ink tabular-nums">
           {{ value }}
         </span>
-        <span v-if="unit" class="text-[11px] font-medium text-faint">{{ unit }}</span>
+        <span v-if="unit" class="text-[11px] font-medium text-muted">{{ unit }}</span>
       </div>
       <div class="mt-2 flex min-h-4 flex-wrap items-center gap-x-2 gap-y-0.5">
         <span v-if="delta" class="inline-flex items-center gap-0.5 text-[11px] font-medium" :class="deltaClass">
@@ -75,7 +75,7 @@ const deltaClass = computed(() => {
           <ArrowDownRight v-else-if="deltaTone === 'bad'" :size="11" />
           {{ delta }}
         </span>
-        <span v-if="footnote" class="text-[11px] text-faint">{{ footnote }}</span>
+        <span v-if="footnote" class="text-[11px] text-muted">{{ footnote }}</span>
       </div>
     </div>
     <div v-if="sparkline && sparkline.length > 0" class="mt-auto px-1 pb-1">
