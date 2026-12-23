@@ -444,7 +444,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div>
+  <div class="mx-auto w-full max-w-[1180px]">
     <PageHeader :title="t('console.title')" />
 
     <div
@@ -568,8 +568,8 @@ onBeforeUnmount(() => {
 
       <!-- Filters -->
       <div class="border-b border-line bg-inset/55 px-4 py-3">
-        <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <div class="scroll-thin flex min-w-0 items-center gap-1.5 overflow-x-auto pb-1 xl:flex-wrap xl:overflow-visible xl:pb-0">
+        <div class="space-y-2.5">
+          <div class="scroll-thin flex min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5">
             <button
               type="button"
               class="flex min-h-9 shrink-0 items-center rounded-md border px-3 py-1 font-mono text-[12px] font-medium tracking-[0.02em] transition-colors"
@@ -598,8 +598,8 @@ onBeforeUnmount(() => {
             </button>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-            <div class="w-40 shrink-0">
+          <div class="flex items-center gap-2">
+            <div class="w-36 shrink-0 sm:w-44">
               <Select
                 v-model="source"
                 :options="sourceOptions"
@@ -607,7 +607,7 @@ onBeforeUnmount(() => {
                 class="!h-11 !py-0 !text-[13px] sm:!h-10"
               />
             </div>
-            <div class="relative min-w-0 flex-1 xl:w-64 xl:flex-none">
+            <div class="relative min-w-0 flex-1 sm:w-80 sm:flex-none">
               <Search :size="15" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
               <input
                 v-model="search"

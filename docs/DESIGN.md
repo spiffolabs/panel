@@ -180,9 +180,11 @@ cubic-bezier(0.16,1,0.3,1)`, `exit cubic-bezier(0.4,0,1,1)`.
   thumbnail, status badges, description, metadata, toggle, reorder pair and
   overflow menu; sticky quick-add card with Workshop ID input and Steam search;
   restart and metadata warnings use amber incident bands.
-- **Config**: 240px category sidebar at XL (48px rows, blood active rail),
-  horizontal category strip below; 14px category labels, 15px field labels,
-  360px controls, inset list editor; blood validation states, blood dirty
+- **Config**: centered 1120px workspace (1080/1120 max width) with no second
+  sidebar; tabs + search + advanced toggle share one toolbar row; categories
+  are compact chips above the fields (single scrollable row on mobile, wrapped
+  rows at XL); field rows use a balanced 330px label / flexible control grid
+  with controls capped at 600px; inset list editor, blood validation and dirty
   markers; raw editor inset well with 14px mono, file tabs and line numbers;
   sticky save tray and route/unload guards.
 - **Backups**: four state-railed summary cards + visible blood safety strip;

@@ -89,7 +89,7 @@ const enumOptions = computed(() =>
 <template>
   <div
     :data-field-key="field.key"
-    class="grid gap-4 px-5 py-5 md:grid-cols-[minmax(0,280px)_minmax(0,1fr)] md:gap-6"
+    class="grid gap-4 px-5 py-4 md:grid-cols-[minmax(0,250px)_minmax(0,1fr)] md:gap-6 xl:grid-cols-[minmax(0,330px)_minmax(0,1fr)] xl:gap-8"
     :class="error ? 'bg-blood/[0.04]' : ''"
   >
     <div class="min-w-0">
@@ -115,7 +115,7 @@ const enumOptions = computed(() =>
       </p>
     </div>
 
-    <div class="min-w-0">
+    <div class="min-w-0 max-w-[600px]">
       <!-- Boolean -->
       <div v-if="field.type === 'boolean'" class="flex min-h-11 items-center">
         <Toggle
