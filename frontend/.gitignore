@@ -5,4 +5,15 @@ dist
 .env
 .env.*
 !.env.example
-screenshots
+screenshots/*
+!screenshots/login-1440x900.png
+!screenshots/login-390x844.png
+!screenshots/dashboard-1440x900.png
+!screenshots/dashboard-390x844.png
+!screenshots/console-1440x900.png
+!screenshots/players-1440x900.png
+!screenshots/mods-1440x900.png
+!screenshots/config-1440x900.png
+!screenshots/backups-1440x900.png
+!screenshots/settings-1440x900.png
+!screenshots/system-1440x900.png

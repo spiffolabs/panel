@@ -9,6 +9,16 @@ Rust + Tokio backend · Vue 3 + TypeScript UI · Docker-in-Docker runtime.
 
 `RCON` · `Live logs` · `Players` · `Steam Workshop` · `Full config` · `Compressed backups` · `Hard resource limits`
 
+[![GitHub stars](https://img.shields.io/github/stars/spiffolabs/panel?style=for-the-badge&logo=github&labelColor=0d1111&color=812d32)](https://github.com/spiffolabs/panel/stargazers)
+[![GitHub forks](https://img.shields.io/github/forks/spiffolabs/panel?style=for-the-badge&logo=github&labelColor=0d1111&color=c85b35)](https://github.com/spiffolabs/panel/forks)
+[![GitHub issues](https://img.shields.io/github/issues/spiffolabs/panel?style=for-the-badge&logo=github&labelColor=0d1111&color=d8aa54)](https://github.com/spiffolabs/panel/issues)
+[![Last commit](https://img.shields.io/github/last-commit/spiffolabs/panel/master?style=for-the-badge&logo=github&labelColor=0d1111&color=788d4e)](https://github.com/spiffolabs/panel/commits/master)
+
+[![Rust](https://img.shields.io/badge/Rust-Axum%20%2B%20Tokio-0d1111?style=for-the-badge&logo=rust&logoColor=f4f0e5&labelColor=0d1111&color=c85b35)](#runtime-modes)
+[![Vue 3](https://img.shields.io/badge/Vue-3%20%2B%20TypeScript-0d1111?style=for-the-badge&logo=vuedotjs&logoColor=4fc08d&labelColor=0d1111&color=42b883)](#development)
+[![Docker](https://img.shields.io/badge/Docker-DinD%20runtime-0d1111?style=for-the-badge&logo=docker&logoColor=white&labelColor=0d1111&color=2496ed)](#runtime-modes)
+[![SQLite](https://img.shields.io/badge/Database-SQLite-0d1111?style=for-the-badge&logo=sqlite&logoColor=white&labelColor=0d1111&color=83b5b2)](#architecture)
+
 </div>
 
 ![Spiffo Panel dashboard](frontend/screenshots/dashboard-1440x900.png)
@@ -44,8 +54,18 @@ Rust + Tokio backend · Vue 3 + TypeScript UI · Docker-in-Docker runtime.
 | Console | Configuration |
 |---|---|
 | ![Console](frontend/screenshots/console-1440x900.png) | ![Configuration](frontend/screenshots/config-1440x900.png) |
-| **Players** | **Backups** |
-| ![Players](frontend/screenshots/players-1440x900.png) | ![Backups](frontend/screenshots/backups-1440x900.png) |
+| **Players** | **Mods** |
+| ![Players](frontend/screenshots/players-1440x900.png) | ![Mods](frontend/screenshots/mods-1440x900.png) |
+| **Backups** | **Server settings** |
+| ![Backups](frontend/screenshots/backups-1440x900.png) | ![Server settings](frontend/screenshots/settings-1440x900.png) |
+| **System** | **Login** |
+| ![System](frontend/screenshots/system-1440x900.png) | ![Login](frontend/screenshots/login-1440x900.png) |
+
+Mobile:
+
+| Dashboard | Login |
+|---|---|
+| ![Mobile dashboard](frontend/screenshots/dashboard-390x844.png) | ![Mobile login](frontend/screenshots/login-390x844.png) |
 
 More in [`frontend/screenshots/`](frontend/screenshots/).
 
@@ -57,7 +77,7 @@ Requirements: Linux x86_64, Docker 24+ with Compose v2.24+, 4+ GB RAM,
 20+ GB free disk. The default install uses a private Docker-in-Docker daemon.
 
 ```bash
-git clone <your-repo-url> spiffo-panel
+git clone https://github.com/spiffolabs/panel.git spiffo-panel
 cd spiffo-panel
 ./install.sh
 ```
