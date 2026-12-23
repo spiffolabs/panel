@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { onBeforeRouteLeave, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import {
   Activity,
@@ -80,6 +80,8 @@ const auditPage = ref(1);
 const auditPerPage = 25;
 const auditLoading = ref(true);
 const auditError = ref('');
+let auditGeneration = 0;
+let auditController: AbortController | null = null;
 
 const auditColumns = computed<TableColumn[]>(() => [
   { key: 'time', label: t('system.columns.time'), width: '15%' },
@@ -178,12 +180,12 @@ async function loadSystem(quiet = false) {
   }
 }
 
-async function loadSettings(quiet = false) {
+async function loadSettings(quiet = false, force = false) {
   if (!quiet) settingsLoading.value = true;
   settingsError.value = '';
   try {
     const result = await api.settings();
-    applySettings(result);
+    if (force || !settingsDirty.value) applySettings(result);
   } catch (err) {
     settingsError.value = humanizeError(err, t('system.settingsError'));
   } finally {
@@ -192,25 +194,30 @@ async function loadSettings(quiet = false) {
 }
 
 async function loadAudit() {
+  const request = ++auditGeneration;
+  auditController?.abort();
+  auditController = new AbortController();
   auditLoading.value = true;
   auditError.value = '';
   try {
-    const result: AuditResponse = await api.audit(auditPage.value, auditPerPage);
+    const result: AuditResponse = await api.audit(auditPage.value, auditPerPage, auditController.signal);
+    if (request !== auditGeneration) return;
     audit.value = result.items;
     auditTotal.value = result.total;
     if (result.page !== auditPage.value) auditPage.value = result.page;
   } catch (err) {
+    if (request !== auditGeneration) return;
     auditError.value = humanizeError(err, t('system.auditError'));
   } finally {
-    auditLoading.value = false;
+    if (request === auditGeneration) auditLoading.value = false;
   }
 }
 
 function validateSettings(): boolean {
   const next: Record<string, string> = {};
   if (!panelName.value.trim()) next.panelName = t('system.validation.panelName');
-  if (backupDays.value < 1 || backupDays.value > 365) next.backupDays = t('system.validation.backupDays');
-  if (backupMax.value < 1 || backupMax.value > 200) next.backupMax = t('system.validation.backupMax');
+  if (backupDays.value < 1 || backupDays.value > 3650) next.backupDays = t('system.validation.backupDays');
+  if (backupMax.value < 1 || backupMax.value > 1000) next.backupMax = t('system.validation.backupMax');
   if (backupInterval.value < 1 || backupInterval.value > 168) next.backupInterval = t('system.validation.backupInterval');
   formErrors.value = next;
   return Object.keys(next).length === 0;
@@ -221,6 +228,7 @@ async function saveSettings() {
   if (!validateSettings()) return;
   savingSettings.value = true;
   try {
+    const hadKey = Boolean(steamKey.value.trim());
     const result = await api.updateSettings({
       panelName: panelName.value.trim(),
       timezone: timezone.value,
@@ -235,7 +243,7 @@ async function saveSettings() {
     applySettings(result);
     ui.success(
       t('system.settingsSavedTitle'),
-      steamKey.value.trim() ? t('system.settingsSavedKeyMessage') : t('system.settingsSavedMessage'),
+      hadKey ? t('system.settingsSavedKeyMessage') : t('system.settingsSavedMessage'),
     );
     await loadSystem(true);
   } catch (err) {
@@ -292,17 +300,41 @@ async function copyCommand(command: string, label: string) {
   }
 }
 
+function onBeforeUnload(event: BeforeUnloadEvent) {
+  if (!settingsDirty.value) return;
+  event.preventDefault();
+  event.returnValue = '';
+}
+
 watch(
-  () => auditPage.value,
-  () => {
-    /* loading is triggered by goAuditPage */
+  settingsDirty,
+  (dirty) => {
+    if (dirty) window.addEventListener('beforeunload', onBeforeUnload);
+    else window.removeEventListener('beforeunload', onBeforeUnload);
   },
+  { immediate: true },
 );
+
+onBeforeRouteLeave(async () => {
+  if (!settingsDirty.value) return true;
+  return await ui.confirm({
+    title: t('config.leaveTitle'),
+    consequence: t('config.leaveConsequence', { message: t('system.unsavedChanges', { count: 1 }, 1) }),
+    confirmLabel: t('config.discardLeave'),
+    tone: 'warning',
+  });
+});
 
 onMounted(() => {
   void loadSystem();
   void loadSettings();
   void loadAudit();
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', onBeforeUnload);
+  auditGeneration += 1;
+  auditController?.abort();
 });
 </script>
 
@@ -607,7 +639,7 @@ onMounted(() => {
                   :label="t('system.retention')"
                   type="number"
                   :min="1"
-                  :max="365"
+                  :max="3650"
                   :suffix="t('system.daysSuffix')"
                   :error="formErrors.backupDays"
                 />
@@ -616,7 +648,7 @@ onMounted(() => {
                   :label="t('system.maxArchives')"
                   type="number"
                   :min="1"
-                  :max="200"
+                  :max="1000"
                   :suffix="t('system.countSuffix')"
                   :error="formErrors.backupMax"
                 />

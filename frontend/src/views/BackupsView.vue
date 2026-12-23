@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   Archive,
   CalendarClock,
+  Download,
   HardDrive,
   History,
   RefreshCw,
@@ -94,9 +95,6 @@ interface RestoreJob {
   label: string;
   fileName: string;
   startedAt: number;
-  wasRunning: boolean;
-  sawTransition: boolean;
-  pollCount: number;
 }
 const restoreJob = ref<RestoreJob | null>(null);
 
@@ -177,7 +175,7 @@ async function submitCreate() {
   try {
     const result = await api.createBackup(id, {
       label: createLabel.value.trim() || undefined,
-      saveFirst: createSaveFirst.value || undefined,
+      saveFirst: createSaveFirst.value,
       compression: createCompression.value,
     });
     if (serverId.value !== id) return;
@@ -224,6 +222,14 @@ function finishRestore(message = t('backups.restoreComplete')) {
   void servers.loadDetail(serverId.value, true);
 }
 
+function failRestore(message: string) {
+  stopRestorePolling();
+  restoreJob.value = null;
+  ui.error(t('backups.restoreError'), message || t('backups.restoreComplete'));
+  void loadBackups(true);
+  void servers.loadDetail(serverId.value, true);
+}
+
 async function pollRestore() {
   const job = restoreJob.value;
   if (!job) {
@@ -235,26 +241,30 @@ async function pollRestore() {
     restoreJob.value = null;
     return;
   }
-  await servers.loadDetail(job.serverId, true);
-  await loadBackups(true);
-  job.pollCount += 1;
-  const status = server.value?.status;
-  if (status === 'stopping' || status === 'starting' || status === 'restarting') {
-    job.sawTransition = true;
-  }
-  if (job.pollCount >= 2 && (!job.wasRunning || (job.sawTransition && status === 'running'))) {
-    finishRestore();
-    return;
-  }
-  if (job.pollCount >= 4 && job.wasRunning && status === 'running') {
-    finishRestore();
-    return;
-  }
-  if (Date.now() - job.startedAt > 45_000) {
+  if (Date.now() - job.startedAt > 30 * 60_000) {
     stopRestorePolling();
     restoreJob.value = null;
     ui.warning(t('backups.restoreTimeoutTitle'), t('backups.restoreTimeoutMessage'));
+    return;
   }
+  try {
+    const { job: status } = await api.restoreStatus(job.serverId);
+    if (restoreJob.value?.backupId !== job.backupId) return;
+    if (status?.status === 'completed') {
+      finishRestore();
+      return;
+    }
+    if (status?.status === 'failed') {
+      failRestore(status.message ?? '');
+      return;
+    }
+  } catch (err) {
+    if (isAbortError(err)) return;
+    // Transient polling errors should not abort an in-flight restore; surface
+    // only after the timeout window above.
+  }
+  await servers.loadDetail(job.serverId, true).catch(() => undefined);
+  await loadBackups(true);
 }
 
 function startRestorePolling(job: RestoreJob) {
@@ -265,7 +275,6 @@ function startRestorePolling(job: RestoreJob) {
 async function submitRestore() {
   if (!restoreTarget.value) return;
   const target = restoreTarget.value;
-  const wasRunning = server.value?.status === 'running';
   restoring.value = true;
   try {
     const result = await api.restoreBackup(target.id, restoreSafety.value);
@@ -277,11 +286,8 @@ async function submitRestore() {
       label: target.label,
       fileName: target.fileName,
       startedAt: Date.now(),
-      wasRunning,
-      sawTransition: false,
-      pollCount: 0,
     };
-    await servers.loadDetail(serverId.value, true);
+    await servers.loadDetail(serverId.value, true).catch(() => undefined);
     startRestorePolling(restoreJob.value);
   } catch (err) {
     ui.error(t('backups.restoreError'), humanizeError(err));
@@ -389,6 +395,23 @@ watch(() => route.query.create, onRouteQuery);
 
 onMounted(() => {
   void loadBackups();
+  if (serverId.value) {
+    void api
+      .restoreStatus(serverId.value)
+      .then(({ job }) => {
+        if (job?.status === 'running' && !restoreJob.value) {
+          restoreJob.value = {
+            backupId: job.backupId,
+            serverId: job.serverId,
+            label: job.label,
+            fileName: job.fileName,
+            startedAt: Date.parse(job.startedAt) || Date.now(),
+          };
+          startRestorePolling(restoreJob.value);
+        }
+      })
+      .catch(() => undefined);
+  }
   onRouteQuery();
 });
 

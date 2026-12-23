@@ -30,6 +30,7 @@ import type {
   PlayerActionResponse,
   PlayersResponse,
   RawConfigResponse,
+  RestoreStatusResponse,
   Server,
   ServerAction,
   ServerDetail,
@@ -100,6 +101,24 @@ const ERROR_CODES = new Set([
   'PLAYER_NOT_FOUND',
   'ALREADY_SETUP',
   'INTERNAL_ERROR',
+  'SERVER_STOPPED',
+  'PORT_IN_USE',
+  'NO_PORTS',
+  'SLUG_TAKEN',
+  'INVALID_ACTION',
+  'INVALID_BACKUP',
+  'BACKUP_NOT_READY',
+  'BACKUP_FILE_MISSING',
+  'RUNTIME_UNAVAILABLE',
+  'RUNTIME_ERROR',
+  'INVALID_WORKSHOP_ID',
+  'SAVE_FAILED',
+  'RESTORE_FAILED',
+  'INVALID_NAME',
+  'INVALID_PUBLIC_NAME',
+  'INVALID_SLUG',
+  'INVALID_CONFIG_FILE',
+  'INVALID_SANDBOX',
 ]);
 
 function errorCopy(code: string): string | undefined {
@@ -143,7 +162,16 @@ function looksMachineReadable(message: string): boolean {
 export function humanizeError(error: unknown, fallback = t('errors.generic')): string {
   if (error instanceof ApiError) {
     const copy = errorCopy(error.code);
-    if (copy) return copy;
+    if (copy) {
+      if (Array.isArray(error.details)) {
+        const detail = error.details.find(
+          (entry): entry is { message?: string } =>
+            typeof entry === 'object' && entry !== null && typeof (entry as { message?: unknown }).message === 'string',
+        );
+        if (detail?.message) return `${copy}: ${detail.message}`;
+      }
+      return copy;
+    }
     if (error.message && !looksMachineReadable(error.message)) return error.message;
     return fallback;
   }
@@ -388,6 +416,8 @@ export const api = {
       method: 'POST',
       body: { createSafetyBackup },
     }),
+  restoreStatus: (id: string) =>
+    request<RestoreStatusResponse>(serverPath(id, '/restore/status')),
   deleteBackup: (backupId: string) =>
     request<{ ok: boolean }>(`/backups/${encodeURIComponent(backupId)}`, { method: 'DELETE' }),
 

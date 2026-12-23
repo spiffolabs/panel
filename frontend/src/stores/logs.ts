@@ -96,7 +96,10 @@ export const useLogsStore = defineStore('logs', () => {
     if (!isLogLine(line)) return;
     if (paused.value) {
       buffer.value.push(line);
-      if (buffer.value.length > 500) buffer.value.shift();
+      if (buffer.value.length > 500) {
+        buffer.value.shift();
+        droppedCount.value += 1;
+      }
       return;
     }
     if (lines.value.some((item) => item.id === line.id)) return;
@@ -142,7 +145,7 @@ export const useLogsStore = defineStore('logs', () => {
     try {
       const result = await api.logs(id, { limit }, controller.signal);
       if (requestGeneration !== generation || serverId.value !== id) return;
-      lines.value = result.items.slice(-MAX_LINES);
+      lines.value = mergeById(result.items, lines.value).slice(-MAX_LINES);
       nextCursor.value = result.nextCursor;
     } catch (err) {
       if (isAbortError(err)) return;
@@ -185,7 +188,7 @@ export const useLogsStore = defineStore('logs', () => {
         // Filter enrichment is best-effort; do not replace the console with an error banner.
       }
     } finally {
-      if (requestGeneration === generation && serverId.value === id) filtering.value = false;
+      if (requestGeneration === generation && controller === filterController && serverId.value === id) filtering.value = false;
     }
   }
 
@@ -218,7 +221,7 @@ export const useLogsStore = defineStore('logs', () => {
       if (requestGeneration !== generation) return;
       error.value = humanizeError(err, t('stores.logs.loadOlder'));
     } finally {
-      if (requestGeneration === generation && serverId.value === id) loadingMore.value = false;
+      if (requestGeneration === generation && controller === olderController && serverId.value === id) loadingMore.value = false;
     }
   }
 

@@ -74,7 +74,10 @@ const searchError = ref('');
 const searchTotal = ref(0);
 
 let searchTimer: number | undefined;
+let revisionTimer: number | undefined;
 let searchController: AbortController | null = null;
+let loadGeneration = 0;
+let metadataGeneration = 0;
 
 const enabledMods = computed(() => mods.value.filter((mod) => mod.enabled));
 const serverRunning = computed(() => server.value?.status === 'running');
@@ -86,20 +89,28 @@ const addTabs = computed<TabItem[]>(() => [
   { value: 'search', label: t('mods.tabSearch'), icon: Search, count: searchTotal.value || undefined },
 ]);
 
-async function loadMods(quiet = false) {
+async function loadMods(quiet = false): Promise<boolean> {
+  const request = ++loadGeneration;
+  const id = serverId.value;
   if (quiet) refreshing.value = true;
   else loading.value = true;
   error.value = '';
   try {
-    const result = await api.mods(serverId.value);
+    const result = await api.mods(id);
+    if (request !== loadGeneration || serverId.value !== id) return false;
     mods.value = result.items.slice().sort((a, b) => a.order - b.order);
     restartRequired.value = result.restartRequired;
     steamConfigured.value = result.steamConfigured;
+    return true;
   } catch (err) {
+    if (request !== loadGeneration || serverId.value !== id) return false;
     error.value = humanizeError(err, t('mods.loadError'));
+    return false;
   } finally {
-    loading.value = false;
-    refreshing.value = false;
+    if (request === loadGeneration) {
+      loading.value = false;
+      refreshing.value = false;
+    }
   }
 }
 
@@ -114,16 +125,20 @@ function previewFor(mod: Mod): string | null {
 }
 
 async function refreshMetadata() {
+  const request = ++metadataGeneration;
+  const id = serverId.value;
   refreshing.value = true;
   try {
-    const result = await api.refreshMods(serverId.value);
+    const result = await api.refreshMods(id);
+    if (request !== metadataGeneration || serverId.value !== id) return;
     mods.value = result.items.slice().sort((a, b) => a.order - b.order);
     modWarnings.value = result.warnings ?? [];
     ui.success(t('mods.metadataRefreshed'), t('mods.metadataRefreshedMessage', { count: result.updated }, result.updated));
   } catch (err) {
+    if (request !== metadataGeneration || serverId.value !== id) return;
     ui.error(t('mods.refreshFailed'), humanizeError(err));
   } finally {
-    refreshing.value = false;
+    if (request === metadataGeneration) refreshing.value = false;
   }
 }
 
@@ -258,7 +273,9 @@ async function submitAdd(ids?: string[]) {
       addError.value = t('mods.alreadyInstalled');
       return;
     }
-    await loadMods(true);
+    if (Array.isArray(result.items)) {
+      mods.value = result.items.slice().sort((a, b) => a.order - b.order);
+    }
     restartRequired.value = result.restartRequired;
     modWarnings.value = result.warnings ?? [];
     ui.success(
@@ -266,6 +283,7 @@ async function submitAdd(ids?: string[]) {
       t('mods.modsAddedMessage', { count: result.added }, result.added),
     );
     addOpen.value = false;
+    void loadMods(true);
   } catch (err) {
     addError.value = humanizeError(err, t('mods.addFailed'));
   } finally {
@@ -310,7 +328,8 @@ watch(
   () => events.serverRevision,
   () => {
     if (serverId.value) {
-      window.setTimeout(() => void loadMods(true), 250);
+      window.clearTimeout(revisionTimer);
+      revisionTimer = window.setTimeout(() => void loadMods(true), 250);
     }
   },
 );
@@ -332,7 +351,10 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  loadGeneration += 1;
+  metadataGeneration += 1;
   window.clearTimeout(searchTimer);
+  window.clearTimeout(revisionTimer);
   searchController?.abort();
 });
 </script>

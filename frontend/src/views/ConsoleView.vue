@@ -39,7 +39,7 @@ const router = useRouter();
 const logs = useLogsStore();
 const servers = useServersStore();
 const ui = useUiStore();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const serverId = computed(() => String(route.params.id ?? ''));
 const server = computed(() => servers.current);
@@ -187,7 +187,11 @@ function selectAllLevels() {
 function scrollToBottom(behavior: ScrollBehavior = 'auto') {
   nextTick(() => {
     if (!scrollEl.value) return;
-    scrollEl.value.scrollTo({ top: scrollEl.value.scrollHeight, behavior });
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scrollEl.value.scrollTo({
+      top: scrollEl.value.scrollHeight,
+      behavior: reduce ? 'auto' : behavior,
+    });
   });
 }
 
@@ -409,16 +413,22 @@ watch(serverId, () => {
   loadCommandHistory();
 });
 
-onMounted(async () => {
-  loadCommandHistory();
-  logs.reset();
+async function reloadHistory() {
   try {
     await logs.load(serverId.value);
     scrollToBottom();
   } catch {
     /* banner */
   }
+}
+
+onMounted(async () => {
+  loadCommandHistory();
+  logs.reset();
+  // Subscribe before the history snapshot; the store merges by id, so lines
+  // arriving during the REST request are not lost.
   sse.connect();
+  await reloadHistory();
 });
 
 onBeforeUnmount(() => {
@@ -478,7 +488,7 @@ onBeforeUnmount(() => {
         <AlertTriangle :size="13" />
         {{ logs.error }}
       </p>
-      <Button variant="ghost" size="sm" @click="logs.load(serverId)">{{ t('console.retryHistory') }}</Button>
+      <Button variant="ghost" size="sm" @click="reloadHistory">{{ t('console.retryHistory') }}</Button>
     </div>
 
     <section class="overflow-hidden rounded-lg border border-line bg-panel shadow-card">
@@ -779,7 +789,7 @@ onBeforeUnmount(() => {
 
     <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1 font-mono text-[11px] tracking-[0.06em] text-faint">
       <span>
-        {{ t('console.showing', { shown: filtered.length.toLocaleString(), total: logs.lines.length.toLocaleString() }) }}
+        {{ t('console.showing', { shown: filtered.length.toLocaleString(locale === 'ru' ? 'ru-RU' : 'en-US'), total: logs.lines.length.toLocaleString(locale === 'ru' ? 'ru-RU' : 'en-US') }) }}
         <span class="mx-1 text-linehi">·</span>
         {{ t('console.lineCap') }}
         <span v-if="logs.droppedCount" class="ml-1 text-amber">· {{ t('console.trimmed', { count: logs.droppedCount }) }}</span>

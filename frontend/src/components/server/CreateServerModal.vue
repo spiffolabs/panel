@@ -34,6 +34,7 @@ watch(
 );
 
 async function createServer() {
+  if (creating.value) return;
   if (name.value.trim().length < 3) {
     error.value = t('createServer.nameError');
     return;

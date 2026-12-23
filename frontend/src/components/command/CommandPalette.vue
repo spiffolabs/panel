@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch, type Component } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch, type Component } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import {
@@ -25,6 +25,7 @@ import {
 import { useUiStore } from '@/stores/ui';
 import { useServersStore } from '@/stores/servers';
 import { humanizeError } from '@/lib/api';
+import { lockScroll, unlockScroll } from '@/lib/scrollLock';
 import type { ServerAction } from '@/types/api';
 
 interface PaletteItem {
@@ -50,6 +51,7 @@ const inputRef = ref<HTMLInputElement | null>(null);
 const listRef = ref<HTMLElement | null>(null);
 const dialogRef = ref<HTMLElement | null>(null);
 let previousFocus: HTMLElement | null = null;
+let scrollLocked = false;
 
 function serverPath(section: string): string {
   return servers.currentId ? `/servers/${servers.currentId}/${section}` : '/system';
@@ -325,11 +327,17 @@ watch(
       previousFocus = document.activeElement as HTMLElement | null;
       query.value = '';
       activeIndex.value = 0;
-      document.body.style.overflow = 'hidden';
+      if (!scrollLocked) {
+        lockScroll();
+        scrollLocked = true;
+      }
       await nextTick();
       inputRef.value?.focus();
     } else {
-      document.body.style.overflow = '';
+      if (scrollLocked) {
+        unlockScroll();
+        scrollLocked = false;
+      }
       const previous = previousFocus;
       previousFocus = null;
       if (previous?.isConnected) previous.focus();
@@ -344,6 +352,7 @@ function close() {
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') {
     event.preventDefault();
+    event.stopPropagation();
     close();
     return;
   }
@@ -398,6 +407,13 @@ function groupIconTone(group: string) {
   if (group === 'servers') return 'text-cyan';
   return 'text-muted';
 }
+
+onBeforeUnmount(() => {
+  if (scrollLocked) {
+    unlockScroll();
+    scrollLocked = false;
+  }
+});
 </script>
 
 <template>
@@ -430,6 +446,7 @@ function groupIconTone(group: string) {
               :placeholder="t('palette.placeholder')"
               class="h-12 w-full bg-transparent font-sans text-[14px] text-ink outline-none placeholder:text-faint"
               :aria-label="t('palette.searchLabel')"
+              :aria-activedescendant="flatItems[activeIndex] ? `palette-option-${activeIndex}` : undefined"
               autocomplete="off"
               spellcheck="false"
             />
@@ -450,6 +467,7 @@ function groupIconTone(group: string) {
                 v-for="{ item, index } in group.items"
                 :key="item.id"
                 type="button"
+                :id="`palette-option-${index}`"
                 role="option"
                 :aria-selected="index === activeIndex"
                 :data-palette-index="index"

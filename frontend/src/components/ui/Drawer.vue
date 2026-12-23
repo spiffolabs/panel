@@ -3,6 +3,7 @@ import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { X } from 'lucide-vue-next';
 import IconButton from './IconButton.vue';
+import { lockScroll, unlockScroll } from '@/lib/scrollLock';
 
 const props = withDefaults(
   defineProps<{
@@ -20,6 +21,7 @@ const { t } = useI18n();
 const panelRef = ref<HTMLElement | null>(null);
 let previousFocus: HTMLElement | null = null;
 let wasOpen = false;
+let scrollLocked = false;
 
 const widths = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl' };
 
@@ -41,6 +43,7 @@ function onKeydown(event: KeyboardEvent) {
   if (!isTopmostDialog()) return;
   if (event.key === 'Escape') {
     event.preventDefault();
+    event.stopPropagation();
     emit('close');
     return;
   }
@@ -69,12 +72,18 @@ watch(
     if (open) {
       wasOpen = true;
       previousFocus = document.activeElement as HTMLElement | null;
-      document.body.style.overflow = 'hidden';
+      if (!scrollLocked) {
+        lockScroll();
+        scrollLocked = true;
+      }
       document.addEventListener('keydown', onKeydown);
       await nextTick();
       panelRef.value?.focus();
     } else {
-      document.body.style.overflow = '';
+      if (scrollLocked) {
+        unlockScroll();
+        scrollLocked = false;
+      }
       document.removeEventListener('keydown', onKeydown);
       const previous = previousFocus;
       previousFocus = null;
@@ -89,7 +98,10 @@ watch(
 );
 
 onBeforeUnmount(() => {
-  document.body.style.overflow = '';
+  if (scrollLocked) {
+    unlockScroll();
+    scrollLocked = false;
+  }
   document.removeEventListener('keydown', onKeydown);
 });
 </script>

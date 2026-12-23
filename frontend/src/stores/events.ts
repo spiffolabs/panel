@@ -29,13 +29,24 @@ const KNOWN_ACTIONS = new Set([
   'server.create',
   'server.delete',
   'server.update',
+  'server.broadcast',
+  'server.console',
   'backup.create',
   'backup.restore',
+  'backup.restore.complete',
   'backup.delete',
+  'backup.failed',
+  'backup.settings',
   'config.update',
+  'config.update_raw',
+  'logs.clear',
   'mods.add',
   'mods.remove',
   'mods.reorder',
+  'mods.enable',
+  'mods.disable',
+  'mods.refresh',
+  'player.action',
   'player.ban',
   'player.unban',
   'player.kick',
@@ -43,16 +54,24 @@ const KNOWN_ACTIONS = new Set([
   'player.whitelist_remove',
   'player.make_admin',
   'player.remove_admin',
+  'auth.setup',
   'auth.login',
   'auth.logout',
   'settings.update',
   'broadcast.send',
   'console.command',
+  'console.clear',
 ]);
 
+const ACTION_ALIASES: Record<string, string> = {
+  'backup.restore.complete': 'backup.restore',
+  'backup.completed': 'backup.restore',
+};
+
 function humanizeAction(action: string): string {
+  const key = ACTION_ALIASES[action] ?? action;
   if (KNOWN_ACTIONS.has(action)) {
-    return t(`stores.events.actions.${action}` as never);
+    return t(`stores.events.actions.${key}` as never);
   }
   return action.replaceAll('.', ' ').replace(/^\w/, (c) => c.toUpperCase());
 }

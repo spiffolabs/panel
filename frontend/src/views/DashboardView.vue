@@ -83,8 +83,8 @@ const completedBackups = computed(() =>
   dashboard.backups.filter((backup) => backup.status === 'completed'),
 );
 
-const memoryGb = computed(() => (stats.value ? stats.value.memoryUsedMb / 1024 : 0));
-const memoryLimitGb = computed(() => (stats.value ? stats.value.memoryLimitMb / 1024 : 8));
+const memoryGb = computed(() => (stats.value ? stats.value.memoryUsedMb / 1024 : null));
+const memoryLimitGb = computed(() => (stats.value ? stats.value.memoryLimitMb / 1024 : null));
 const diskPercent = computed(() =>
   stats.value ? pct(stats.value.diskUsedGb, stats.value.diskLimitGb) : 0,
 );
@@ -159,7 +159,7 @@ function goNewBackup() {
 
 let refreshTimer: number | undefined;
 watch(
-  () => [events.serverRevision, events.backupRevision],
+  () => [events.serverRevision, events.backupRevision, events.alertRevision],
   () => {
     window.clearTimeout(refreshTimer);
     refreshTimer = window.setTimeout(() => {
@@ -340,8 +340,8 @@ onBeforeUnmount(() => window.clearTimeout(refreshTimer));
       />
       <StatCard
         :label="t('dashboard.memory')"
-        :value="memoryGb.toFixed(1)"
-        :unit="`/ ${memoryLimitGb.toFixed(0)} ${t('units.gb')}`"
+        :value="memoryGb === null ? '—' : memoryGb.toFixed(1)"
+        :unit="memoryLimitGb === null ? '' : `/ ${memoryLimitGb.toFixed(0)} ${t('units.gb')}`"
         :icon="MemoryStick"
         tone="violet"
         :sparkline="memorySeries"

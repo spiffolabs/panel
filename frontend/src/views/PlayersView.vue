@@ -87,6 +87,7 @@ const broadcasting = ref(false);
 
 let searchTimer: number | undefined;
 let controller: AbortController | null = null;
+let drawerGeneration = 0;
 
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / perPage)));
 const rangeStart = computed(() => (total.value === 0 ? 0 : (page.value - 1) * perPage + 1));
@@ -161,11 +162,17 @@ async function loadPlayers(quiet = false) {
       currentController.signal,
     );
     if (controller !== currentController) return;
-    players.value = result.items;
     total.value = result.total;
+    const lastPage = Math.max(1, Math.ceil(result.total / perPage));
+    if (page.value > lastPage) {
+      page.value = lastPage;
+      void loadPlayers(quiet);
+      return;
+    }
+    players.value = result.items;
     if (result.page !== page.value) page.value = result.page;
   } catch (err) {
-    if (isAbortError(err)) return;
+    if (isAbortError(err) || controller !== currentController) return;
     error.value = humanizeError(err, t('players.loadError'));
   } finally {
     if (controller === currentController) {
@@ -210,16 +217,26 @@ function applyPlayer(updated: Player) {
 }
 
 async function openPlayer(player: Player) {
+  const request = ++drawerGeneration;
   selected.value = player;
   drawerOpen.value = true;
   drawerLoading.value = true;
   try {
-    selected.value = await api.player(serverId.value, player.steamId);
+    const detail = await api.player(serverId.value, player.steamId);
+    if (request !== drawerGeneration || selected.value?.steamId !== player.steamId) return;
+    selected.value = detail;
   } catch (err) {
+    if (request !== drawerGeneration) return;
     ui.warning(t('players.cachedDossierTitle'), humanizeError(err, t('players.cachedDossierMessage')));
   } finally {
-    drawerLoading.value = false;
+    if (request === drawerGeneration) drawerLoading.value = false;
   }
+}
+
+function closeDrawer() {
+  drawerGeneration += 1;
+  drawerOpen.value = false;
+  drawerLoading.value = false;
 }
 
 async function act(
@@ -227,6 +244,7 @@ async function act(
   action: PlayerAction,
   extras: { reason?: string; message?: string } = {},
 ): Promise<boolean> {
+  if (pendingAction.value) return false;
   const key = `${player.steamId}:${action}`;
   pendingAction.value = key;
   try {
@@ -244,7 +262,7 @@ async function act(
     ui.error(t('players.actionFailed'), humanizeError(err));
     return false;
   } finally {
-    pendingAction.value = null;
+    if (pendingAction.value === key) pendingAction.value = null;
   }
 }
 
@@ -362,6 +380,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  drawerGeneration += 1;
   window.clearTimeout(searchTimer);
   controller?.abort();
 });
@@ -731,7 +750,7 @@ onBeforeUnmount(() => {
       :eyebrow="t('players.dossierEyebrow')"
       :description="selected?.username ? `@${selected.username}` : selected?.steamId"
       width="md"
-      @close="drawerOpen = false"
+      @close="closeDrawer"
     >
       <div v-if="selected" class="space-y-5">
         <div class="flex items-center gap-4 rounded-md border border-line bg-panel p-4">

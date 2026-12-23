@@ -131,22 +131,22 @@ function validate(): boolean {
   if (form.name.trim().length < 3) next.name = t('serverSettings.validation.name');
   if (!form.publicName.trim()) next.publicName = t('serverSettings.validation.publicName');
   if (!form.image.trim()) next.image = t('serverSettings.validation.image');
-  if (!Number.isFinite(form.cpuCores) || form.cpuCores < 1 || form.cpuCores > 64) {
+  if (!Number.isFinite(form.cpuCores) || form.cpuCores < 0.25 || form.cpuCores > 64) {
     next.cpuCores = t('serverSettings.validation.cpuCores');
   }
   if (!Number.isFinite(form.memoryMb) || form.memoryMb < 512 || form.memoryMb > 131072) {
     next.memoryMb = t('serverSettings.validation.memoryMb');
   }
-  if (!Number.isFinite(form.diskGb) || form.diskGb < 5 || form.diskGb > 10000) {
+  if (!Number.isFinite(form.diskGb) || form.diskGb < 1 || form.diskGb > 4096) {
     next.diskGb = t('serverSettings.validation.diskGb');
   }
   if (form.autoBackupInterval < 1 || form.autoBackupInterval > 168) {
     next.autoBackupInterval = t('serverSettings.validation.autoBackupInterval');
   }
-  if (form.autoBackupRetention < 1 || form.autoBackupRetention > 365) {
+  if (form.autoBackupRetention < 1 || form.autoBackupRetention > 3650) {
     next.autoBackupRetention = t('serverSettings.validation.autoBackupRetention');
   }
-  if (form.autoBackupMaxCount < 1 || form.autoBackupMaxCount > 200) {
+  if (form.autoBackupMaxCount < 1 || form.autoBackupMaxCount > 1000) {
     next.autoBackupMaxCount = t('serverSettings.validation.autoBackupMaxCount');
   }
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(form.autoRestartAt)) {
@@ -249,6 +249,8 @@ async function refresh() {
     await servers.loadDetail(serverId.value);
     if (server.value && !dirty.value) resetForm(server.value);
     await loadRcon();
+  } catch (err) {
+    ui.error(t('serverSettings.loadError'), humanizeError(err));
   } finally {
     refreshing.value = false;
   }
@@ -310,8 +312,8 @@ async function deleteServer() {
   deleting.value = true;
   try {
     const name = server.value.name;
-    allowLeave = true;
     await servers.remove(serverId.value);
+    allowLeave = true;
     ui.success(t('serverSettings.deletedTitle'), t('serverSettings.deletedMessage', { name }));
     const remaining = servers.currentId;
     if (remaining) await router.replace(`/servers/${remaining}/dashboard`);
@@ -510,8 +512,9 @@ onBeforeUnmount(() => {
                   v-model="form.cpuCores"
                   :label="t('serverSettings.cpuCores')"
                   type="number"
-                  :min="1"
+                  :min="0.25"
                   :max="64"
+                  :step="0.25"
                   :suffix="t('units.cores')"
                   mono
                   :error="errors.cpuCores"
@@ -542,8 +545,8 @@ onBeforeUnmount(() => {
                   v-model="form.diskGb"
                   :label="t('serverSettings.worldDisk')"
                   type="number"
-                  :min="5"
-                  :max="10000"
+                  :min="1"
+                  :max="4096"
                   :suffix="t('units.gb')"
                   mono
                   :error="errors.diskGb"
@@ -582,7 +585,7 @@ onBeforeUnmount(() => {
                   :label="t('serverSettings.keep')"
                   type="number"
                   :min="1"
-                  :max="365"
+                  :max="3650"
                   :suffix="t('units.shortDays')"
                   :disabled="!form.autoBackupEnabled"
                   :error="errors.autoBackupRetention"
@@ -592,7 +595,7 @@ onBeforeUnmount(() => {
                   :label="t('serverSettings.maxCount')"
                   type="number"
                   :min="1"
-                  :max="200"
+                  :max="1000"
                   :suffix="t('units.shortArchives')"
                   :disabled="!form.autoBackupEnabled"
                   :error="errors.autoBackupMaxCount"

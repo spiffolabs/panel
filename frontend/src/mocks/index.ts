@@ -16,6 +16,7 @@ import type {
   Mod,
   Player,
   PlayerAction,
+  RestoreJob,
   Server,
   ServerAction,
   Settings,
@@ -61,6 +62,7 @@ interface MockState {
   configs: Record<string, ConfigPair>;
   logs: Record<string, LogLine[]>;
   backups: Backup[];
+  restoreJobs: Record<string, RestoreJob>;
   audit: AuditEvent[];
   settings: Settings;
   steamConfigured: boolean;
@@ -121,6 +123,7 @@ function newState(): MockState {
           [SERVER_FORT]: seedLogs(servers[1]),
         },
     backups: noServers ? [] : seedBackups(),
+    restoreJobs: {},
     audit: seedAudit(),
     settings,
     steamConfigured: true,
@@ -1364,6 +1367,10 @@ async function handleRequest(path: string, query: URLSearchParams, method: strin
       return json({ ok: true, restartRequired: true });
     }
 
+    if (sub === '/restore/status' && method === 'GET') {
+      return json({ job: clone(state.restoreJobs[serverId] ?? null) });
+    }
+
     if (sub === '/backups' && method === 'GET') {
       const items = state.backups
         .filter((backup) => backup.serverId === serverId)
@@ -1453,7 +1460,20 @@ async function handleRequest(path: string, query: URLSearchParams, method: strin
     const payload = body as { createSafetyBackup?: boolean };
     addAudit('backup.restore', server.name, `${backup.label}${payload.createSafetyBackup ? ' · safety backup first' : ''}`);
     pushLog(server.id, 'system', 'panel', `Restore started from ${backup.fileName}.`);
-    if (server.status === 'running') {
+    const wasRunning = server.status === 'running';
+    const startedAt = nowIso();
+    state.restoreJobs[server.id] = {
+      backupId: backup.id,
+      serverId: server.id,
+      label: backup.label,
+      fileName: backup.fileName,
+      status: 'running',
+      message: null,
+      startedAt,
+      finishedAt: null,
+    };
+    emitGlobal('restore.updated', clone(state.restoreJobs[server.id]));
+    if (wasRunning) {
       server.status = 'restarting';
       server.health = 'degraded';
       server.updatedAt = nowIso();
@@ -1461,7 +1481,24 @@ async function handleRequest(path: string, query: URLSearchParams, method: strin
       window.setTimeout(() => {
         const current = findServer(server.id);
         if (current) setServerState(current, 'running', 'healthy');
+        const job = state.restoreJobs[server.id];
+        if (job) {
+          job.status = 'completed';
+          job.message = 'Restore completed';
+          job.finishedAt = nowIso();
+          emitGlobal('restore.updated', clone(job));
+        }
       }, 6200);
+    } else {
+      window.setTimeout(() => {
+        const job = state.restoreJobs[server.id];
+        if (job) {
+          job.status = 'completed';
+          job.message = 'Restore completed';
+          job.finishedAt = nowIso();
+          emitGlobal('restore.updated', clone(job));
+        }
+      }, 1800);
     }
     return json({
       ok: true,

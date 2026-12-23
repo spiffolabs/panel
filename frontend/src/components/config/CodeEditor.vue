@@ -24,7 +24,15 @@ function onScroll() {
 }
 
 function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    textareaRef.value?.blur();
+    return;
+  }
   if (event.key !== 'Tab') return;
+  // Allow keyboard users to leave the editor (no keyboard trap): Shift+Tab and
+  // Ctrl/Meta/Alt+Tab keep their native focus navigation, while a plain Tab
+  // keeps the editor's two-space indent convenience.
+  if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
   event.preventDefault();
   const textarea = textareaRef.value;
   if (!textarea || props.readOnly) return;

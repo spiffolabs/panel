@@ -13,6 +13,7 @@ import { useLogsStore } from '@/stores/logs';
 import { useDashboardStore } from '@/stores/dashboard';
 import { useEventStream } from '@/composables/useEventStream';
 import { eventsStreamUrl } from '@/lib/api';
+import { lockScroll, unlockScroll } from '@/lib/scrollLock';
 
 const auth = useAuthStore();
 const servers = useServersStore();
@@ -26,6 +27,7 @@ const { t } = useI18n();
 
 let sequence = '';
 let sequenceTimer: number | undefined;
+let mobileNavLocked = false;
 
 const sse = useEventStream({
   url: () => eventsStreamUrl(),
@@ -49,6 +51,7 @@ watch(
 watch(
   () => events.serverRevision,
   () => {
+    void servers.loadServers(true).catch(() => undefined);
     if (servers.currentId) void servers.loadDetail(servers.currentId, true);
   },
 );
@@ -71,7 +74,13 @@ watch(
 watch(
   () => ui.mobileNavOpen,
   (open) => {
-    document.body.style.overflow = open ? 'hidden' : '';
+    if (open && !mobileNavLocked) {
+      lockScroll();
+      mobileNavLocked = true;
+    } else if (!open && mobileNavLocked) {
+      unlockScroll();
+      mobileNavLocked = false;
+    }
   },
 );
 
@@ -87,6 +96,11 @@ watch(
     }
   },
 );
+
+function retryConnection() {
+  void servers.loadServers(true).catch(() => undefined);
+  if (servers.currentId) void servers.loadDetail(servers.currentId, true);
+}
 
 async function syncServer(id: string) {
   try {
@@ -175,7 +189,10 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown);
-  document.body.style.overflow = '';
+  if (mobileNavLocked) {
+    unlockScroll();
+    mobileNavLocked = false;
+  }
   window.clearTimeout(sequenceTimer);
   sse.disconnect();
   servers.stopPolling();
@@ -201,7 +218,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="flex shrink-0 items-center gap-1 font-mono text-[11px] font-medium text-amber transition-colors hover:text-amber-hi"
-            @click="servers.loadServers(true)"
+            @click="retryConnection"
           >
             <RefreshCw :size="11" />
             {{ t('common.retry') }}

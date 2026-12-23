@@ -90,6 +90,7 @@ const rawDrafts = reactive({
 const savingRaw = ref(false);
 
 let validationTimer: number | undefined;
+let restartReloadTimer: number | undefined;
 let validationToken = 0;
 let applyingConfig = false;
 
@@ -261,6 +262,17 @@ const rawContent = computed({
   },
 });
 const rawDirty = computed(() => rawDraft.value.content !== rawDraft.value.initial);
+const rawAnyDirty = computed(
+  () =>
+    rawDrafts.ini.content !== rawDrafts.ini.initial ||
+    rawDrafts.sandbox.content !== rawDrafts.sandbox.initial,
+);
+const rawDirtyLabel = computed(() => {
+  const files: string[] = [];
+  if (rawDrafts.ini.content !== rawDrafts.ini.initial) files.push(iniFileName.value);
+  if (rawDrafts.sandbox.content !== rawDrafts.sandbox.initial) files.push(sandboxFileName.value);
+  return files.join(', ') || rawFileName.value;
+});
 
 function ensureFields(file: ConfigFile): ConfigField[] {
   const fields = file.fields.map((field) => ({ ...field }));
@@ -288,6 +300,9 @@ function ensureFields(file: ConfigFile): ConfigField[] {
 }
 
 function applyConfig(config: ConfigResponse) {
+  window.clearTimeout(validationTimer);
+  validationToken += 1;
+  validating.value = false;
   applyingConfig = true;
   iniFields.value = ensureFields(config.ini);
   sandboxFields.value = ensureFields(config.sandbox);
@@ -304,15 +319,17 @@ function applyConfig(config: ConfigResponse) {
   });
 }
 
-async function loadConfig(quiet = false) {
+async function loadConfig(quiet = false): Promise<boolean> {
   if (quiet) reloading.value = true;
   else loading.value = true;
   error.value = '';
   try {
     const config = await api.config(serverId.value);
     applyConfig(config);
+    return true;
   } catch (err) {
     error.value = humanizeError(err, t('config.loadError'));
+    return false;
   } finally {
     loading.value = false;
     reloading.value = false;
@@ -340,7 +357,7 @@ async function validateNow(notify = false): Promise<boolean> {
       ini: valuesOf(iniFields.value),
       sandbox: valuesOf(sandboxFields.value),
     });
-    if (token !== validationToken) return true;
+    if (token !== validationToken) return false;
     errors.value = Object.fromEntries(result.errors.map((entry) => [entry.field, entry.message]));
     if (!result.valid && notify) {
       ui.warning(t('config.checkConfigTitle'), t('config.checkConfigMessage', { count: result.errors.length }, result.errors.length));
@@ -404,11 +421,10 @@ watch(activeTab, async (tab, previous) => {
     return;
   }
 
-  if (previous === 'raw' && rawDirty.value) {
-    const fileLabel = rawFile.value === 'ini' ? iniFileName.value : sandboxFileName.value;
+  if (previous === 'raw' && rawAnyDirty.value) {
     const confirmed = await ui.confirm({
       title: t('config.confirmLeaveRawTitle'),
-      consequence: t('config.confirmLeaveRawConsequence', { file: fileLabel }),
+      consequence: t('config.confirmLeaveRawConsequence', { file: rawDirtyLabel.value }),
       confirmLabel: t('config.confirmDiscardRaw'),
       tone: 'warning',
     });
@@ -419,7 +435,9 @@ watch(activeTab, async (tab, previous) => {
       tabSwitching = false;
       return;
     }
-    rawDraft.value.content = rawDraft.value.initial;
+    for (const draft of [rawDrafts.ini, rawDrafts.sandbox]) {
+      if (draft.content !== draft.initial) draft.content = draft.initial;
+    }
   }
   selectedCategory.value = 'all';
 });
@@ -450,7 +468,7 @@ async function focusFirstError() {
   await nextTick();
   window.setTimeout(() => {
     const element = document.querySelector<HTMLElement>(`[data-field-key="${CSS.escape(firstKey)}"]`);
-    element?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    element?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
   }, 80);
 }
 
@@ -460,6 +478,7 @@ async function saveConfig(restart: boolean) {
     ui.warning(t('config.serverMustRunTitle'), t('config.serverMustRunMessage'));
     return;
   }
+  window.clearTimeout(validationTimer);
   const valid = await validateNow(true);
   if (!valid) {
     await focusFirstError();
@@ -528,8 +547,8 @@ async function reloadConfig() {
     });
     if (!confirmed) return;
   }
-  await loadConfig(true);
-  ui.success(t('config.reloadedTitle'));
+  const ok = await loadConfig(true);
+  if (ok) ui.success(t('config.reloadedTitle'));
 }
 
 async function applyRestartRequired() {
@@ -549,7 +568,11 @@ async function applyRestartRequired() {
     const result = await servers.act(running ? 'restart' : 'start');
     ui.success(running ? t('config.restartRequested') : t('config.startRequested'), result.message);
     if (running) {
-      window.setTimeout(() => void loadConfig(true), 5000);
+      window.clearTimeout(restartReloadTimer);
+      restartReloadTimer = window.setTimeout(() => {
+        restartReloadTimer = undefined;
+        if (!hasChanges.value && !rawAnyDirty.value) void loadConfig(true);
+      }, 5000);
     }
   } catch (err) {
     ui.error(t('config.applyFailed'), humanizeError(err));
@@ -601,10 +624,12 @@ async function saveRaw(restart: boolean) {
     if (!confirmed) return;
   }
   savingRaw.value = true;
+  rawDraft.value.error = '';
   try {
     const result = await api.saveRawConfig(serverId.value, rawFile.value, rawDraft.value.content);
     rawDraft.value.initial = rawDraft.value.content;
     rawDraft.value.loaded = true;
+    rawDraft.value.error = '';
     restartRequired.value = result.restartRequired;
     if (!hasChanges.value) await loadConfig(true);
     ui.success(
@@ -637,7 +662,7 @@ watch(
 );
 
 watch(
-  () => (activeTab.value === 'raw' ? rawDirty.value : hasChanges.value),
+  () => (activeTab.value === 'raw' ? rawAnyDirty.value : hasChanges.value),
   (visible) => ui.setBottomActionBar(visible),
   { immediate: true },
 );
@@ -656,7 +681,7 @@ onMounted(() => {
   void loadConfig();
 });
 
-const browserDirty = computed(() => hasChanges.value || rawDirty.value);
+const browserDirty = computed(() => hasChanges.value || rawAnyDirty.value);
 
 function onBeforeUnload(event: BeforeUnloadEvent) {
   event.preventDefault();
@@ -676,7 +701,7 @@ onBeforeRouteLeave(async (to) => {
   if (!browserDirty.value || to.name === 'login') return true;
   const message = hasChanges.value
     ? t('config.leaveCurated', { count: changeCount.value }, changeCount.value)
-    : t('config.leaveRaw', { file: rawFileName.value });
+    : t('config.leaveRaw', { file: rawDirtyLabel.value });
   return await ui.confirm({
     title: t('config.leaveTitle'),
     consequence: t('config.leaveConsequence', { message }),
@@ -687,13 +712,14 @@ onBeforeRouteLeave(async (to) => {
 
 onBeforeUnmount(() => {
   window.clearTimeout(validationTimer);
+  window.clearTimeout(restartReloadTimer);
   window.removeEventListener('beforeunload', onBeforeUnload);
   ui.setBottomActionBar(false);
 });
 </script>
 
 <template>
-  <div :class="hasChanges || rawDirty ? 'pb-24' : ''">
+  <div :class="hasChanges || rawAnyDirty ? 'pb-24' : ''">
     <PageHeader :title="t('config.title')">
       <template #actions>
         <Button variant="ghost" size="sm" :loading="reloading" @click="reloadConfig">

@@ -21,16 +21,20 @@ const password = ref('');
 const confirm = ref('');
 const touched = ref(false);
 
+const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,32}$/;
+// The API contract requires 8+ characters. Case/number cues are recommendations
+// used for the strength meter, not hard blockers.
 const requirements = computed(() => [
   { label: t('setup.requirementLength'), met: password.value.length >= 8, required: true },
-  { label: t('setup.requirementCase'), met: /[a-z]/.test(password.value) && /[A-Z]/.test(password.value), required: true },
-  { label: t('setup.requirementNumber'), met: /[\d\W]/.test(password.value), required: true },
+  { label: t('setup.requirementCase'), met: /[a-z]/.test(password.value) && /[A-Z]/.test(password.value), required: false },
+  { label: t('setup.requirementNumber'), met: /[\d\W]/.test(password.value), required: false },
   { label: t('setup.requirementRecommended'), met: password.value.length >= 12, required: false },
 ]);
 
 const usernameError = computed(() => {
   if (!username.value.trim()) return touched.value ? t('setup.usernameRequired') : '';
   if (username.value.trim().length < 3) return t('setup.usernameTooShort');
+  if (!USERNAME_PATTERN.test(username.value.trim())) return t('setup.usernameInvalid');
   return '';
 });
 
@@ -67,8 +71,9 @@ const allRequiredPasswordChecks = computed(
 
 const canSubmit = computed(
   () =>
-    Boolean(username.value.trim().length >= 3) &&
+    USERNAME_PATTERN.test(username.value.trim()) &&
     allRequiredPasswordChecks.value &&
+    password.value.length <= 200 &&
     confirm.value === password.value,
 );
 

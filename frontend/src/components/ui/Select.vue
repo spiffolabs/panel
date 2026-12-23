@@ -27,6 +27,12 @@ defineOptions({ inheritAttrs: false });
 
 const uid = useId();
 const selectId = computed(() => `select-${uid}`);
+const describedBy = computed(() => {
+  const ids: string[] = [];
+  if (props.hint) ids.push(`${selectId.value}-hint`);
+  if (props.error) ids.push(`${selectId.value}-error`);
+  return ids.length ? ids.join(' ') : undefined;
+});
 </script>
 
 <template>
@@ -39,6 +45,8 @@ const selectId = computed(() => `select-${uid}`);
         :id="selectId"
         :value="modelValue"
         :disabled="disabled"
+        :aria-invalid="error ? 'true' : undefined"
+        :aria-describedby="describedBy"
         class="input-base appearance-none pr-8"
         :class="[mono ? 'font-mono text-[13px]' : '', error ? 'border-red/70' : '']"
         v-bind="$attrs"
@@ -59,8 +67,8 @@ const selectId = computed(() => `select-${uid}`);
         class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-faint"
       />
     </div>
-    <p v-if="hint && !error" class="mt-1.5 text-[12px] leading-relaxed text-muted">{{ hint }}</p>
-    <p v-if="error" class="mt-1.5 flex items-start gap-1.5 text-[12px] leading-relaxed text-red-hi">
+    <p v-if="hint && !error" :id="`${selectId}-hint`" class="mt-1.5 text-[12px] leading-relaxed text-muted">{{ hint }}</p>
+    <p v-if="error" :id="`${selectId}-error`" class="mt-1.5 flex items-start gap-1.5 text-[12px] leading-relaxed text-red-hi">
       <AlertCircle :size="12" class="mt-0.5 shrink-0" />
       {{ error }}
     </p>

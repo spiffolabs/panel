@@ -449,6 +449,21 @@ export interface BackupSettingsResponse {
   autoBackup: AutoBackup;
 }
 
+export interface RestoreJob {
+  backupId: UUID;
+  serverId: UUID;
+  label: string;
+  fileName: string;
+  status: 'running' | 'completed' | 'failed';
+  message: string | null;
+  startedAt: IsoDate;
+  finishedAt: IsoDate | null;
+}
+
+export interface RestoreStatusResponse {
+  job: RestoreJob | null;
+}
+
 /* ------------------------------------------------------------------ */
 /* Dashboard, events, system, audit                                    */
 /* ------------------------------------------------------------------ */

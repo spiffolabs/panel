@@ -24,7 +24,7 @@ function choose(code: AppLocale) {
       v-for="option in options"
       :key="option.code"
       type="button"
-      class="rounded px-2 py-1 transition-colors duration-150 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-orange"
+      class="min-h-6 min-w-6 rounded px-2 py-1 transition-colors duration-150 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-orange"
       :class="
         locale === option.code
           ? 'bg-orange/15 text-orange-hi'

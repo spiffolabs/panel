@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { X } from 'lucide-vue-next';
 import IconButton from './IconButton.vue';
+import { lockScroll, unlockScroll } from '@/lib/scrollLock';
 
 const props = withDefaults(
   defineProps<{
@@ -21,6 +22,7 @@ const { t } = useI18n();
 const uid = useId();
 const panelRef = ref<HTMLElement | null>(null);
 let previousFocus: HTMLElement | null = null;
+let scrollLocked = false;
 
 const widths = {
   sm: 'max-w-sm',
@@ -39,9 +41,15 @@ function onBackdrop() {
   if (props.closeOnBackdrop) close();
 }
 
+function isTopmostDialog(): boolean {
+  const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]');
+  return dialogs.length > 0 && dialogs[dialogs.length - 1] === panelRef.value;
+}
+
 function onKeydown(event: KeyboardEvent) {
+  if (!isTopmostDialog()) return;
   if (event.key === 'Escape') {
-    event.stopPropagation();
+    event.preventDefault();
     close();
     return;
   }
@@ -66,15 +74,23 @@ watch(
   async (open) => {
     if (open) {
       previousFocus = document.activeElement as HTMLElement | null;
-      document.body.style.overflow = 'hidden';
+      if (!scrollLocked) {
+        lockScroll();
+        scrollLocked = true;
+      }
       document.addEventListener('keydown', onKeydown);
       await nextTick();
-      const target = panelRef.value?.querySelector<HTMLElement>(
-        '[data-autofocus], button, input, select, textarea, [tabindex]',
-      );
+      const target =
+        panelRef.value?.querySelector<HTMLElement>('[data-autofocus]') ??
+        panelRef.value?.querySelector<HTMLElement>(
+          'button, input, select, textarea, [tabindex]',
+        );
       (target ?? panelRef.value)?.focus();
     } else {
-      document.body.style.overflow = '';
+      if (scrollLocked) {
+        unlockScroll();
+        scrollLocked = false;
+      }
       document.removeEventListener('keydown', onKeydown);
       previousFocus?.focus?.();
     }
@@ -83,7 +99,10 @@ watch(
 );
 
 onBeforeUnmount(() => {
-  document.body.style.overflow = '';
+  if (scrollLocked) {
+    unlockScroll();
+    scrollLocked = false;
+  }
   document.removeEventListener('keydown', onKeydown);
 });
 </script>

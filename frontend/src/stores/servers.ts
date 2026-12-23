@@ -92,6 +92,7 @@ export const useServersStore = defineStore('servers', () => {
       stats.value = detail.stats;
       health.value = detail.health;
       lastLoadedAt.value = Date.now();
+      error.value = '';
     } catch (err) {
       if (isAbortError(err)) return;
       if (request !== detailGeneration || currentId.value !== id) return;
@@ -109,10 +110,19 @@ export const useServersStore = defineStore('servers', () => {
       await loadDetail(id, true);
       return;
     }
+    const previous = currentId.value;
     currentId.value = id;
     clearDetail();
     setStoredServerId(id);
-    await loadDetail(id);
+    try {
+      await loadDetail(id);
+    } catch (err) {
+      currentId.value = previous;
+      setStoredServerId(previous);
+      clearDetail();
+      if (previous) await loadDetail(previous, true).catch(() => undefined);
+      throw err;
+    }
   }
 
   async function syncFromRoute(id: string): Promise<void> {
@@ -150,7 +160,7 @@ export const useServersStore = defineStore('servers', () => {
     currentId.value = server.id;
     clearDetail();
     setStoredServerId(server.id);
-    await loadDetail(server.id);
+    await loadDetail(server.id).catch(() => undefined);
     return server;
   }
 
@@ -196,6 +206,10 @@ export const useServersStore = defineStore('servers', () => {
     stats.value = null;
     health.value = [];
     error.value = '';
+    loading.value = false;
+    detailLoading.value = false;
+    actionLoading.value = null;
+    lastLoadedAt.value = null;
   }
 
   return {
